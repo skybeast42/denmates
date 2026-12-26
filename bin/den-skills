@@ -1,0 +1,872 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""den-skills: the skills of your own, what all Mates of the box share, and what you take from another Mate.
+
+  den-skills                                  print the skills of your own, and the skills and fields all Mates share
+  den-skills name <name>                      say whether this name is free for a new skill of your own
+  den-skills share skill <name>               share your skill .agents/skills/<name>/ with all Mates
+  den-skills share field <name>               share your field guidance/<name>/ with all Mates
+  den-skills unshare skill|field <name>       take a shared one back: then no Mate has it as a shared one
+  den-skills from <mate>                      print what another Mate has learned: its fields and its own skills
+  den-skills from <mate> skill|field <name>   copy one of them into your folder
+  den-skills web                              say whether you can search the web here, in one line
+  den-skills --where                          print the folder in which the shared ones lie
+
+Two things a Mate learns. A skill is a list of steps for a task that comes again: a folder in the Mate's
+.agents/skills/ with a file SKILL.md, which names the skill and says in one line what it is for, between two
+lines "---" at its top. A field is what a Mate knows about one subject: a folder in the Mate's guidance/ with a
+README.md (the question the person wanted answered, at its top) and notes.md.
+
+The skills of the box are the ones in the box's template: every Mate has them from the start, and the box
+replaces them at an update (box() below is that one list: the page's mark "from the box", the help's list and
+this command all ask it). Every other skill in a Mate's folder is that Mate's own.
+
+What all Mates share lies beside the Mates' folders, in the person's folder DENMATES: <FOLDER>/skills/<name>/
+and <FOLDER>/guidance/<field>/ (the names below). A Mate puts a copy of one of its own there with "share", on
+the person's word; the person takes one back on the box's page (the server runs unshare() below), or tells a
+Mate to. Sharing and taking back change the shared folder only: the Mate a thing came from keeps its own.
+Every writer takes the same lock, lays a thing whole under a name of its own and then gives it its place by one
+rename: two Mates that share at the same moment both succeed, and of two that share under the same name the
+second is told so and nothing is overwritten. No skill is shared under the name of a skill of the box. The
+folder is a small git repository of its own, never pushed: each change is a commit, so what was taken back can
+be found again. An update of the box never touches the folder: it is no Mate's folder and no file of the box.
+
+"from" copies from another Mate's folder and changes nothing there. It reads two places of that Mate and no
+other: its fields (the folders in guidance/) and its own skills. So guidance/person.md and everything in talk/
+are never taken. A Mate that is retired, deleted or unknown is refused, in a sentence that says which.
+
+Nothing is read through a link: a skill, a field or a file that is a link, or lies behind one, is not listed,
+not copied and not shared. A SKILL.md that is too large or has no name and description at its top is no skill.
+
+What each Mate has of the list: the box keeps, per Mate, the list that Mate was last handed or printed itself
+(seen() below). The server hands a Mate the list at a fresh start, and when it goes on with its conversation
+only if the list changed since.
+"""
+import contextlib, datetime, errno, fcntl, importlib.machinery, importlib.util, json, os, re, shutil, stat, subprocess, sys, time
+from pathlib import Path
+
+# The names. Each stands here and nowhere else in the box's code: den-spawn, the server and the checks ask this
+# file. (The command's own name is this file's name; the template's texts name it to the Mates.)
+FOLDER = "_shared"          # beside the Mates' folders. No Mate can have this name: den-spawn refuses it.
+SKILLS, FIELDS = "skills", "guidance"   # in it: skills/<name>/SKILL.md and guidance/<field>/, laid out as in a Mate
+OWN = ".agents/skills"      # in a Mate: its skills, the box's and its own
+SKILL_FILE = "SKILL.md"
+README, NOTES = "README.md", "notes.md"   # in a field: the person's question at the top of the first, the rules in the second
+BY = ".den_shared"          # in a shared skill's or field's folder: "<mate> <day>", who shared it and when
+INTRO = "README.txt"        # in the shared folder: a few lines for the person who finds the folder
+LOCK = ".lock"              # in the shared folder: every writer holds it while it changes the folder
+STALE = 30                  # seconds after which a lock left behind is taken over (only where the folder cannot hold a real lock)
+PERSON, BY_HAND = "person", "by-hand"   # who a commit of the history is by, when it is no Mate
+
+APP = Path(os.environ.get("DEN_APP", "/den/app"))
+BEASTS = Path(os.environ.get("DEN_BEASTS", "/den/beasts"))
+CONF = Path(os.environ.get("DEN_CONF") or Path(os.environ.get("HOME", "/home/den")) / ".config" / "den")
+MATE = r"[a-z][a-z0-9]{1,30}"    # a Mate's name, as den-spawn makes it
+NAME = r"[^\W_][\w-]{0,39}"      # a skill's or a field's name as this command takes it: letters, digits, "-" and "_"; no dot, no slash, no blank
+NEW = r"[a-z][a-z0-9-]{1,39}"    # a new skill's name: lowercase letters, digits and "-"
+KINDS = ("skill", "field")
+# The skills of the box in the order the person reads them: what a Mate makes and learns, then how it works. A
+# skill of the template that is not named here comes after these, by its name.
+ORDER = ("page", "pdf", "ground", "research", "skill", "learn-from", "resume", "tick", "wrap")
+SKILL_MAX = 64_000      # bytes of a SKILL.md; a larger one is no skill
+TEXT_MAX = 300          # characters of a description or a question as a Mate is handed it
+LINE_MAX = 200          # characters of what the page shows for a skill or a field
+INSIDE_MAX = 200        # names of a person's Mate's skills or fields that are looked at, in a family
+LIST_MAX = 40           # skills or fields of one kind that are listed; one sentence names how many more there are
+COPY_FILES, COPY_BYTES = 300, 5_000_000   # a skill or field that is shared or taken: at most so many files and bytes
+
+# Web search for a Mate on OpenCode (ticket 25, row 9). OpenCode asks through a form before its first web search;
+# a run without a person cannot answer a form, and the search is cancelled. It searches without asking when its
+# own settings file, in the box user's home, names a search service under this key. The server keeps that key
+# there while web search is on (it is from the start) and takes it out when the person switches it off
+# (server/den.py asks this file for the file's place, the key and the value). `web` below tells a Mate which of
+# the two holds.
+OC_CONFIG = (".config", "opencode", "opencode.json")
+OC_KEY, OC_VALUE = ("websearch", "provider"), "random"
+OWN_SEARCH = ("claude", "vibe")   # the programs that search the web with a tool of their own, without a setting of the box
+
+INTRO_TEXT = {
+    "en": ("Denmates: skills and knowledge that all your Mates share.\n"
+           "A Mate puts something here when you tell it to, for example: \"All Mates should be able to do this.\"\n"
+           "You take something back on the box's page, under what all your Mates know. The Mate it came from keeps its own.\n"),
+    "de": ("Denmates: Skills und Wissen, die alle deine Mates teilen.\n"
+           "Ein Mate legt etwas hierher, wenn du es ihm sagst, zum Beispiel: „Das sollen alle Mates können.“\n"
+           "Zurücknehmen kannst du es auf der Seite der Box, bei dem, was alle deine Mates wissen. Der Mate, von dem es kommt, behält seins.\n"),
+    "fr": ("Denmates : les compétences et les connaissances que tous vos Mates partagent.\n"
+           "Un Mate dépose quelque chose ici quand vous le lui dites, par exemple : « Tous les Mates doivent savoir faire ça. »\n"
+           "Vous le retirez sur la page de la boîte, là où se trouve ce que tous vos Mates savent. Le Mate qui l'a partagé garde le sien.\n"),
+    "es": ("Denmates: las habilidades y los conocimientos que comparten todos tus Mates.\n"
+           "Un Mate deja algo aquí cuando se lo dices, por ejemplo: «Esto lo tienen que saber hacer todos los Mates.»\n"
+           "Lo retiras en la página de la caja, donde está lo que saben todos tus Mates. El Mate que lo compartió conserva el suyo.\n"),
+}
+
+
+class Refused(Exception):
+    """Something this command does not do. code: name, kind, box, missing, taken, big, gone, self, retired, deleted,
+    none, unknown, busy, write."""
+    def __init__(self, code, why):
+        super().__init__(why)
+        self.code, self.why = code, why
+
+
+def folder(root=None):
+    return Path(root or BEASTS) / FOLDER
+
+
+def part(kind):
+    return SKILLS if kind == "skill" else FIELDS
+
+
+def home(root, kind, make=False):
+    """The shared folder's part for skills or for fields, as a folder that is a folder: None (or, when it is to be
+    made, refused) when the shared folder or that part of it is a link. Nothing is read or written through one."""
+    top = Path(root or BEASTS)
+    if make:
+        for d in (top / FOLDER, top / FOLDER / part(kind)):
+            if not d.is_symlink():
+                d.mkdir(exist_ok=True)
+    d = plain_dir(top, FOLDER, part(kind))
+    if d is None and make:
+        raise Refused("write", f"the shared folder ../{FOLDER}/{part(kind)} is a link or cannot be made: nothing is written through a link")
+    return d
+
+
+def language():
+    """The person's language as one of the four the box writes in; English when it is another or unknown."""
+    try:
+        name = json.loads((CONF / "settings.json").read_text()).get("language") or ""
+    except (OSError, ValueError, AttributeError):
+        name = ""
+    name = str(name or os.environ.get("DEN_LANGUAGE") or "").strip().lower()
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("en", ("en",))):
+        if name.startswith(starts):
+            return code
+    return "en"
+
+
+_AWAY = []
+
+
+def away():
+    """The command that knows where a Mate is that is not here (bin/den-away), as a module: its own code is asked."""
+    if not _AWAY:
+        loader = importlib.machinery.SourceFileLoader("den_away", str(APP / "bin" / "den-away"))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ beside the commands
+        try:
+            loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = kept
+        _AWAY.append(module)
+    return _AWAY[0]
+
+
+# ---------- reading: never through a link ----------
+
+def plain_dir(base, *parts):
+    """The folder base/<parts>, or None when it is not there, is no folder, or when a step on the way to it is a
+    link: nothing is read through a link, so nothing is read from outside the folder it began in."""
+    if hasattr(base, "inside"):   # a folder in a person's folder of a family: server/inside.py goes through no link
+        return base.joinpath(*parts) if base.joinpath(*parts).is_dir() else None
+    p = Path(base)
+    for name in parts:
+        p = p / name
+        try:
+            if not stat.S_ISDIR(os.lstat(p).st_mode):
+                return None
+        except OSError:
+            return None
+    return p
+
+
+def plain_file(p, limit):
+    """The bytes of a file that is a file and no link, and no larger than the limit; else None."""
+    try:
+        if hasattr(p, "inside"):
+            return p.read_bytes(limit)
+        st = os.lstat(p)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > limit:
+            return None
+        with open(p, "rb") as f:
+            return f.read(limit + 1)[:limit]
+    except OSError:
+        return None
+
+
+def names_in(d):
+    """The names in a folder that can be a skill's or a field's, in order; [] when the folder cannot be read."""
+    try:
+        if hasattr(d, "inside"):
+            return sorted(n for n in d.names() if re.fullmatch(NAME, n))[:INSIDE_MAX]
+        return sorted(n for n in os.listdir(d) if re.fullmatch(NAME, n))
+    except OSError:
+        return []
+
+
+def one_line(text, limit):
+    """Words as one line: every run of blanks, line ends and signs that are no text becomes one blank."""
+    text = " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f  ]", " ", str(text or "")).split())
+    return text if len(text) <= limit else text[:limit - 4].rstrip() + " ..."
+
+
+def skill_head(data):
+    """What a SKILL.md says of itself between the two lines "---" at its top: (name, description). None when the
+    file does not begin so, the part is never closed, or it gives no description: then it is no skill."""
+    lines = data.decode("utf-8", "replace").lstrip("﻿").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    head, key = {}, None
+    for line in lines[1:80]:
+        if line.strip() == "---":
+            break
+        m = re.match(r"([A-Za-z][\w-]*):(?:\s+(.*))?$", line)
+        if m and line[:1] not in " \t":
+            key = m.group(1).lower()
+            head[key] = (m.group(2) or "").strip()
+        elif key and line[:1] in " \t" and line.strip():   # a value that goes on in the next line
+            head[key] += " " + line.strip()
+    else:
+        return None
+    tidy = lambda v: re.sub(r"^[>|][+-]?\s*", "", v or "").strip().strip("\"'").strip()
+    description = one_line(tidy(head.get("description")), TEXT_MAX)
+    if not re.search(r"\w", description):
+        return None
+    return one_line(tidy(head.get("name")), 60), description
+
+
+LEARNED = re.compile(r"^Learned from the Mate (" + MATE + r") on (\d{4}-\d{2}-\d{2})\.$")
+
+
+def question(data):
+    """What the person wanted to be able to ask: the top of a field's README.md, as one line. The first paragraph
+    that is no heading; one that only announces the next (it ends with ":") gives way to what it announces, since
+    a Mate may write "what the person wants to ask me:" above the person's words. A heading's words when there is
+    nothing else. "" when the file says nothing."""
+    heading, parts, new = "", [], True   # parts: the paragraphs before the next heading that follows one
+    for line in (data or b"").decode("utf-8", "replace").lstrip("\ufeff").splitlines():
+        s = line.strip()
+        if not s or LEARNED.match(s):
+            new = True
+        elif s.startswith("#"):
+            if parts:
+                break
+            heading = heading or s.lstrip("#").strip()
+        else:
+            quote = s.startswith(">")
+            if new or (quote and not quoted):   # a quote begins a paragraph of its own, without an empty line too
+                if parts and not parts[-1].rstrip("*_ ").endswith(":"):
+                    break
+                parts.append("")
+            text = re.sub(r"^(?:[>*-]\s+)+", "", s)
+            parts[-1], new, quoted = (parts[-1] + " " + text).strip(), False, quote
+    return one_line(parts[-1] if parts else heading, TEXT_MAX)
+
+
+def first_sentence(text):
+    """The first sentence of a description: what the skill is for. The rest tells a Mate when to use it."""
+    return one_line(re.split(r"(?<=[.!?])\s", text, 1)[0], LINE_MAX)
+
+
+_BOX = {}
+
+
+def box(app=None):
+    """The skills every Mate has from the start: the names of the skills in the box's template, in the order of
+    ORDER. This is the one list of them: the page's mark, the help's list, and what may not be shared or taken
+    under such a name all come from here."""
+    base = Path(app or APP) / "template" / OWN
+    try:
+        mark = os.stat(base).st_mtime_ns
+    except OSError:
+        return []
+    if _BOX.get("at") != (str(base), mark):
+        names = [n for n in names_in(base) if plain_file(base / n / SKILL_FILE, SKILL_MAX) is not None]
+        _BOX.update(at=(str(base), mark), names=sorted(names, key=lambda n: (ORDER.index(n) if n in ORDER else len(ORDER), n)))
+    return list(_BOX["names"])
+
+
+def skills_in(base, broken=None):
+    """The skills in a folder of skills (a Mate's .agents/skills or the shared one): name, description, and who
+    shared it and when where the folder says so. A folder that is a link, a SKILL.md that is a link, too large
+    or without a description at its top: not listed (its name is added to `broken` when that list is given)."""
+    out = []
+    for n in names_in(base) if base else []:
+        d = plain_dir(base, n)
+        if d is None:
+            continue
+        data = plain_file(d / SKILL_FILE, SKILL_MAX)
+        head = skill_head(data) if data is not None else None
+        if head is None:
+            if broken is not None:   # a file that is there and is no skill yet; a link is none and is not spoken of
+                try:
+                    if stat.S_ISREG(os.lstat(d / SKILL_FILE).st_mode):
+                        broken.append(n)
+                except OSError:
+                    pass
+            continue
+        out.append({"name": n, "description": head[1], **shared_by(d)})
+    return out
+
+
+def fields_in(base):
+    """The fields in a folder of fields (a Mate's guidance or the shared one): name, the person's question, the
+    file a Mate reads before it answers, and who shared it and when where the folder says so. A field is a folder
+    with a README.md or a notes.md that is a file; a folder that is a link is none."""
+    out = []
+    for n in names_in(base) if base else []:
+        d = plain_dir(base, n)
+        if d is None:
+            continue
+        readme, notes = plain_file(d / README, SKILL_MAX), ((d / NOTES).is_file() or None) if hasattr(d, "inside") else plain_file(d / NOTES, COPY_BYTES)
+        if readme is None and notes is None:
+            continue
+        out.append({"name": n, "question": question(readme), "file": NOTES if notes is not None else README, **shared_by(d)})
+    return out
+
+
+def shared_by(d):
+    """Who shared this skill or field with all Mates, and when: {"by", "on"} from the small file the command lays
+    into its folder; both "" for a folder without one (laid by hand, or a Mate's own)."""
+    data = plain_file(d / BY, 200)
+    m = re.fullmatch(r"\s*(" + MATE + r")\s+(\d{4}-\d{2}-\d{2})\s*", data.decode("utf-8", "replace")) if data else None
+    return {"by": m.group(1), "on": m.group(2)} if m else {"by": "", "on": ""}
+
+
+def own_skills(d, app=None, broken=None):
+    """A Mate's own skills: those in its folder that are no skills of the box."""
+    names = set(box(app))
+    return [s for s in skills_in(plain_dir(d, *OWN.split("/")), broken) if s["name"] not in names]
+
+
+def shared(root=None, app=None):
+    """What all Mates share: {"skills": [...], "fields": [...]}, each with who shared it and when. A shared skill
+    that is named like a skill of the box is not one: nothing stands in for a skill of the box."""
+    names = set(box(app))
+    return {"skills": [s for s in skills_in(home(root, "skill")) if s["name"] not in names],
+            "fields": fields_in(home(root, "field"))}
+
+
+def view(d, root=None, app=None):
+    """One Mate for the page, read from its files and the shared folder now: its skills and its fields, each with
+    where it comes from ("box": every Mate has it from the start; "own"; "all": shared by all Mates), and one line
+    of what it is for (a skill of the box has none here: the page says it in the person's words). For a shared
+    one also who shared it and when. What this Mate shared itself stands once, as its own, with "all": true."""
+    names, all_, me_ = box(app), shared(root, app), Path(d).name
+    mine = {s["name"]: s for s in skills_in(plain_dir(d, *OWN.split("/")))}
+    known = {f["name"]: f for f in fields_in(plain_dir(d, "guidance"))}
+    gave = lambda kind, n: any(x["name"] == n and x["by"] == me_ for x in all_[kind])   # this Mate shared its own of that name
+    skills = [{"name": n, "from": "box"} for n in names if n in mine]
+    skills += [{"name": n, "from": "own", "what": first_sentence(s["description"]), "all": gave("skills", n)}
+               for n, s in mine.items() if n not in names][:LIST_MAX]
+    skills += [{"name": s["name"], "from": "all", "what": first_sentence(s["description"]), "by": s["by"], "on": s["on"]}
+               for s in all_["skills"] if not (s["by"] == me_ and s["name"] in mine)][:LIST_MAX]
+    fields = [{"name": n, "from": "own", "what": one_line(f["question"], LINE_MAX), "all": gave("fields", n)} for n, f in known.items()][:LIST_MAX]
+    fields += [{"name": f["name"], "from": "all", "what": one_line(f["question"], LINE_MAX), "by": f["by"], "on": f["on"]}
+               for f in all_["fields"] if not (f["by"] == me_ and f["name"] in known)][:LIST_MAX]
+    return {"skills": skills, "fields": fields}
+
+
+def stamp(root=None):
+    """Changes whenever something is shared or taken back: for a page that asks whether to read the list again."""
+    marks = []
+    for kind in KINDS:
+        d = home(root, kind)   # None when it is not there, or lies behind a link
+        try:
+            marks.append(str(os.lstat(d).st_mtime_ns) if d else "")
+        except OSError:
+            marks.append("")
+    return "-".join(marks) if any(marks) else ""
+
+
+def shared_view(root=None, app=None):
+    """What all Mates share, for the page's one list of it: each with its kind, its name, one line of what it is
+    for, and who shared it and when; and where the folder lies in the person's folder."""
+    all_ = shared(root, app)
+    items = [{"kind": "skill", "name": s["name"], "what": first_sentence(s["description"]), "by": s["by"], "on": s["on"]} for s in all_["skills"]]
+    items += [{"kind": "field", "name": f["name"], "what": one_line(f["question"], LINE_MAX), "by": f["by"], "on": f["on"]} for f in all_["fields"]]
+    return {"items": items, "where": [FOLDER]}
+
+
+def told(d, root=None, app=None):
+    """What a Mate is handed of this at a fresh start, and what this command prints: its own skills and what all
+    Mates share, a line each with the file to read. [] when it has no skill of its own and nothing is shared."""
+    def rows(items, line):
+        more = len(items) - LIST_MAX
+        return [line(x) for x in items[:LIST_MAX]] + ([f"  (and {more} more: the folder has them all)"] if more > 0 else [])
+    own, all_ = own_skills(d, app), shared(root, app)
+    mine = {s["name"] for s in own}
+    all_["skills"] = [s for s in all_["skills"] if not (s["by"] == Path(d).name and s["name"] in mine)]   # its own, shared by itself: named once
+    known = {f["name"] for f in fields_in(plain_dir(d, "guidance"))} if any(f["by"] == Path(d).name for f in all_["fields"]) else set()
+    all_["fields"] = [f for f in all_["fields"] if not (f["by"] == Path(d).name and f["name"] in known)]   # a field it shared itself: it has its own
+    out = []
+    if own:
+        out.append("Skills of your own. Each is a file of steps: read the file before you use the skill.")
+        out += rows(own, lambda s: f"- {s['name']}: {s['description']} ({OWN}/{s['name']}/{SKILL_FILE})")
+    if all_["skills"]:
+        out.append("Skills that all Mates of the box share. Read the file before you use one.")
+        out += rows(all_["skills"], lambda s: f"- {s['name']}: {s['description']} (../{FOLDER}/{SKILLS}/{s['name']}/{SKILL_FILE})")
+    if all_["fields"]:
+        out.append("Fields of knowledge that all Mates of the box share. Before you answer a question in one, read its file, and name "
+                   "the source in your answer.")
+        out += rows(all_["fields"], lambda f: f"- {f['name']}: {f['question'] or 'no question noted'} (../{FOLDER}/{FIELDS}/{f['name']}/{f['file']})")
+    return out
+
+
+# ---------- what each Mate has of the list ----------
+
+def seen_file(mate):
+    return CONF / "skills" / f"{mate}.json"
+
+
+def seen(mate):
+    """The list this Mate has in its conversation, as lines: what it was last handed, or printed itself with this
+    command. None when it was handed nothing since its conversation began (or no record can be read)."""
+    try:
+        had = json.loads(seen_file(mate).read_text()).get("lines")
+        return [str(x) for x in had] if isinstance(had, list) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def note_seen(mate, lines):
+    """Write down what this Mate has now. Whole or not at all, like the box's other small files."""
+    p = seen_file(mate)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"lines": list(lines), "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}))
+        os.replace(tmp, p)
+    except OSError:
+        pass   # without the record the Mate is handed the list once more: nothing is lost
+
+
+def forget_seen(mate):
+    """The Mate's conversation begins anew, or the Mate is gone: it has nothing of the list."""
+    with contextlib.suppress(OSError):
+        seen_file(mate).unlink()
+
+
+# ---------- writing the shared folder: one at a time, each thing whole ----------
+
+@contextlib.contextmanager
+def locked(root=None, wait=30.0):
+    """Hold the shared folder's lock: one writer at a time, be it a Mate's command or the box's page. The lock is
+    the kernel's (flock) on a file in the folder, so it ends with its holder, also when that one is cut off. A
+    folder that cannot hold such a lock (some network and Windows disks) gets a file that only one can create;
+    one left behind is taken over after STALE seconds."""
+    d = folder(root)
+    if d.is_symlink():
+        raise Refused("write", f"the shared folder ../{FOLDER} is a link: nothing is written through a link")
+    d.mkdir(parents=True, exist_ok=True)
+    fd, held, end = os.open(d / LOCK, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o666), None, time.monotonic() + wait
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as e:
+                if e.errno not in (errno.EWOULDBLOCK, errno.EAGAIN, errno.EINTR):
+                    held = d / (LOCK + ".held")   # no real lock here
+                    try:
+                        os.close(os.open(held, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666))
+                        break
+                    except FileExistsError:
+                        try:
+                            if time.time() - held.stat().st_mtime > STALE:
+                                held.unlink()
+                        except OSError:
+                            pass
+                        held = None
+            if time.monotonic() > end:
+                raise Refused("busy", "the shared folder is in use by another writer. Try again in a moment")
+            time.sleep(0.02)
+        yield
+    finally:
+        if held:
+            with contextlib.suppress(OSError):
+                held.unlink()
+        os.close(fd)
+
+
+def _git(d, *args, who=None):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}
+    by = ["-c", f"user.name={who}", "-c", f"user.email={who}@den.local"] if who else []
+    return subprocess.run(["git", "-C", str(d), *by, *args], env=env, capture_output=True, text=True, timeout=60)
+
+
+def record(root, who, what):
+    """The shared folder's history: commit the skills and fields as they stand now, if they differ from the last
+    commit. Returns "" or, in a few words, why it could not be done. It never stops the writer: the thing is in
+    the folder either way."""
+    d = folder(root)
+    try:
+        if not (d / ".git").exists():   # first, so that no command below can reach a repository further up
+            r = _git(d, "init", "-q", "-b", "main")
+            if r.returncode or not (d / ".git").exists():
+                return (r.stderr.strip() or "git init failed")[:200]
+            with contextlib.suppress(OSError):   # never in the history: the lock, and a folder that is being laid or taken away
+                (d / ".git" / "info").mkdir(exist_ok=True)
+                (d / ".git" / "info" / "exclude").write_text(f"/{LOCK}*\n.new-*\n.old-*\n.gone-*\n")
+        _git(d, "add", "-A", "--", ".")
+        if _git(d, "diff", "--cached", "--quiet").returncode == 0:
+            return ""
+        r = _git(d, "commit", "-q", "--no-verify", "-m", " ".join(what.split())[:200], who=who)
+        return "" if r.returncode == 0 else (r.stderr.strip() or "git commit failed")[:200]
+    except (OSError, subprocess.SubprocessError) as e:
+        return str(e)[:200]
+
+
+def files_of(src, what):
+    """The files of a skill's or a field's folder that are copied, as paths from that folder: every file that is
+    a file. A link is left out and never followed, as are the box's own small files (names that begin with a dot)
+    and the box's version beside a changed file (.box). Refused when it is more than a skill or a field holds."""
+    out, size = [], 0
+    for top, dirs, names in os.walk(src, followlinks=False):
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not os.path.islink(os.path.join(top, x)))
+        for n in sorted(names):
+            p = os.path.join(top, n)
+            if n.startswith(".") or n.endswith(".box"):
+                continue
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            out.append(os.path.relpath(p, src))
+            size += st.st_size
+            if len(out) > COPY_FILES or size > COPY_BYTES:
+                raise Refused("big", f"{what} is too large for this: more than {COPY_FILES} files or {COPY_BYTES // 1_000_000} MB. "
+                                     "Keep the notes and leave the large files out")
+    return out
+
+
+def lay(src, rels, tmp):
+    """Copy these files of src into the new folder tmp, as they are."""
+    os.mkdir(tmp)
+    for rel in rels:
+        dst = os.path.join(tmp, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(src, rel), dst, follow_symlinks=False)
+
+
+def clash(d, name):
+    """A name in this folder that is this name but for capitals (a disk of Windows or of a Mac holds only one of them)."""
+    try:
+        return next((n for n in os.listdir(d) if n.casefold() == name.casefold()), None)
+    except OSError:
+        return None
+
+
+def source(d, kind, name, app=None):
+    """A Mate's own skill or field of this name, as the folder that holds it; refused when there is none."""
+    if kind not in KINDS:
+        raise Refused("kind", f"say what it is: {KINDS[0]} or {KINDS[1]}")
+    if not re.fullmatch(NAME, name or ""):
+        raise Refused("name", f"not a {kind}'s name: {str(name)[:40]}")
+    if kind == "skill":
+        if name in box(app):
+            raise Refused("box", f"{name} is a skill of the box: every Mate has it from the start")
+        src = plain_dir(d, *OWN.split("/"), name)
+        data = plain_file(src / SKILL_FILE, SKILL_MAX) if src else None
+        if data is None or skill_head(data) is None:
+            raise Refused("missing", f"no skill named {name} here: there must be a file {OWN}/{name}/{SKILL_FILE} that begins with a line "
+                                     "---, then name: and description:, then a line ---")
+        return src
+    src = plain_dir(d, "guidance", name)
+    if src is None or (plain_file(src / README, SKILL_MAX) is None and plain_file(src / NOTES, COPY_BYTES) is None):
+        raise Refused("missing", f"no field named {name} here: there must be a folder guidance/{name}/ with a {README} or a {NOTES}")
+    return src
+
+
+def ensure_intro(root):
+    p = folder(root) / INTRO
+    if not os.path.lexists(p):
+        with contextlib.suppress(OSError):
+            p.write_text(INTRO_TEXT[language()], encoding="utf-8")
+
+
+def share(mate, kind, name, root=None, app=None, today=None):
+    """A Mate shares one of its own skills or fields with all Mates: a copy of its folder is laid into the shared
+    folder, with who shared it and when. Returns (new, note): new is False when this Mate shared it before and the
+    copy was laid anew; note is "" or why the history could not be written. Refused: a skill of the box, a name
+    another Mate already shared, a thing that is not there or too large."""
+    if not re.fullmatch(MATE, mate or ""):
+        raise Refused("name", f"not a Mate's name: {mate}")
+    src = source(Path(root or BEASTS) / mate, kind, name, app)
+    rels = files_of(src, f"this {kind}")
+    day = (today or datetime.date.today()).isoformat()
+    with locked(root):
+        note = record(root, BY_HAND, "changed by hand")   # what the person changed in the folder since the box last wrote
+        to = home(root, kind, make=True)
+        was = clash(to, name)
+        if was is not None:
+            there = plain_dir(to, was)
+            by = shared_by(there) if there else {"by": "", "on": ""}
+            if there is None or by["by"] != mate or was != name:
+                who = f"{by['by']} shared it on {by['on']}" if by["by"] else "it was laid there by hand"
+                raise Refused("taken", f"all Mates already share a {kind} named {was}: {who}. Nothing was changed. If the person wants "
+                                       f"yours in its place, they take the other one back first, on the box's page; or share yours "
+                                       "under another name")
+        tmp = to / f".new-{name}-{os.urandom(3).hex()}"
+        try:
+            lay(src, rels, tmp)
+            (tmp / BY).write_text(f"{mate} {day}\n")
+            if was is None:
+                os.rename(tmp, to / name)
+            else:   # the same Mate shares it again: the copy of before goes in the same moment the new one comes
+                old = to / f".old-{name}-{os.urandom(3).hex()}"
+                os.rename(to / name, old)
+                os.rename(tmp, to / name)
+                shutil.rmtree(old, ignore_errors=True)
+        except OSError as e:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise Refused("write", f"the shared folder could not be written ({e.strerror or e})")
+        ensure_intro(root)
+        note = record(root, mate, f"{'+' if was is None else '~'} {kind} {name}") or note
+    return was is None, note
+
+
+def unshare(kind, name, root=None, who=PERSON):
+    """Take a shared skill or field back: its folder leaves the shared folder (the history keeps it). Nothing
+    else is touched: the Mate it came from keeps its own. Returns "" or why the history could not be written.
+    Refused when no such thing is shared (any more)."""
+    if kind not in KINDS:
+        raise Refused("kind", f"say what it is: {KINDS[0]} or {KINDS[1]}")
+    if not re.fullmatch(NAME, name or ""):
+        raise Refused("name", f"not a {kind}'s name: {str(name)[:40]}")
+    with locked(root):
+        note = record(root, BY_HAND, "changed by hand")
+        at = home(root, kind)
+        if at is None or name not in names_in(at) or plain_dir(at, name) is None:
+            raise Refused("gone", f"no {kind} named {name} is shared by all Mates")
+        gone = at / f".gone-{name}-{os.urandom(3).hex()}"
+        try:
+            os.rename(at / name, gone)   # one rename: from this moment no Mate is handed it
+        except OSError as e:
+            raise Refused("write", f"the shared folder could not be written ({e.strerror or e})")
+        shutil.rmtree(gone, ignore_errors=True)   # removes a link in it as a link, never what it points to
+        note = record(root, who, f"- {kind} {name}") or note
+    return note
+
+
+def other(me, mate, root=None):
+    """Another Mate's folder, to learn from. Refused, in a sentence for the Mate that asked, when that Mate is
+    retired, deleted or unknown, or is the asker itself."""
+    if not re.fullmatch(MATE, mate or ""):
+        raise Refused("name", f"not a Mate's name: {str(mate)[:40]} (den-team lists the Mates)")
+    if mate == me:
+        raise Refused("self", "that is you: there is nothing to take from yourself")
+    d = Path(root or BEASTS) / mate
+    if (d / "AGENTS.md").is_file() and not d.is_symlink():
+        return d
+    where = away().where(mate, root or BEASTS)
+    if where == "retired":
+        raise Refused("retired", f"{mate} is retired. The person put it away, and nothing is taken from a Mate that rests. Tell the "
+                                 f"person: when they bring {mate} back on the box's page, you can learn from it")
+    if where == "deleted":
+        raise Refused("deleted", f"{mate} is not here any more: the person deleted it. Tell the person (den-team lists who is here)")
+    raise Refused("none" if where == "none" else "unknown", f"no Mate of this box is named {mate} (den-team lists the Mates)")
+
+
+def learned(me, mate, root=None, app=None):
+    """What another Mate has learned, to choose from: (its fields, its own skills)."""
+    d = other(me, mate, root)
+    return fields_in(plain_dir(d, "guidance")), own_skills(d, app)
+
+
+def learn(me, mate, kind, name, root=None, app=None, today=None):
+    """Copy one field or one own skill of another Mate into this Mate's folder, and write into it where it came
+    from and when: one line at the end of the field's README.md or of the skill's SKILL.md. Nothing is changed in
+    the other Mate. Returns the copy's folder, as a path from the Mate's folder. Refused when this Mate already
+    has one of that name: nothing of its own is overwritten."""
+    src = source(other(me, mate, root), kind, name, app)
+    mine = Path(root or BEASTS) / me
+    rel = f"{OWN if kind == 'skill' else 'guidance'}/{name}"
+    to = mine
+    for step in os.path.dirname(rel).split("/"):
+        to = to / step
+        if not to.is_symlink():
+            to.mkdir(exist_ok=True)
+    if plain_dir(mine, *os.path.dirname(rel).split("/")) is None:
+        raise Refused("write", f"your folder {os.path.dirname(rel)} is a link: nothing is written through a link")
+    was = clash(to, name)
+    if was is not None:
+        raise Refused("taken", f"you already have a {kind} named {was} ({os.path.dirname(rel)}/{was}). Nothing was changed. Tell the person "
+                               f"so: if they want the one of {mate} in its place, they say so, and you move yours away first")
+    rels = files_of(src, f"this {kind} of {mate}")
+    tmp = to / f".new-{name}-{os.urandom(3).hex()}"
+    try:
+        lay(src, rels, tmp)
+        note = tmp / (SKILL_FILE if kind == "skill" else README)
+        had = note.read_bytes() if note.is_file() else b""
+        line = f"Learned from the Mate {mate} on {(today or datetime.date.today()).isoformat()}.\n".encode()
+        note.write_bytes(had + (b"" if not had or had.endswith(b"\n") else b"\n") + (b"\n" if had else b"") + line)
+        os.rename(tmp, to / name)
+    except OSError as e:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise Refused("write", f"your folder could not be written ({e.strerror or e})")
+    return rel
+
+
+def free(d, name, root=None, app=None):
+    """May a new skill of this Mate's own have this name? Refused, with the reason, when not."""
+    if not re.fullmatch(NEW, name or ""):
+        raise Refused("name", "a skill's name is 2 to 40 lowercase letters, digits and -, and begins with a letter")
+    if name in box(app):
+        raise Refused("box", f"{name} is a skill of the box. Its file is the box's and is replaced at an update: never write into it")
+    was = clash(Path(d).joinpath(*OWN.split("/")), name)
+    if was is not None:
+        raise Refused("taken", f"you already have a skill named {was} ({OWN}/{was}/). To change it, change that file; a new skill "
+                               "needs another name")
+    if any(s["name"].casefold() == name.casefold() for s in shared(root, app)["skills"]):
+        raise Refused("taken", f"all Mates already share a skill named {name} (../{FOLDER}/{SKILLS}/{name}/{SKILL_FILE}): read that one, "
+                               "or choose another name")
+
+
+def opencode_config(home=None):
+    """OpenCode's own settings file, in the home of the user the box runs as."""
+    return Path(home or os.environ.get("HOME") or "/home/den").joinpath(*OC_CONFIG)
+
+
+def opencode_searches(home=None):
+    """Does OpenCode's settings file name a search service, so that a run searches without asking? None when the
+    file is there and is not what the key can be read from."""
+    try:
+        conf = json.loads(opencode_config(home).read_text(encoding="utf-8") or "{}")
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return None
+    part = conf.get(OC_KEY[0]) if isinstance(conf, dict) else None
+    return bool(isinstance(part, dict) and part.get(OC_KEY[1]))
+
+
+def program_of(d):
+    """The program a Mate runs on, as its beast.toml says; "" when that cannot be read."""
+    try:
+        m = re.search(r'(?m)^\s*harness\s*=\s*"?([^"\n]*?)"?\s*$', (Path(d) / "beast.toml").read_text(errors="replace"))
+    except OSError:
+        m = None
+    return m.group(1) if m else ""
+
+
+def web(d, home=None):
+    """One line for a Mate that is about to look something up: can it search the web here? It begins with
+    "search: yes" or "search: no", and says what to do and what to tell the person."""
+    program = program_of(d)
+    if program in OWN_SEARCH:
+        return "search: yes. Your program has a search tool of its own: use it."
+    if opencode_searches(home):
+        return ("search: yes. Use your program's search tool. A search can fail now and then: then do not repeat it. Tell the "
+                "person in one sentence that the search failed, and work from the addresses they give you.")
+    return ("search: no. Web search is switched off for Mates on OpenCode. Do not use your search tool: the search would be "
+            "cancelled. You can still read a page whose address you know. Tell the person this in one sentence, in their language: "
+            "\"Web search is switched off for me. You switch it on on the box's page: Settings, OpenCode, Web search.\"")
+
+
+def me():
+    """The Mate that runs this command: the box names it (DEN_AGENT), else the folder the command is run in.
+    Refused when that is no Mate of the box (a Mate the person retired is none while it rests)."""
+    name = os.environ.get("DEN_AGENT")
+    if not name:
+        try:
+            top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+        except OSError:
+            top = ""
+        name = os.path.basename(top or os.getcwd())
+    if not re.fullmatch(MATE, name) or not (BEASTS / name / "AGENTS.md").is_file():
+        raise Refused("name", f"no Mate of this box is named {name}. Run this in your own folder")
+    return name
+
+
+USAGE = ('usage: {cmd}   (your own skills and what all Mates share)\n'
+         '       {cmd} name <name>\n'
+         '       {cmd} share skill|field <name>      {cmd} unshare skill|field <name>\n'
+         '       {cmd} from <mate>                   {cmd} from <mate> skill|field <name>\n'
+         '       {cmd} web   (can you search the web here?)')
+
+
+def main(args):
+    cmd = os.path.basename(sys.argv[0])
+    if args in (["-h"], ["--help"]):
+        print("\n\n".join(__doc__.strip().split("\n\n")[:2]).replace("den-skills", cmd))
+        return 0
+    if args == ["--where"]:
+        print(folder())
+        return 0
+    if args == ["--names"]:   # the names no Mate can have (den-spawn asks)
+        print(FOLDER)
+        return 0
+    try:
+        if not args:
+            try:
+                who = me()
+            except Refused:
+                who = None   # read by someone who is no Mate: what all Mates share
+            broken = []
+            lines = told(BEASTS / who, BEASTS) if who else told(folder() / ".no-mate", BEASTS)
+            if who:
+                own_skills(BEASTS / who, broken=broken)
+                note_seen(who, lines)   # the Mate that prints the list has it: the box hands it only when it changes
+            print("\n".join(lines) if lines else "You have no skill of your own yet, and all Mates share nothing yet.")
+            for n in broken:
+                print(f"Not a skill yet: {OWN}/{n}/{SKILL_FILE}. It must be at most {SKILL_MAX // 1000} kB, and begin with a line ---, "
+                      "then a line name: and a line description:, then a line ---.")
+            return 0
+        if args == ["web"]:
+            print(web(BEASTS / me()))
+            return 0
+        if args[0] == "name" and len(args) == 2:
+            free(BEASTS / me(), args[1], BEASTS)
+            print(f"free: {args[1]}. Write the skill as {OWN}/{args[1]}/{SKILL_FILE}")
+            return 0
+        if args[0] == "share" and len(args) == 3:
+            who = me()
+            new, note = share(who, args[1], args[2], BEASTS)
+            print(f"shared with all Mates: the {args[1]} {args[2]}" + ("" if new else " (laid anew: you had shared it before)")
+                  + f". A copy lies in ../{FOLDER}/{part(args[1])}/{args[2]}/. Every Mate is told with the person's next message to it. "
+                  "Tell the person: all Mates have it now, and they take it back on the box's page, on the start page under what all "
+                  "Mates know, or by telling a Mate.")
+            if note:
+                print(f"note: it is shared, but the folder's history could not be written ({note})", file=sys.stderr)
+            return 0
+        if args[0] == "unshare" and len(args) == 3:
+            who = me()
+            note = unshare(args[1], args[2], BEASTS, who)
+            print(f"taken back: the {args[1]} {args[2]} is no longer shared by all Mates. The Mate it came from keeps its own. Tell the "
+                  "person so.")
+            if note:
+                print(f"note: it is taken back, but the folder's history could not be written ({note})", file=sys.stderr)
+            return 0
+        if args[0] == "from" and len(args) == 2:
+            who = me()
+            fields, skills = learned(who, args[1], BEASTS)
+            if not fields and not skills:
+                print(f"{args[1]} has learned no field and has no skill of its own yet. There is nothing to take. Tell the person so.")
+                return 0
+            print(f"What {args[1]} has learned. Take one with: {cmd} from {args[1]} field <name>   or   {cmd} from {args[1]} skill <name>")
+            if fields:
+                print("Fields (what it knows):")
+                print("\n".join(f"- {f['name']}: {f['question'] or 'no question noted'}" for f in fields[:LIST_MAX]))
+            if skills:
+                print("Skills of its own (steps for a task):")
+                print("\n".join(f"- {s['name']}: {s['description']}" for s in skills[:LIST_MAX]))
+            return 0
+        if args[0] == "from" and len(args) == 4:
+            who = me()
+            rel = learn(who, args[1], args[2], args[3], BEASTS)
+            read = f"{rel}/{SKILL_FILE}" if args[2] == "skill" else f"{rel}/{README} and {rel}/{NOTES}"
+            print(f"taken from {args[1]}: the {args[2]} {args[3]}. It is yours now, in {rel}/, with a last line that says where it came "
+                  f"from and when. Nothing was changed in {args[1]}. Read {read} now, then commit.")
+            return 0
+    except Refused as e:
+        word = {"name": "name", "share": "shared", "unshare": "taken back", "from": "taken"}.get(args[0], "done")
+        print(f"not free: {e.why}." if word == "name" else f"not {word}: {e.why}.", file=sys.stderr)
+        return 2 if e.code in ("name", "kind") else 3
+    print(USAGE.format(cmd=cmd), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,57 @@
+{
+  "week_of": "2026-12-28",
+  "language": "de",
+  "people": [
+    {"name": "Anna", "share": 1.0},
+    {"name": "Ben", "share": 1.0},
+    {"name": "Mia (8 Jahre)", "share": 0.6}
+  ],
+  "meal_share": 0.35,
+  "shop": {
+    "name": "Markthalle",
+    "aisle_order": ["bakery", "produce", "chilled", "meat_fish", "dry_goods", "canned", "oils_spices", "frozen"]
+  },
+  "packs": {
+    "pasta_dry": {"g": 500, "name": "Packung"},
+    "tomatoes_crushed_canned": {"g": 400, "name": "Dose"}
+  },
+  "at_home": {"rice_white_raw": 500, "olive_oil": "enough", "onions": {"pieces": 1}},
+  "also_buy": [
+    {"id": "egg_whole", "pieces": 6, "note": "Frühstück"},
+    {"name": "Kaffee", "amount": "1 Packung", "aisle": "dry_goods"}
+  ],
+  "meals": [
+    {
+      "day": "Montag",
+      "title": "Nudeln mit Linsen-Tomaten-Sauce",
+      "ingredients": [
+        {"id": "pasta_dry"},
+        {"id": "red_lentils_dry"},
+        {"id": "tomatoes_crushed_canned"},
+        {"id": "onions"},
+        {"id": "garlic", "fixed_g": 3},
+        {"id": "olive_oil"},
+        {"id": "parmesan"}
+      ],
+      "steps": [
+        "Zwiebel und Knoblauch in Öl anschwitzen.",
+        "Linsen und Tomaten dazugeben, 15 Minuten köcheln, würzen.",
+        "Nudeln kochen und mit der Sauce mischen, Parmesan darüber."
+      ]
+    },
+    {
+      "day": "Dienstag",
+      "title": "Hähnchen mit Reis und Brokkoli",
+      "guests": [{"name": "Oma"}, {"name": "Tim (6 Jahre)", "share": 0.5}],
+      "ingredients": [
+        {"id": "chicken_breast_raw"},
+        {"id": "rice_white_raw"},
+        {"id": "broccoli"},
+        {"id": "olive_oil"},
+        {"id": "soy_sauce", "fixed_g": 8}
+      ],
+      "steps": ["Reis kochen.", "Hähnchen in Streifen braten.", "Brokkoli dünsten, alles mit Sojasauce abschmecken."]
+    },
+    {"day": "Mittwoch", "off": "Bei Freunden eingeladen"}
+  ]
+}

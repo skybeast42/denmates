@@ -1,0 +1,358 @@
+# What the Denmates installer and uninstaller for Windows say (install-windows.ps1, uninstall-windows.ps1).
+# One line per text and language: key|language|text, in English (en), German (de), French (fr), Spanish (es).
+# A {gap} is filled by the script. A text is shown as it is written: a quote, a % or a $ needs no care.
+# This file is UTF-8 and the scripts read it as UTF-8 by name. Only letters every Windows console font has
+# (Latin-1: no curly quotes, no long dashes). tests/check_installers.sh looks that no language is missing.
+
+# ---- both files
+press_enter|en|Press Enter to close
+press_enter|de|Drücke Enter zum Schließen
+press_enter|fr|Appuyez sur Entrée pour fermer
+press_enter|es|Pulsa Intro para cerrar
+
+# ---- the installer
+again|en|Then start this installer again.
+again|de|Starte dann die Installation noch einmal.
+again|fr|Relancez ensuite l'installation.
+again|es|Después, inicia la instalación otra vez.
+
+folder_incomplete|en|This folder is not complete: {name} is missing.
+folder_incomplete|de|Dieser Ordner ist nicht vollständig: {name} fehlt.
+folder_incomplete|fr|Ce dossier n'est pas complet : il manque {name}.
+folder_incomplete|es|Esta carpeta no está completa: falta {name}.
+
+unpack_again|en|Unpack the whole zip file again: right-click it and choose "Extract All". Then start install-windows.bat in the new folder.
+unpack_again|de|Entpacke die ganze Zip-Datei noch einmal: Rechtsklick darauf, dann "Alle extrahieren". Starte dann install-windows.bat im neuen Ordner.
+unpack_again|fr|Extrayez de nouveau tout le fichier zip : clic droit dessus, puis « Extraire tout ». Lancez ensuite install-windows.bat dans le nouveau dossier.
+unpack_again|es|Descomprime otra vez todo el archivo zip: clic derecho en él y luego «Extraer todo». Después, inicia install-windows.bat en la carpeta nueva.
+
+step_docker|en|1/6 Checking Docker
+step_docker|de|1/6 Docker prüfen
+step_docker|fr|1/6 Vérification de Docker
+step_docker|es|1/6 Comprobar Docker
+
+docker_missing|en|Docker Desktop is not installed. Docker is the program in which Denmates runs.
+docker_missing|de|Docker Desktop ist nicht installiert. Docker ist das Programm, in dem Denmates läuft.
+docker_missing|fr|Docker Desktop n'est pas installé. Docker est le programme dans lequel Denmates fonctionne.
+docker_missing|es|Docker Desktop no está instalado. Docker es el programa en el que funciona Denmates.
+
+docker_terms|en|Docker Desktop is Docker's program, under Docker's terms. You accept them in its own window.
+docker_terms|de|Docker Desktop ist ein Programm von Docker und steht unter Dockers Bedingungen. Du stimmst ihnen in seinem eigenen Fenster zu.
+docker_terms|fr|Docker Desktop est le programme de Docker, soumis aux conditions de Docker. Vous les acceptez dans sa propre fenêtre.
+docker_terms|es|Docker Desktop es el programa de Docker y está sujeto a las condiciones de Docker. Las aceptas en su propia ventana.
+
+docker_free|en|It is free for personal use and for companies with fewer than 250 employees and less than 10 million US dollars in annual revenue.
+docker_free|de|Es ist kostenlos für den privaten Gebrauch und für Firmen mit weniger als 250 Beschäftigten und weniger als 10 Millionen US-Dollar Jahresumsatz.
+docker_free|fr|Il est gratuit pour un usage personnel et pour les entreprises de moins de 250 employés et de moins de 10 millions de dollars américains de chiffre d'affaires annuel.
+docker_free|es|Es gratuito para uso personal y para empresas con menos de 250 empleados y menos de 10 millones de dólares estadounidenses de ingresos anuales.
+
+docker_paid|en|Larger companies and government bodies need a paid plan from Docker: https://docs.docker.com/subscription/desktop-license/
+docker_paid|de|Größere Firmen und staatliche Stellen brauchen ein kostenpflichtiges Abo von Docker: https://docs.docker.com/subscription/desktop-license/
+docker_paid|fr|Les entreprises plus grandes et les administrations publiques ont besoin d'un abonnement payant de Docker : https://docs.docker.com/subscription/desktop-license/
+docker_paid|es|Las empresas más grandes y las administraciones públicas necesitan un plan de pago de Docker: https://docs.docker.com/subscription/desktop-license/
+
+docker_install_ask|en|Fetch Docker Desktop from Docker and install it now? (y/n)
+docker_install_ask|de|Docker Desktop jetzt von Docker holen und installieren? (j/n)
+docker_install_ask|fr|Télécharger Docker Desktop chez Docker et l'installer maintenant ? (o/n)
+docker_install_ask|es|¿Descargar Docker Desktop de Docker e instalarlo ahora? (s/n)
+
+docker_fetching|en|Fetching Docker Desktop from Docker. This can take a few minutes. Please wait ...
+docker_fetching|de|Docker Desktop wird von Docker geholt. Das kann ein paar Minuten dauern. Bitte warte ...
+docker_fetching|fr|Téléchargement de Docker Desktop chez Docker. Cela peut prendre quelques minutes. Veuillez patienter ...
+docker_fetching|es|Descargando Docker Desktop de Docker. Puede tardar unos minutos. Espera, por favor ...
+
+docker_installer_starts|en|Docker's installer starts now. Windows asks whether it may make changes to this computer. Answer Yes.
+docker_installer_starts|de|Dockers Installer startet jetzt. Windows fragt, ob er Änderungen an diesem Computer vornehmen darf. Antworte mit Ja.
+docker_installer_starts|fr|L'installateur de Docker démarre maintenant. Windows demande s'il peut apporter des modifications à cet ordinateur. Répondez Oui.
+docker_installer_starts|es|El instalador de Docker se inicia ahora. Windows pregunta si puede hacer cambios en este ordenador. Responde Sí.
+
+docker_installer_follow|en|Follow Docker's installer to its end. This window waits. If it restarts Windows, start this installer again afterwards.
+docker_installer_follow|de|Folge Dockers Installer bis zum Ende. Dieses Fenster wartet. Startet er Windows neu, starte danach diese Installation noch einmal.
+docker_installer_follow|fr|Suivez l'installateur de Docker jusqu'à la fin. Cette fenêtre attend. S'il redémarre Windows, relancez ensuite cette installation.
+docker_installer_follow|es|Sigue el instalador de Docker hasta el final. Esta ventana espera. Si reinicia Windows, inicia después esta instalación otra vez.
+
+docker_opens|en|Docker Desktop opens now. Accept Docker's terms in its window. This window waits until Docker is ready.
+docker_opens|de|Docker Desktop öffnet sich jetzt. Stimme Dockers Bedingungen in seinem Fenster zu. Dieses Fenster wartet, bis Docker bereit ist.
+docker_opens|fr|Docker Desktop s'ouvre maintenant. Acceptez les conditions de Docker dans sa fenêtre. Cette fenêtre attend que Docker soit prêt.
+docker_opens|es|Docker Desktop se abre ahora. Acepta las condiciones de Docker en su ventana. Esta ventana espera hasta que Docker esté listo.
+
+docker_no_account|en|If Docker Desktop asks you to sign in or sign up, skip that. Denmates needs no Docker account.
+docker_no_account|de|Fragt Docker Desktop nach einer Anmeldung oder einem Konto, überspringe das. Denmates braucht kein Konto bei Docker.
+docker_no_account|fr|Si Docker Desktop vous demande de vous connecter ou de créer un compte, passez cette étape. Denmates n'a pas besoin de compte Docker.
+docker_no_account|es|Si Docker Desktop te pide iniciar sesión o crear una cuenta, omite ese paso. Denmates no necesita ninguna cuenta de Docker.
+
+docker_not_ready|en|Docker Desktop is installed but not ready. Do what Docker Desktop asks. It may ask for a restart of Windows or for an update of WSL, a part of Windows.
+docker_not_ready|de|Docker Desktop ist installiert, aber noch nicht bereit. Tu, was Docker Desktop verlangt. Es kann einen Neustart von Windows verlangen oder ein Update von WSL, einem Teil von Windows.
+docker_not_ready|fr|Docker Desktop est installé, mais il n'est pas prêt. Faites ce que Docker Desktop demande. Il peut demander un redémarrage de Windows ou une mise à jour de WSL, un composant de Windows.
+docker_not_ready|es|Docker Desktop está instalado, pero no está listo. Haz lo que Docker Desktop pida. Puede pedir reiniciar Windows o actualizar WSL, una parte de Windows.
+
+docker_auto_failed|en|Docker Desktop could not be installed this way.
+docker_auto_failed|de|Docker Desktop ließ sich auf diesem Weg nicht installieren.
+docker_auto_failed|fr|Docker Desktop n'a pas pu être installé de cette façon.
+docker_auto_failed|es|No se pudo instalar Docker Desktop de esta manera.
+
+docker_from_page|en|Install Docker Desktop from the page that just opened. Start it once and accept its terms.
+docker_from_page|de|Installiere Docker Desktop von der Seite, die sich gerade geöffnet hat. Starte es einmal und stimme seinen Bedingungen zu.
+docker_from_page|fr|Installez Docker Desktop depuis la page qui vient de s'ouvrir. Lancez-le une fois et acceptez ses conditions.
+docker_from_page|es|Instala Docker Desktop desde la página que se acaba de abrir. Ábrelo una vez y acepta sus condiciones.
+
+docker_starting|en|Docker is installed but not running. Docker Desktop is starting. Please wait ...
+docker_starting|de|Docker ist installiert, läuft aber nicht. Docker Desktop startet. Bitte warte ...
+docker_starting|fr|Docker est installé, mais il n'est pas démarré. Docker Desktop démarre. Veuillez patienter ...
+docker_starting|es|Docker está instalado, pero no está en marcha. Docker Desktop se está iniciando. Espera, por favor ...
+
+docker_not_running|en|Docker is installed but not running. Open Docker Desktop and wait until it says it is running.
+docker_not_running|de|Docker ist installiert, läuft aber nicht. Öffne Docker Desktop und warte, bis es meldet, dass es läuft.
+docker_not_running|fr|Docker est installé, mais il n'est pas démarré. Ouvrez Docker Desktop et attendez qu'il indique qu'il est en marche.
+docker_not_running|es|Docker está instalado, pero no está en marcha. Abre Docker Desktop y espera hasta que indique que está en marcha.
+
+docker_not_started|en|Docker did not start. Open Docker Desktop and wait until it says it is running.
+docker_not_started|de|Docker ist nicht gestartet. Öffne Docker Desktop und warte, bis es meldet, dass es läuft.
+docker_not_started|fr|Docker n'a pas démarré. Ouvrez Docker Desktop et attendez qu'il indique qu'il est en marche.
+docker_not_started|es|Docker no se ha iniciado. Abre Docker Desktop y espera hasta que indique que está en marcha.
+
+docker_ready|en|Docker is ready.
+docker_ready|de|Docker ist bereit.
+docker_ready|fr|Docker est prêt.
+docker_ready|es|Docker está listo.
+
+step_language|en|2/6 Language
+step_language|de|2/6 Sprache
+step_language|fr|2/6 Langue
+step_language|es|2/6 Idioma
+
+language_ask|en|In which language should Denmates and your Mates work?
+language_ask|de|In welcher Sprache sollen Denmates und deine Mates arbeiten?
+language_ask|fr|Dans quelle langue Denmates et vos Mates doivent-ils travailler ?
+language_ask|es|¿En qué idioma deben trabajar Denmates y tus Mates?
+
+language_is|en|Language: {language}. You can change it on the page.
+language_is|de|Sprache: {language}. Du kannst sie auf der Seite ändern.
+language_is|fr|Langue : {language}. Vous pouvez la changer sur la page.
+language_is|es|Idioma: {language}. Puedes cambiarlo en la página.
+
+step_image|en|3/6 Getting Denmates
+step_image|de|3/6 Denmates holen
+step_image|fr|3/6 Récupération de Denmates
+step_image|es|3/6 Obtener Denmates
+
+not_for_chip|en|This version of Denmates has nothing for this computer's chip ({chip}). It cannot be installed here.
+not_for_chip|de|Diese Version von Denmates hat nichts für den Chip dieses Computers ({chip}). Sie lässt sich hier nicht installieren.
+not_for_chip|fr|Cette version de Denmates n'a rien pour la puce de cet ordinateur ({chip}). Elle ne peut pas être installée ici.
+not_for_chip|es|Esta versión de Denmates no tiene nada para el chip de este ordenador ({chip}). No se puede instalar aquí.
+
+image_there|en|Denmates {version} is already in Docker.
+image_there|de|Denmates {version} ist schon in Docker.
+image_there|fr|Denmates {version} est déjà dans Docker.
+image_there|es|Denmates {version} ya está en Docker.
+
+image_loading|en|Loading Denmates from the file {file}. This can take a few minutes. Please wait ...
+image_loading|de|Denmates wird aus der Datei {file} geladen. Das kann ein paar Minuten dauern. Bitte warte ...
+image_loading|fr|Chargement de Denmates depuis le fichier {file}. Cela peut prendre quelques minutes. Veuillez patienter ...
+image_loading|es|Cargando Denmates desde el archivo {file}. Puede tardar unos minutos. Espera, por favor ...
+
+image_fetching|en|Fetching Denmates from the internet. This can take a few minutes. Please wait ...
+image_fetching|de|Denmates wird aus dem Internet geholt. Das kann ein paar Minuten dauern. Bitte warte ...
+image_fetching|fr|Téléchargement de Denmates depuis Internet. Cela peut prendre quelques minutes. Veuillez patienter ...
+image_fetching|es|Descargando Denmates de internet. Puede tardar unos minutos. Espera, por favor ...
+
+image_damaged|en|The file {file} is damaged. Download Denmates again. Then start the installer in the new folder.
+image_damaged|de|Die Datei {file} ist beschädigt. Lade Denmates noch einmal herunter. Starte dann die Installation im neuen Ordner.
+image_damaged|fr|Le fichier {file} est endommagé. Téléchargez de nouveau Denmates. Lancez ensuite l'installation dans le nouveau dossier.
+image_damaged|es|El archivo {file} está dañado. Descarga Denmates otra vez. Después, inicia la instalación en la carpeta nueva.
+
+image_missing|en|A file of Denmates is missing: {file}. Put it into this folder: {folder}
+image_missing|de|Eine Datei von Denmates fehlt: {file}. Lege sie in diesen Ordner: {folder}
+image_missing|fr|Il manque un fichier de Denmates : {file}. Placez-le dans ce dossier : {folder}
+image_missing|es|Falta un archivo de Denmates: {file}. Ponlo en esta carpeta: {folder}
+
+image_not_loaded|en|Denmates could not be loaded into Docker. The lines above say why.
+image_not_loaded|de|Denmates ließ sich nicht in Docker laden. Die Zeilen darüber sagen, warum.
+image_not_loaded|fr|Denmates n'a pas pu être chargé dans Docker. Les lignes ci-dessus disent pourquoi.
+image_not_loaded|es|No se pudo cargar Denmates en Docker. Las líneas de arriba dicen por qué.
+
+disk_full|en|Docker has no room left on the disk for Denmates. Free some space on this computer.
+disk_full|de|Docker hat auf der Festplatte keinen Platz mehr für Denmates. Mach Platz auf diesem Computer.
+disk_full|fr|Docker n'a plus de place sur le disque pour Denmates. Libérez de la place sur cet ordinateur.
+disk_full|es|Docker ya no tiene sitio en el disco para Denmates. Libera espacio en este ordenador.
+
+up_to_date|en|Denmates {version} is up to date and running: {url}
+up_to_date|de|Denmates {version} ist aktuell und läuft: {url}
+up_to_date|fr|Denmates {version} est à jour et en marche : {url}
+up_to_date|es|Denmates {version} está al día y en marcha: {url}
+
+step_place|en|4/6 Putting Denmates in place
+step_place|de|4/6 Denmates einrichten
+step_place|fr|4/6 Préparation de Denmates
+step_place|es|4/6 Preparar Denmates
+
+program_in|en|Program: {dir}
+program_in|de|Programm: {dir}
+program_in|fr|Programme : {dir}
+program_in|es|Programa: {dir}
+
+mates_in|en|Your Mates and their files: {folder}
+mates_in|de|Deine Mates und ihre Dateien: {folder}
+mates_in|fr|Vos Mates et leurs fichiers : {folder}
+mates_in|es|Tus Mates y sus archivos: {folder}
+
+zone_is|en|Time zone: {zone}
+zone_is|de|Zeitzone: {zone}
+zone_is|fr|Fuseau horaire : {zone}
+zone_is|es|Zona horaria: {zone}
+
+zone_unknown|en|Time zone: UTC. The time zone of this computer could not be read.
+zone_unknown|de|Zeitzone: UTC. Die Zeitzone dieses Computers ließ sich nicht lesen.
+zone_unknown|fr|Fuseau horaire : UTC. Le fuseau horaire de cet ordinateur n'a pas pu être lu.
+zone_unknown|es|Zona horaria: UTC. No se pudo leer la zona horaria de este ordenador.
+
+step_start|en|5/6 Starting Denmates {version}
+step_start|de|5/6 Denmates {version} starten
+step_start|fr|5/6 Démarrage de Denmates {version}
+step_start|es|5/6 Iniciar Denmates {version}
+
+start_failed|en|Denmates could not be started. The lines above say why.
+start_failed|de|Denmates ließ sich nicht starten. Die Zeilen darüber sagen, warum.
+start_failed|fr|Denmates n'a pas pu démarrer. Les lignes ci-dessus disent pourquoi.
+start_failed|es|No se pudo iniciar Denmates. Las líneas de arriba dicen por qué.
+
+update_back|en|The new version of Denmates did not start. The version before is running again: {url}
+update_back|de|Die neue Version von Denmates ist nicht gestartet. Die Version davor läuft wieder: {url}
+update_back|fr|La nouvelle version de Denmates n'a pas démarré. La version précédente est de nouveau en marche : {url}
+update_back|es|La nueva versión de Denmates no se ha iniciado. La versión anterior vuelve a estar en marcha: {url}
+
+update_why|en|The reason is written in this file: {file}
+update_why|de|Der Grund steht in dieser Datei: {file}
+update_why|fr|La raison est écrite dans ce fichier : {file}
+update_why|es|El motivo está escrito en este archivo: {file}
+
+step_open|en|6/6 Opening Denmates
+step_open|de|6/6 Denmates öffnen
+step_open|fr|6/6 Ouverture de Denmates
+step_open|es|6/6 Abrir Denmates
+
+page_silent|en|Denmates is started, but its page does not answer yet. To see why, open PowerShell and type this line:
+page_silent|de|Denmates ist gestartet, aber seine Seite antwortet noch nicht. Um den Grund zu sehen, öffne PowerShell und gib diese Zeile ein:
+page_silent|fr|Denmates a démarré, mais sa page ne répond pas encore. Pour voir pourquoi, ouvrez PowerShell et saisissez cette ligne :
+page_silent|es|Denmates se ha iniciado, pero su página aún no responde. Para ver por qué, abre PowerShell y escribe esta línea:
+
+icon_comment|en|Your team of AI helpers
+icon_comment|de|Dein Team von KI-Helfern
+icon_comment|fr|Votre équipe d'assistants IA
+icon_comment|es|Tu equipo de ayudantes de IA
+
+running|en|Denmates is running: {url}
+running|de|Denmates läuft: {url}
+running|fr|Denmates est en marche : {url}
+running|es|Denmates está en marcha: {url}
+
+shortcut_added|en|A Denmates shortcut is on your desktop.
+shortcut_added|de|Eine Denmates-Verknüpfung liegt auf deinem Desktop.
+shortcut_added|fr|Un raccourci Denmates se trouve sur votre bureau.
+shortcut_added|es|Hay un acceso directo de Denmates en tu escritorio.
+
+shortcut_none|en|No shortcut could be put on your desktop. To open Denmates, start Docker Desktop and open {url} in your browser.
+shortcut_none|de|Auf deinem Desktop ließ sich keine Verknüpfung anlegen. Zum Öffnen von Denmates starte Docker Desktop und öffne {url} in deinem Browser.
+shortcut_none|fr|Aucun raccourci n'a pu être placé sur votre bureau. Pour ouvrir Denmates, lancez Docker Desktop et ouvrez {url} dans votre navigateur.
+shortcut_none|es|No se pudo poner un acceso directo en tu escritorio. Para abrir Denmates, abre Docker Desktop y abre {url} en tu navegador.
+
+first_start|en|On the first start the box installs the AI programs. The page says when they are ready.
+first_start|de|Beim ersten Start installiert die Box die KI-Programme. Die Seite sagt, wann sie bereit sind.
+first_start|fr|Au premier démarrage, la boîte installe les programmes IA. La page indique quand ils sont prêts.
+first_start|es|En el primer inicio, la caja instala los programas de IA. La página avisa cuando están listos.
+
+remove_how|en|To remove Denmates, double click uninstall-windows.bat in the folder you unpacked, or in {dir}
+remove_how|de|Zum Entfernen von Denmates mach einen Doppelklick auf uninstall-windows.bat im entpackten Ordner oder in {dir}
+remove_how|fr|Pour supprimer Denmates, double-cliquez sur uninstall-windows.bat dans le dossier extrait, ou dans {dir}
+remove_how|es|Para quitar Denmates, haz doble clic en uninstall-windows.bat en la carpeta descomprimida o en {dir}
+
+# ---- the uninstaller
+ask_remove|en|Remove Denmates from this computer? Your Mates and their files stay. (y/n)
+ask_remove|de|Denmates von diesem Computer entfernen? Deine Mates und ihre Dateien bleiben. (j/n)
+ask_remove|fr|Supprimer Denmates de cet ordinateur ? Vos Mates et leurs fichiers restent. (o/n)
+ask_remove|es|¿Quitar Denmates de este ordenador? Tus Mates y sus archivos se quedan. (s/n)
+
+nothing_removed|en|Nothing was removed.
+nothing_removed|de|Nichts wurde entfernt.
+nothing_removed|fr|Rien n'a été supprimé.
+nothing_removed|es|No se ha quitado nada.
+
+ask_keys|en|Also delete the sign-ins and keys that Denmates keeps? (y/n)
+ask_keys|de|Auch die Anmeldungen und Keys löschen, die Denmates aufbewahrt? (j/n)
+ask_keys|fr|Supprimer aussi les connexions et les clés que Denmates garde ? (o/n)
+ask_keys|es|¿Borrar también los inicios de sesión y las claves que guarda Denmates? (s/n)
+
+un_docker_starting|en|Docker is not running. Docker Desktop is starting. Please wait ...
+un_docker_starting|de|Docker läuft nicht. Docker Desktop startet. Bitte warte ...
+un_docker_starting|fr|Docker n'est pas démarré. Docker Desktop démarre. Veuillez patienter ...
+un_docker_starting|es|Docker no está en marcha. Docker Desktop se está iniciando. Espera, por favor ...
+
+un_docker_not_started|en|Docker did not start. So Denmates could not be removed from it.
+un_docker_not_started|de|Docker ist nicht gestartet. Darum ließ sich Denmates dort nicht entfernen.
+un_docker_not_started|fr|Docker n'a pas démarré. Denmates n'a donc pas pu en être supprimé.
+un_docker_not_started|es|Docker no se ha iniciado. Por eso no se pudo quitar Denmates de él.
+
+un_docker_not_running|en|Docker is not running. So Denmates could not be removed from it.
+un_docker_not_running|de|Docker läuft nicht. Darum ließ sich Denmates dort nicht entfernen.
+un_docker_not_running|fr|Docker n'est pas démarré. Denmates n'a donc pas pu en être supprimé.
+un_docker_not_running|es|Docker no está en marcha. Por eso no se pudo quitar Denmates de él.
+
+docker_open_again|en|Open Docker Desktop and wait until it says it is running. Then start this file again.
+docker_open_again|de|Öffne Docker Desktop und warte, bis es meldet, dass es läuft. Starte dann diese Datei noch einmal.
+docker_open_again|fr|Ouvrez Docker Desktop et attendez qu'il indique qu'il est en marche. Relancez ensuite ce fichier.
+docker_open_again|es|Abre Docker Desktop y espera hasta que indique que está en marcha. Después, inicia este archivo otra vez.
+
+box_not_removed|en|The box could not be removed from Docker.
+box_not_removed|de|Die Box ließ sich nicht aus Docker entfernen.
+box_not_removed|fr|La boîte n'a pas pu être supprimée de Docker.
+box_not_removed|es|No se pudo quitar la caja de Docker.
+
+docker_absent|en|Docker is not installed. Only the program files and the shortcut are removed.
+docker_absent|de|Docker ist nicht installiert. Nur die Programmdateien und die Verknüpfung werden entfernt.
+docker_absent|fr|Docker n'est pas installé. Seuls les fichiers du programme et le raccourci sont supprimés.
+docker_absent|es|Docker no está instalado. Solo se quitan los archivos del programa y el acceso directo.
+
+folder_not_removed|en|The folder {dir} could not be removed. Delete it by hand.
+folder_not_removed|de|Der Ordner {dir} ließ sich nicht entfernen. Lösche ihn von Hand.
+folder_not_removed|fr|Le dossier {dir} n'a pas pu être supprimé. Supprimez-le à la main.
+folder_not_removed|es|No se pudo quitar la carpeta {dir}. Bórrala a mano.
+
+removed|en|Denmates is removed.
+removed|de|Denmates ist entfernt.
+removed|fr|Denmates est supprimé.
+removed|es|Denmates se ha quitado.
+
+still_here|en|Still on this computer:
+still_here|de|Noch auf diesem Computer:
+still_here|fr|Encore sur cet ordinateur :
+still_here|es|Sigue en este ordenador:
+
+left_mates|en|Your Mates and their files: {folder}
+left_mates|de|Deine Mates und ihre Dateien: {folder}
+left_mates|fr|Vos Mates et leurs fichiers : {folder}
+left_mates|es|Tus Mates y sus archivos: {folder}
+
+left_keys|en|The sign-ins and keys, kept for a new install. To delete them, type in PowerShell: docker volume rm den-box-home
+left_keys|de|Die Anmeldungen und Keys, aufbewahrt für eine neue Installation. Zum Löschen gib in PowerShell ein: docker volume rm den-box-home
+left_keys|fr|Les connexions et les clés, gardées pour une nouvelle installation. Pour les supprimer, saisissez dans PowerShell : docker volume rm den-box-home
+left_keys|es|Los inicios de sesión y las claves, guardados para una nueva instalación. Para borrarlos, escribe en PowerShell: docker volume rm den-box-home
+
+left_keys_failed|en|The sign-ins and keys. They could not be deleted. To delete them, type in PowerShell: docker volume rm den-box-home
+left_keys_failed|de|Die Anmeldungen und Keys. Sie ließen sich nicht löschen. Zum Löschen gib in PowerShell ein: docker volume rm den-box-home
+left_keys_failed|fr|Les connexions et les clés. Elles n'ont pas pu être supprimées. Pour les supprimer, saisissez dans PowerShell : docker volume rm den-box-home
+left_keys_failed|es|Los inicios de sesión y las claves. No se pudieron borrar. Para borrarlos, escribe en PowerShell: docker volume rm den-box-home
+
+left_docker|en|Docker Desktop, the program in which Denmates ran. If you no longer need Docker Desktop, remove it in the Windows settings under Apps.
+left_docker|de|Docker Desktop, das Programm, in dem Denmates lief. Brauchst du Docker Desktop nicht mehr, entferne es in den Windows-Einstellungen unter Apps.
+left_docker|fr|Docker Desktop, le programme dans lequel Denmates fonctionnait. Si vous n'avez plus besoin de Docker Desktop, supprimez-le dans les paramètres de Windows, sous Applications.
+left_docker|es|Docker Desktop, el programa en el que funcionaba Denmates. Si ya no necesitas Docker Desktop, quítalo en la configuración de Windows, en Aplicaciones.
+
+left_folder|en|The folder you unpacked from the zip file, and the zip file.
+left_folder|de|Der Ordner, den du aus der Zip-Datei entpackt hast, und die Zip-Datei.
+left_folder|fr|Le dossier extrait du fichier zip, et le fichier zip.
+left_folder|es|La carpeta que descomprimiste del archivo zip, y el archivo zip.
+
+tailscale_note|en|If you connected Denmates to Tailscale: its device is still in your Tailscale list of machines. Remove it there.
+tailscale_note|de|Falls du Denmates mit Tailscale verbunden hast: Sein Gerät steht noch in deiner Geräteliste bei Tailscale. Entferne es dort.
+tailscale_note|fr|Si vous avez connecté Denmates à Tailscale : son appareil figure encore dans votre liste d'appareils Tailscale. Supprimez-le là-bas.
+tailscale_note|es|Si conectaste Denmates a Tailscale: su dispositivo sigue en tu lista de dispositivos de Tailscale. Quítalo allí.

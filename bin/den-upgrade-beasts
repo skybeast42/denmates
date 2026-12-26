@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""den-upgrade-beasts: keep the box's files in every Mate current, and lose nothing a Mate changed.
+
+The box's files in a Mate are AGENTS.md, CLAUDE.md and the template's skills. A Mate that ships with the box
+(a folder in beasts/) also has everything in that folder: its role, skills, tools and reference files.
+
+Each Mate keeps a record, .den_files: the fingerprint of each of these files as the box last laid it there,
+or last offered it. At each start of the box, for each file:
+  - the box's version has the recorded fingerprint: the box has nothing new, nothing happens;
+  - the Mate's copy is still as the box laid it: it is replaced by the box's version;
+  - the Mate changed it: it stays. The box's version is written beside it as <file>.box, and one message in
+    talk/inbox/, marked "From: box", names the files.
+A Mate without a record (made before the record existed): a file counts as unchanged only if it equals the
+box's version or one listed in beasts/shipped.sha256, which holds every version in the box's history. A file
+the Mate changed stays and gets the box's version beside it, unless that list knows today's version as the
+only one the box ever shipped: then the Mate began with it and the box has nothing new.
+So a change to a shipped file arrives without raising the template's number, and a Mate's changes stay.
+
+A Mate's memory is never changed: MASTERPLAN.md, STATE.md, DECISIONS.md, TODOLIST.md, guidance/, talk/,
+work/, skills and files of its own, and the role of a Mate the person made.
+
+A Mate the person retired rests in the archive (bin/den-away) and is left as it is while it rests: only the
+folders beside the archive are Mates here. It is brought up to date the moment it comes back (--one), and so
+it comes back with the files of the box as the box is then, however many updates it rested through.
+
+In a family the Mates lie in their persons' folders, @Tom/schule. What lies there the person's Mates may have laid, so the
+box goes through no link there (server/inside.py), and it runs no git there: a repository's own settings can name programs
+that git then starts. What the box changed the Mate commits with its next run.
+
+The box's own folders beside the Mates are no Mates, whatever lies in them: the archive, what all Mates know
+about the person (bin/den-know), what all Mates share (bin/den-skills). Their names begin with "_", which no
+Mate's name can; a run over every Mate passes them by.
+
+  den-upgrade-beasts                every Mate in $DEN_BEASTS (the box runs this at each start)
+  den-upgrade-beasts --one <dir>    this one Mate (the server runs this when a retired Mate comes back)
+  den-upgrade-beasts --born <dir>   write the record of a Mate just made (den-spawn runs this)
+  den-upgrade-beasts --shipped      print beasts/shipped.sha256 from git history (pack.sh --shipped runs this)
+"""
+import hashlib, json, os, re, subprocess, sys, time
+from pathlib import Path
+
+APP = Path(os.environ.get("DEN_APP", "/den/app"))
+BEASTS = Path(os.environ.get("DEN_BEASTS", "/den/beasts"))
+FAMILY = os.path.exists(BEASTS / "_family" / "persons.json")
+MATE = r"[a-z][a-z0-9]{1,30}"    # a Mate's name, as den-spawn makes it
+INSIDE_MAX = 1 << 20       # bytes of a file in a person's folder that are read: the box's own files are far smaller
+CONF = Path(os.environ.get("DEN_CONF") or Path(os.environ.get("HOME", "/home/den")) / ".config" / "den")
+TEMPLATE = APP / "template"
+RECORD = ".den_files"      # in each Mate: "<sha256>  <path>" per file of the box
+SHIPPED = APP / "beasts" / "shipped.sha256"
+SIDE = ".box"              # the box's version beside a file the Mate changed (the texts below name it too)
+SENDER = "box"             # no Mate can have this name (den-spawn refuses it)
+MEMORY_FILES = ("MASTERPLAN.md", "STATE.md", "DECISIONS.md", "TODOLIST.md")
+MEMORY_FOLDERS = ("guidance", "talk", "work")
+
+# The message to a Mate that changed a file of the box, in the person's language: the person reads it in the chat.
+# Per language: the text, and the line that names one file.
+TEXT = {
+    "en": ("This message is from the box, not from the person and not from another Mate.\n\n"
+           "The box was updated. These files are no longer as the box laid them, so they stay as they are. "
+           "The box's version lies beside each one:\n\n{files}\n\n"
+           "Compare each pair, for example with: diff {a} {b}\n"
+           "Take over what helps your work, or keep your version. Then delete the file that ends in .box. "
+           "Tell the person in one or two sentences what you did.\n",
+           "- {rel} (the box's version: {rel}.box)"),
+    "de": ("Diese Nachricht kommt von der Box, nicht von der Person und nicht von einem anderen Mate.\n\n"
+           "Die Box wurde aktualisiert. Diese Dateien sind nicht mehr so, wie die Box sie hingelegt hat. "
+           "Darum bleiben sie, wie sie sind. Die Fassung der Box liegt jeweils daneben:\n\n{files}\n\n"
+           "Vergleiche jedes Paar, zum Beispiel mit: diff {a} {b}\n"
+           "Übernimm, was deiner Arbeit hilft, oder behalte deine Fassung. Lösche danach die Datei, die auf "
+           ".box endet. Sag der Person in ein oder zwei Sätzen, was du gemacht hast.\n",
+           "- {rel} (die Fassung der Box: {rel}.box)"),
+    "fr": ("Ce message vient de la boîte, pas de la personne ni d'un autre Mate.\n\n"
+           "La boîte a été mise à jour. Ces fichiers ne sont plus tels que la boîte les avait posés. "
+           "Ils restent donc tels quels. La version de la boîte se trouve à côté de chacun :\n\n{files}\n\n"
+           "Comparez chaque paire, par exemple avec : diff {a} {b}\n"
+           "Reprenez ce qui sert votre travail, ou gardez votre version. Supprimez ensuite le fichier qui se "
+           "termine par .box. Dites à la personne en une ou deux phrases ce que vous avez fait.\n",
+           "- {rel} (la version de la boîte : {rel}.box)"),
+    "es": ("Este mensaje viene de la caja, no de la persona ni de otro Mate.\n\n"
+           "La caja se ha actualizado. Estos archivos ya no están como la caja los dejó. "
+           "Por eso se quedan como están. La versión de la caja está al lado de cada uno:\n\n{files}\n\n"
+           "Compara cada par, por ejemplo con: diff {a} {b}\n"
+           "Toma lo que sirva a tu trabajo o quédate con tu versión. Después borra el archivo que termina en "
+           ".box. Cuéntale a la persona en una o dos frases lo que hiciste.\n",
+           "- {rel} (la versión de la caja: {rel}.box)"),
+}
+
+
+def fingerprint(data, rel):
+    """sha256 of a file's bytes, read with Unix line ends (a checkout or a disk of Windows may have others: no
+    change by the Mate). In ROLE.md the line that names the Mate's program is set back first: the person chooses
+    the program per Mate, so that line is no change to the role."""
+    data = data.replace(b"\r\n", b"\n")
+    if rel == "ROLE.md":
+        data = re.sub(rb"(?m)^Harness: .*$", b"Harness: HARNESS", data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def print_of(p, rel):
+    """The fingerprint of a Mate's file; None when it is not there."""
+    if hasattr(p, "inside"):
+        try:
+            return fingerprint(p.read_bytes(INSIDE_MAX), rel)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return ""      # too large, or closed: it is none of the box's versions
+    return fingerprint(p.read_bytes(), rel) if p.is_file() else None
+
+
+def is_memory(rel):
+    return rel in MEMORY_FILES or rel.split("/")[0] in MEMORY_FOLDERS
+
+
+def box_path(key):
+    """Is this path under the box's folder (template/..., beasts/<name>/...) a file the box keeps current?"""
+    parts = key.split("/")
+    if "__pycache__" in parts or key.endswith(".pyc"):
+        return False
+    if parts[0] == "template":
+        return key in ("template/AGENTS.md", "template/CLAUDE.md") or key.startswith("template/.agents/skills/")
+    return parts[0] == "beasts" and len(parts) > 2 and not is_memory("/".join(parts[2:]))
+
+
+def box_files(name):
+    """Path in the Mate -> the box's file, for the Mate of this name."""
+    files = {}
+    for root, sub in ((TEMPLATE, "template"), (APP / "beasts" / name, f"beasts/{name}")):
+        if not root.is_dir():
+            continue
+        for p in sorted(root.rglob("*")):
+            rel = p.relative_to(root).as_posix()
+            if p.is_file() and box_path(f"{sub}/{rel}"):
+                files[rel] = p
+    return files
+
+
+def harness_of(d):
+    try:
+        m = re.search(r'(?m)^\s*harness\s*=\s*"?([^"\n]*?)"?\s*$', (d / "beast.toml").read_text(errors="replace"))
+    except OSError:
+        m = None
+    return (m.group(1) if m else "") or "claude"
+
+
+def laid(src, rel, harness):
+    """The bytes the box lays into a Mate for this file: the role names the program the Mate runs on."""
+    data = src.read_bytes()
+    if rel == "ROLE.md":
+        data = re.sub(rb"(?m)^Harness: HARNESS$", lambda _: b"Harness: " + harness.encode(), data)
+    return data
+
+
+def write(dst, data, like=None):
+    """Whole or not at all: into a temporary file in the same folder, then swapped in."""
+    if hasattr(dst, "inside"):
+        return dst.write_bytes(data, 0o775 if like is not None and like.stat().st_mode & 0o100 else 0o664)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".den-tmp")
+    try:
+        tmp.write_bytes(data)
+        if like is not None:
+            try:
+                os.chmod(tmp, like.stat().st_mode & 0o777)
+            except OSError:
+                pass   # a folder on a Windows disk may not take modes
+        os.replace(tmp, dst)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def read_pairs(path):
+    """Lines "<sha256>  <path>" of a record or of the shipped list; None when the file is not there."""
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    pairs = []
+    for line in lines:
+        m = re.fullmatch(r"([0-9a-f]{64})  (.+)", line.rstrip("\r"))
+        if m:
+            pairs.append((m.group(2), m.group(1)))
+    return pairs
+
+
+def write_record(d, rec):
+    head = ("# The box's record: the fingerprint of each of the box's files as the box last laid it here, or last\n"
+            "# offered it as <file>.box. The box reads it at an update to see what you changed. Leave it as it is.\n")
+    write(d / RECORD, (head + "".join(f"{rec[rel]}  {rel}\n" for rel in sorted(rec))).encode())
+
+
+def number(path):
+    try:
+        return int(path.read_text().strip() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def language():
+    """The person's language as one of the four the box writes in; English when it is another or unknown."""
+    try:
+        name = json.loads((CONF / "settings.json").read_text()).get("language") or ""
+    except (OSError, ValueError, AttributeError):
+        name = ""
+    name = str(name or os.environ.get("DEN_LANGUAGE") or "").strip().lower()
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("en", ("en",))):
+        if name.startswith(starts):
+            return code
+    return "en"
+
+
+def git(d, *args):
+    return subprocess.run(["git", "-C", str(d), *args], capture_output=True, text=True)
+
+
+def commit(d, paths, message):
+    """Commit the paths the box touched, and only those: what the Mate left uncommitted stays as it is."""
+    if not paths or hasattr(d, "inside") or not (d / ".git").exists():
+        return
+    for p in sorted(set(paths)):
+        git(d, "add", "-A", "--", p)
+    staged = [p for p in git(d, "diff", "--cached", "--name-only", "-z", "--", *sorted(set(paths))).stdout.split("\0") if p]
+    if staged:
+        git(d, "-c", f"user.name={SENDER}", "-c", f"user.email={SENDER}@den.local", "commit", "-q", "-m", message,
+            "--", *staged)
+
+
+def claude_skills(d, replaced):
+    """Claude Code looks for skills in .claude/skills. That is a link to the one skills folder. Where the folder
+    cannot hold links (some Windows disks) it is a copy: a file the copy lacks is added, and a file the box just
+    replaced is replaced in the copy too, unless the copy was changed by itself."""
+    c, s = d / ".claude" / "skills", d / ".agents" / "skills"
+    if c.is_symlink():
+        return []
+    if not c.exists():
+        c.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            c.symlink_to("../.agents/skills")
+            return [".claude/skills"]
+        except OSError:
+            pass
+    touched = []
+    for p in sorted(s.rglob("*")) if s.is_dir() else []:
+        if not p.is_file() or p.name.endswith(SIDE):
+            continue
+        rel = p.relative_to(s).as_posix()
+        q, was = c / rel, replaced.get(f".agents/skills/{rel}")
+        if not q.exists() or (was and q.is_file() and print_of(q, "") == was):
+            write(q, p.read_bytes(INSIDE_MAX) if hasattr(p, "inside") else p.read_bytes(), p)
+            touched.append(f".claude/skills/{rel}")
+    return touched
+
+
+def update(d, shipped, lang):
+    """One Mate. Returns the line for the box's log, or None when nothing was to do."""
+    name, harness = d.name, harness_of(d)
+    shown = f"{d.parent.name}/{name}" if d.parent.name.startswith("@") else name
+    pairs = read_pairs(d / RECORD)
+    rec = dict(pairs) if pairs is not None else None    # None: a Mate without a record
+    new_rec = dict(rec or {})
+    updated, kept, failed, touched, replaced = [], [], [], [], {}
+    for rel, src in box_files(name).items():
+        data = laid(src, rel, harness)
+        b, r = fingerprint(data, rel), (rec or {}).get(rel)
+        dst, side = d / rel, d / (rel + SIDE)
+        m = print_of(dst, rel)
+        try:
+            if b != r:                      # else the box has nothing new for this file
+                known = shipped.get(f"template/{rel}", set()) | shipped.get(f"beasts/{name}/{rel}", set())
+                if m == b:
+                    pass                    # already the box's version
+                elif m is None or (r is not None and m == r) or (rec is None and m in known):
+                    write(dst, data, src)   # missing, or still as the box laid it: the box's version
+                    updated.append(rel)
+                    touched.append(rel)
+                    replaced[rel], m = m, b
+                elif rec is None and known == {b}:
+                    pass                    # the Mate's own, and the box never shipped another version than
+                    #                         today's: the Mate began with it, there is nothing new to lay beside it
+                else:
+                    write(side, data, src)  # the Mate's own: it stays, the box's version lies beside it
+                    kept.append(rel)
+                    touched.append(rel + SIDE)
+                new_rec[rel] = b
+            if m == b and side.is_file() and print_of(side, rel) in (b, r):
+                side.unlink()               # the Mate has the box's version: the copy beside it has done its job
+                touched.append(rel + SIDE)
+        except OSError as e:
+            failed.append(f"{rel} ({e.strerror or e})")
+
+    new, old = number(TEMPLATE / ".den_template"), number(d / ".den_template")
+    if old < new:
+        for rel in ("MASTERPLAN.md", "guidance/person.md"):   # a newer template has them and this Mate lacks them: added, never replaced
+            if not (d / rel).exists() and (TEMPLATE / rel).is_file():
+                write(d / rel, (TEMPLATE / rel).read_bytes(), TEMPLATE / rel)
+                touched.append(rel)
+        (d / "work").mkdir(exist_ok=True)
+        # template 3: what a Mate knows lies in guidance/ (the meal planner kept its household in work/)
+        if (d / "work" / "household.md").is_file() and not (d / "guidance" / "household.md").exists():
+            (d / "guidance").mkdir(exist_ok=True)
+            (d / "work" / "household.md").rename(d / "guidance" / "household.md")
+            touched += ["work/household.md", "guidance/household.md"]
+        write(d / ".den_template", f"{new}\n".encode())
+        touched.append(".den_template")
+    touched += claude_skills(d, replaced)
+
+    if kept:
+        text, line = TEXT[lang]
+        files = "\n".join(line.format(rel=rel) for rel in kept)
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + os.urandom(2).hex()
+        message = f"talk/inbox/{stamp}.md"
+        write(d / message, (f"From: {SENDER}\n\n" + text.format(files=files, a=kept[0], b=kept[0] + SIDE)).encode())
+        touched.append(message)
+    if rec is None or new_rec != rec:
+        write_record(d, new_rec)
+        touched.append(RECORD)
+    if not touched and not failed:
+        return None
+
+    said = []
+    if updated:
+        said.append(f"{len(updated)} updated")
+    if kept:
+        said.append(f"{len(kept)} kept, the box's version beside it ({', '.join(rel + SIDE for rel in kept)})")
+    if old < new:
+        said.append(f"template {old} -> {new}")
+    if failed:
+        said.append(f"not written: {', '.join(failed)}")
+    commit(d, touched, "box: " + ("; ".join(said) or "record of the box's files"))
+    return f"{shown}: " + "; ".join(said) if said else None
+
+
+def mates():
+    """The folder of every Mate; in a family also those in the persons' folders."""
+    if not FAMILY:
+        return sorted(BEASTS.iterdir()) if BEASTS.is_dir() else []
+    found = []
+    try:
+        listed = set(json.loads((BEASTS / "_family" / "mates.json").read_text()))    # the box's own list (den.py, mates): a folder a run made by itself is no Mate
+    except (OSError, ValueError):
+        listed = set()
+    for top in [BEASTS, *sorted(p for p in BEASTS.iterdir() if p.name.startswith("@"))]:
+        try:
+            found += [inside(top) / n for n in sorted(inside(top).names()) if re.fullmatch(MATE, n) and (top == BEASTS or f"{top.name}/{n}" in listed)][:100]
+        except OSError as e:
+            print(f"{top.name}: not updated ({e.strerror or e})", flush=True)
+    return found
+
+
+def inside(d):
+    """This folder as the box goes into it in a family."""
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(APP / "server"))
+    from inside import Inside
+    return Inside(d)
+
+
+def born(d):
+    """A Mate just made by den-spawn: every file of the box in it is as the box laid it. Write that down."""
+    harness, rec = harness_of(d), {}
+    for rel, src in box_files(d.name).items():
+        b = fingerprint(laid(src, rel, harness), rel)
+        if (d / rel).is_file() and fingerprint((d / rel).read_bytes(), rel) == b:
+            rec[rel] = b
+    write_record(d, rec)
+
+
+def shipped_list():
+    """Every version of the box's files in git history, as the text of beasts/shipped.sha256."""
+    def out(*args, text=True):
+        return subprocess.run(["git", "-C", str(APP), *args], capture_output=True, text=text).stdout
+    if out("rev-parse", "--is-inside-work-tree").strip() != "true":
+        sys.exit(f"{APP} is not in a git repository: the list is made from the box's history")
+    blobs = set()
+    for c in out("rev-list", "HEAD", "--", "template", "beasts").split():
+        for entry in out("ls-tree", "-r", "-z", c, "--", "template", "beasts").split("\0"):
+            meta, _, key = entry.partition("\t")           # "<mode> blob <sha>", then the path from the app's folder
+            if key and meta.split()[1] == "blob" and meta.split()[0] != "120000" and box_path(key):
+                blobs.add((key, meta.split()[2]))
+    lines = set()
+    for key, sha in blobs:
+        rel = key.split("/", 2 if key.startswith("beasts/") else 1)[-1]     # the path in the Mate
+        lines.add((key, fingerprint(out("cat-file", "blob", sha, text=False), rel)))
+    head = ("# Every version of the box's files that is in the box's history, as \"<sha256>  <path>\" (a ROLE.md with\n"
+            "# its Harness line set back). den-upgrade-beasts reads it for a Mate that has no record yet (.den_files):\n"
+            "# a file equal to one of these was not changed by the Mate. Made by: bash pack.sh --shipped. Never by hand.\n")
+    return head + "".join(f"{fp}  {key}\n" for key, fp in sorted(lines))
+
+
+def main(args):
+    if args == ["--shipped"]:
+        sys.stdout.write(shipped_list())
+        return 0
+    if len(args) == 2 and args[0] == "--born":
+        born(Path(args[1]))
+        return 0
+    one = (inside if FAMILY else Path)(args[1]) if len(args) == 2 and args[0] == "--one" else None
+    if args and one is None:
+        print(__doc__.strip().split("\n\n")[-1], file=sys.stderr)
+        return 2
+    shipped = {}
+    for key, fp in read_pairs(SHIPPED) or []:
+        shipped.setdefault(key, set()).add(fp)
+    lang = language()
+    for d in [one] if one is not None else mates():
+        if not (d / "AGENTS.md").is_file() or (one is None and d.name.startswith("_")):   # "_": a folder of the box's own
+            continue
+        try:
+            line = update(d, shipped, lang)
+        except Exception as e:   # one Mate that cannot be read must not keep the box from starting
+            line = f"{d.name}: not updated ({type(e).__name__}: {e})"
+        if line:
+            print(line, flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

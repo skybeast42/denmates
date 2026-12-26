@@ -1,0 +1,7 @@
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# For work on the box itself: build the image from this folder, as den-box:dev, and start it. Used together
+# with compose.yml, which holds everything else. The archive a person gets does not carry this file.
+#   mkdir -p ~/DENMATES && docker compose -p den-box -f compose.yml -f compose.dev.yml up -d --build
+services:
+  den:
+    build: .

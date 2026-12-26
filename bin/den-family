@@ -1,0 +1,56 @@
+#!/usr/bin/python3 -I
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""den-family: a new PIN for the admin of a family who forgot it. Run on the computer the box runs on:
+
+  docker exec -it den-box den-family
+
+Docker starts it as root. So Python is named by its place above and reads nothing of the Mates' home (-I), and the first
+thing done here is to become the box's own user. That the word den-family itself leads here and not to a file of a Mate is
+the image's PATH (Dockerfile): the box's commands come first in it. The box need not be restarted: its server reads the
+new PIN with the next request, and every device of the admin is signed out by it.
+"""
+import getpass, os, pwd, sys
+from pathlib import Path
+
+TEXT = {
+    "en": ("There is no family in this box, so there is no PIN.", "A new PIN for {name}, 4 to 6 digits: ", "Once more: ",
+           "That is no PIN of 4 to 6 digits. Nothing was changed.", "The two are not the same. Nothing was changed.", "Done. {name} signs in with the new PIN, on every device."),
+    "de": ("In dieser Box gibt es keine Familie, also auch keine PIN.", "Eine neue PIN für {name}, 4 bis 6 Ziffern: ", "Noch einmal: ",
+           "Das ist keine PIN aus 4 bis 6 Ziffern. Nichts wurde geändert.", "Die beiden sind nicht gleich. Nichts wurde geändert.", "Fertig. {name} meldet sich mit der neuen PIN an, auf jedem Gerät."),
+    "fr": ("Il n'y a pas de famille dans cette boîte, donc pas de code PIN.", "Un nouveau code PIN pour {name}, de 4 à 6 chiffres : ", "Encore une fois : ",
+           "Ce n'est pas un code PIN de 4 à 6 chiffres. Rien n'a été changé.", "Les deux ne sont pas les mêmes. Rien n'a été changé.", "C'est fait. {name} se connecte avec le nouveau code PIN, sur chaque appareil."),
+    "es": ("En esta caja no hay familia, así que tampoco hay PIN.", "Un PIN nuevo para {name}, de 4 a 6 cifras: ", "Otra vez: ",
+           "Eso no es un PIN de 4 a 6 cifras. No se ha cambiado nada.", "Los dos no son iguales. No se ha cambiado nada.", "Listo. {name} entra con el PIN nuevo, en cada dispositivo."),
+}
+
+
+def main():
+    if os.geteuid() == 0:
+        den = pwd.getpwnam("den")
+        os.initgroups("den", den.pw_gid)
+        os.setresgid(den.pw_gid, den.pw_gid, den.pw_gid)
+        os.setresuid(den.pw_uid, den.pw_uid, den.pw_uid)
+        os.environ["HOME"] = den.pw_dir
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
+    import den as box
+    none, first, again, no_pin, differ, done = TEXT[box.AWAY.language()]
+    who, name = next(((w, p["name"]) for w, p in box.persons().items() if p["admin"]), ("", ""))
+    if not who:
+        return none
+    ask = getpass.getpass if sys.stdin.isatty() else lambda words: input()
+    try:
+        pin = ask(first.format(name=name))
+        box.new_pin(pin)      # is it one?
+        if ask(again) != pin:
+            return differ
+        box.set_pin(who, pin)
+    except box.No:
+        return no_pin
+    except (EOFError, KeyboardInterrupt):
+        return differ
+    print(done.format(name=name))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

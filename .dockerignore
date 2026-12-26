@@ -1,0 +1,14 @@
+# Only what the Dockerfile copies goes to the builder. Everything else stays out: the installers, the tests,
+# design/, and dist/ with its large image files.
+*
+!server
+!template
+!beasts
+!bin
+!image
+!VERSION
+!LICENSE
+!LICENSE-MATES
+!THIRD_PARTY.md
+**/__pycache__
+**/*.pyc

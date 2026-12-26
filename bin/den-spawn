@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# den-spawn <name> <harness> "<job>": make a new Mate in $DEN_BEASTS from the template.
+# den-spawn --shipped: list the Mates that ship with the box and are not in it now, each with its job. A Mate
+#   made under one of these names is that Mate: the box lays its role, its tools and its reference files.
+set -euo pipefail
+name="${1:-}"; harness="${2:-}"; job="${3:-}"
+DEN_APP="${DEN_APP:-/den/app}"; DEN_BEASTS="${DEN_BEASTS:-/den/beasts}"
+# Where a Mate is that is not here: den-away says "retired" (the person put it into the archive, it keeps its
+# name) or "deleted" (its name is free), and nothing for a Mate that is here or was never there.
+away() { "$DEN_APP/bin/den-away" "$1" 2>/dev/null || true; }
+if [ "$name" = --shipped ]; then
+  n=0
+  for role in "$DEN_APP"/beasts/*/ROLE.md; do
+    [ -f "$role" ] || continue
+    m="$(basename "$(dirname "$role")")"
+    if [ -e "$DEN_BEASTS/$m" ]; then continue; fi
+    if [ "$(away "$m")" = retired ]; then
+      echo "($m is retired: it rests in the box's archive and is not made anew. The person brings it back on the box's page, or deletes it there for good.)"
+      continue
+    fi
+    # its job: the first sentence of the role's first paragraph under "## Job"
+    printf '%s: %s\n' "$m" "$(awk '/^## Job/{f=1;next} /^## /{f=0} f&&NF{p=p (p?" ":"") $0;g=1;next} f&&g{exit} END{print p}' "$role" | sed -E 's/([.!?]) .*/\1/')"
+    n=$((n + 1))
+  done
+  if [ "$n" = 0 ]; then echo "none to make: every Mate that ships with the box is in it, or is retired."; fi
+  exit 0
+fi
+name="${name,,}"   # "Planner" is taken as planner: the page shows every name with a capital letter
+[[ "$name" =~ ^[a-z][a-z0-9]{1,30}$ ]] || { echo "name must be lowercase letters and digits, 2-31 long" >&2; exit 2; }
+[ "$name" != box ] || { echo "the name box is the box's own: messages from the box are marked with it. Choose another name" >&2; exit 2; }
+# the folder beside the Mates in which the box keeps what all Mates know about the person: den-know names it
+own="$(basename "$(dirname "$("$DEN_APP/bin/den-know" --where 2>/dev/null || echo /-/-)")")"
+[ "$name" != "$own" ] || { echo "the name $name is the box's own: its folder holds what all Mates know about the person. Choose another name" >&2; exit 2; }
+# the archive in which retired Mates rest, and the record of the Mates the person removed: den-away names both
+while IFS= read -r own; do
+  [ "$name" != "$own" ] || { echo "the name $name is the box's own: there it keeps the Mates the person retired. Choose another name" >&2; exit 2; }
+done < <("$DEN_APP/bin/den-away" --names 2>/dev/null || true)
+# the folder beside the Mates in which lies what all Mates share, skills and fields of knowledge: den-skills names it
+while IFS= read -r own; do
+  [ "$name" != "$own" ] || { echo "the name $name is the box's own: its folder holds the skills and the knowledge that all Mates share. Choose another name" >&2; exit 2; }
+done < <("$DEN_APP/bin/den-skills" --names 2>/dev/null || true)
+case "$harness" in claude|vibe|opencode) ;; *) echo "harness must be claude, vibe or opencode" >&2; exit 2;; esac
+[ -n "$job" ] || { echo "job is empty" >&2; exit 2; }
+dest="$DEN_BEASTS/$name"
+[ -e "$dest" ] && { echo "name taken: $name" >&2; exit 3; }
+# A Mate the person retired keeps its name: it rests in the archive with everything it knows, and may come back.
+if [ "$(away "$name")" = retired ]; then
+  echo "name taken: $name is a Mate the person retired. It rests in the box's archive and keeps its name. Tell the person: on the box's page, on the start page under the list of Mates, they bring $name back, or delete it there for good, and then the name is free. Or choose another name" >&2
+  exit 3
+fi
+cp -a "$DEN_APP/template" "$dest"
+# an optional overlay (ROLE.md, skills, tools, reference files) for the Mates that ship with the box
+shipped=0
+if [ -d "$DEN_APP/beasts/$name" ]; then
+  cp -a "$DEN_APP/beasts/$name/." "$dest/"
+  if [ -f "$DEN_APP/beasts/$name/ROLE.md" ]; then shipped=1; fi
+fi
+# the role. A Mate the person asked for: the template's role with its name, program and job. A Mate that ships
+# with the box: its own role, in which only the program is set (as den-upgrade-beasts lays it at an update).
+python3 - "$dest/ROLE.md" "$name" "$harness" "$job" "$shipped" <<'PY'
+import re, sys
+p, name, harness, job, shipped = sys.argv[1:]
+s = open(p).read()
+if shipped == "1":
+    s = re.sub(r"(?m)^Harness: HARNESS$", lambda m: "Harness: " + harness, s)
+else:
+    s = s.replace("NAME", name).replace("HARNESS", harness).replace("JOB", job)
+open(p, "w").write(s)
+PY
+# Claude Code looks for skills in .claude/skills: link it to the one skills folder; where the folder cannot
+# hold links (some Windows mounts), copy instead.
+mkdir -p "$dest/.claude"
+ln -sfn ../.agents/skills "$dest/.claude/skills" 2>/dev/null || cp -r "$dest/.agents/skills" "$dest/.claude/skills"
+printf 'harness = "%s"\nloop = true\nborn = "%s"\n' "$harness" "$(date -u +%Y%m%dT%H%M%SZ)-$RANDOM" > "$dest/beast.toml"
+# the record of the box's files in this Mate, as laid now: an update reads it to see what the Mate changed.
+# Without it the Mate is still whole: the update then compares with the versions the box is known to have shipped.
+"$DEN_APP/bin/den-upgrade-beasts" --born "$dest" || echo "the record of the box's files could not be written" >&2
+git -C "$dest" init -q -b main
+git -C "$dest" add -A
+git -C "$dest" -c user.name="$name" -c user.email="$name@den.local" commit -qm "born: $name on $harness"
+# A Mate of this name is here again: should the person have deleted one of this name before, the record of what
+# the person removed no longer names it.
+"$DEN_APP/bin/den-away" --made "$name" || true
+echo "ready: $dest"

@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__*__send*",
+      "mcp__*__reply",
+      "mcp__*__forward",
+      "RemoteTrigger"
+    ]
+  }
+}

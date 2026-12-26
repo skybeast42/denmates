@@ -1,0 +1,151 @@
+# Changelog
+
+What changed in each version of Denmates, the newest first. One entry per version, in plain words.
+`pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
+line `## <number>`.
+
+## 0.4.1 (2026-12-26)
+
+- A Mate on Claude can no longer send mail. If your mailbox is connected to your Claude account, the Mate writes a
+  draft there and you send it yourself. The rule is part of the box and no Mate can change it.
+
+## 0.4.0 (2026-12-26)
+
+The Mates' talk among themselves.
+
+- A new view, reached from Home: what the Mates write to each other, each message in its own words with the
+  answer below it. In German it is called Flurfunk, in English The grapevine.
+- The picture shows a note on its way from one Mate's room to the other's while it is new.
+- A Mate's chat shows what it asked other Mates and what they asked it.
+- The help has a part on how Mates talk to each other: left alone they stay quiet, and three sentences to type
+  that get them talking.
+- The concierge chooses a new Mate's name, job and program itself and takes it on at once. It asks only when it
+  cannot tell what the Mate is for.
+- A Mate can be asked for by a name with a capital letter.
+- Asked to become the expert for a field, a Mate no longer asks for what the message already says.
+
+## 0.3.2 (2026-12-25)
+
+- In a fresh box the first message could fail with "Model unavailable", when the free models the box prefers were
+  at their limit: OpenCode's first list still names a model that is gone. The box now goes on to the next free
+  model and reads the list again.
+
+## 0.3.1 (2026-12-25)
+
+From the first look at 0.3.0 on a phone.
+
+- Speaking goes on through pauses until the person taps stop or presses Send, which waits for the last words.
+  Two minutes without a word end it.
+- Retiring or deleting a Mate stands on its card, under the model, as "Retire or delete". The concierge's card
+  says that the concierge always stays.
+- The choice of program names the program alone. The service's model is the first entry of the list of models,
+  by name.
+- "Vibe (Mistral)" is called Vibe.
+
+## 0.3.0 (2026-12-25)
+
+Skills, and what a Mate learns.
+
+- A Mate's own view shows what it can do and knows: its skills and its fields of knowledge, each marked as
+  from the box, its own, or for all.
+- The help has a part on skills and what a Mate learns, with sentences to type as they stand.
+- Three new skills of the box: `research`, `skill`, `learn-from`. A skill from elsewhere is read whole and
+  summed up, and waits for the person's yes.
+- Skills and knowledge for all Mates: `DENMATES/_shared`; taken back on the page under what all Mates know.
+- A Mate on OpenCode searches the web, through one of five search services; a switch in Settings turns it off.
+- An OpenCode run that could not answer a form is no longer shown as failed when it answered.
+- An open page no longer starts OpenCode every few seconds.
+- New: `bin/den-skills`. Template 5: at the first start of this version every Mate gets the box's new files; what
+  a Mate changed is kept.
+
+Known: when OpenCode's free models are at their limit, the box goes on with a slower one; an answer can then
+take more than ten minutes.
+
+## 0.2.1 (2026-12-25)
+
+From the first install on a real computer: two things the person missed.
+
+- A Mate can be retired, brought back and deleted for good. In its own view, folded under its files: retired,
+  its folder moves with everything in it to `DENMATES/_archive`, and it does nothing and costs nothing. The
+  start page lists the retired with "bring back" and "delete for good". Deleting asks once and names the
+  Mate. The concierge can be neither retired nor deleted.
+- What the person retired or deleted stays so. The box no longer makes the meal planner anew when its folder
+  is missing; it notes what the person removed in `DENMATES/_removed.txt`. A new Mate cannot take a retired
+  Mate's name; a deleted one's is free.
+- After deleting the planner the concierge makes a fresh one: `den-spawn --shipped` lists what the box brings,
+  and the concierge's skill looks there first.
+- `den-send` to a retired or deleted Mate says so and writes nothing; an answer for a Mate that rests waits
+  for it.
+- Where an installer starts Docker Desktop or tells the person to open it, it now says that Docker Desktop's
+  sign-in can be skipped and that Denmates needs no account at Docker. `README.txt` and the download page say
+  the same.
+- New: `bin/den-away`, `den-upgrade-beasts --one <dir>`. `den-team` lists only folders with a Mate's name.
+- The download page's folder can be made anew for a version that is built already (`web/make.sh --version`).
+
+Known: deleting a Mate for good removes its folder and Claude Code's conversations for it; what OpenCode and
+Vibe keep of the conversations in their own stores stays.
+
+## 0.2.0 (2026-12-25)
+
+The image is built once and shipped. Nothing is built on the person's computer any more.
+
+- `build-image.sh` builds a version's image from pinned parts, writes it to a file, loads that file again,
+  starts it and asks for the page and a PDF. Only then the image counts as built. It builds for Intel and AMD
+  computers, and for ARM computers on a build computer that can run ARM programs.
+- The archive is small: the installers, `compose.yml`, the version, the image's name and checksums, the icon,
+  a README for the person in four languages, the licence and the notices. It no longer carries the code, the
+  mockups or the developer's notes.
+- The image carries the licence and the notices for every part of others. The mockups are no longer in it.
+- The archive and the image carry one number. An archive made between two numbers carries its commit too.
+- The installers take the image in place of building it: from Docker when it is there already, else from its
+  file in the unpacked folder or in one of the two folders above it, checked against its checksum, else by its
+  name. When none of these works they say which file is missing and where to put it, and change nothing. An
+  ARM computer takes the image for Intel and AMD while there is no other; Docker then runs it through its
+  translation, more slowly.
+- `pack.sh --with-image` also makes one archive per system that carries its image, so that a person downloads
+  one file, unpacks it and starts the installer. The image's file is packed with gzip, which every Docker reads.
+- An update is the installer of a newer version run over the installed one. The volume and the folder DENMATES
+  stay. The image before is removed only when the new page answers; when it does not, the version before is
+  started again and the installer says so. The same version run again changes nothing.
+- `.env` keeps the lines a person added. The installers write only their own five.
+- The uninstallers remove every image of the box, older versions too, and the one for Linux lists what it
+  leaves, as the other two do.
+- A loaded image counts under its name. Its id is compared only when the image was in Docker already or was
+  fetched by its name: another Docker may know the same image by another id.
+- The installers wait for the page by the clock, 120 seconds at most. The icon's file waits for the page too
+  before it opens it.
+- The same version run again makes the icon when a run before did not get that far.
+- When the new version does not start, `.env` and the icon's file come back with the other files of the
+  version before, and that version answers on its own port.
+- Windows and macOS: when Docker Desktop is missing, the installer asks. On a yes it fetches Docker Desktop
+  from Docker's own server for the computer's chip, lets the system check that the file is Docker's, and starts
+  Docker's own installer: the Mac asks for the password, Windows asks for permission. Then it opens Docker
+  Desktop, waits until Docker answers, ten minutes at most, and goes on. On a no, or when a step fails, it
+  names Docker's page as before, and nothing of the fetch stays.
+- The installers never accept Docker's terms for the person: that happens in Docker Desktop's own window.
+  Before the question they say who may use Docker Desktop free of charge. The installer for Windows no longer
+  uses `winget`. Docker Desktop is not in the archive and not in the image.
+- Windows: Docker Desktop's program is looked for in both folders Docker installs itself to, and after a
+  fresh install the installer finds the `docker` command without a new window.
+- Windows: the icon's file finds its folder by itself, so a user name with a letter outside ASCII does no harm.
+  When Docker Desktop cannot be installed or started, or the shortcut cannot be saved, the installer says that
+  and not the opposite.
+- macOS and Windows: a folder `image` that a version before 0.2.0 left in the program folder goes before the
+  new files are copied. On these systems its name is the name of the new file `IMAGE`, which now stays.
+- The uninstallers stop when Docker does not answer or the box stays in Docker. They say so, remove nothing
+  more, and no longer say that Denmates is removed. Sign-ins that could not be deleted are named as such.
+- `README.txt` says what to click in the blue window of Windows, and what to do when macOS offers the trash or
+  does not open the uninstaller.
+- The help says that a Mate can work for as long as the person likes, and in a folded part for the
+  technically curious how: it writes its state into its files, and the box starts a fresh conversation at the
+  size set in the settings. The settings say that what a Mate has noted stays.
+- The source code of the parts of others in the image lies beside the download of each version, in the file
+  `den-box-<version>-sources.tar`, made by `build-sources.sh` from the image itself.
+- A download page in the four languages, made with the folder it lies in by `web/make.sh`: what Denmates is,
+  the three downloads, the steps, Docker, the checksums, the notices, who offers it, and what happens to a
+  visitor's request.
+
+## 0.1.0 (2026-12-24)
+
+The first box: the page, the Mates, the three AI programs fetched at the first start, the installers for
+Linux, Windows and macOS. Each installer built the image on the person's computer.

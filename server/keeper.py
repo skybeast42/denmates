@@ -1,0 +1,583 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""The keeper: the one part of the box that stays root (ticket 29). Standard library only.
+
+The box's server runs as the user den and cannot start a program as somebody else. It asks the keeper, which can do
+five things and nothing else:
+  way      say how a run is kept to its person's folder on this computer ("" when no way holds: then no run starts)
+  person   make a person's user, p0 to p99, with its home and its folder in DENMATES
+  move     give a Mate that lies right in DENMATES, or the archive there, to a person
+  net      let that user reach the internet, or only this computer itself
+  run      start one of the PROGRAMS as that user in that folder, and end it with everything it started
+usage: python3 -I keeper.py <DENMATES in the box>          (image/entrypoint.sh starts it)
+
+It listens on a socket that only den may open, and asks the system who is calling. A request is one JSON object behind
+its length in four bytes, the answer one JSON object per line. Every value is held against a pattern, nothing goes to a
+shell, and nothing of a request is ever printed: it may hold a sign-in. In a box with one person nobody asks it
+anything, and it does nothing.
+"""
+import ctypes, fcntl, json, os, pwd, re, select, shutil, signal, socket, struct, subprocess, sys, time
+
+SOCKET = "/run/den/keeper.sock"
+FIRST_UID = 52000        # the user p7 has the number 52007: far from those a computer gives its people
+OWNER = "/home/den"      # the home of the box's own user; of it a person's run reaches the programs only
+HOMES = f"{OWNER}/.homes"      # the persons' homes: in the box's volume, so that an update leaves them (entrypoint.sh keeps them theirs)
+PROGRAMS = {"claude": f"{OWNER}/.local/bin/claude", "vibe": f"{OWNER}/.local/bin/vibe", "opencode": f"{OWNER}/.opencode/bin/opencode"}
+READS = ["/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/opt", "/proc", "/sys",
+         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),      # the box's own code and commands
+         *(f"{OWNER}/{p}" for p in (".local/bin", ".local/share/claude", ".local/share/uv", ".opencode/bin"))]
+DEVICES = [f"/dev/{d}" for d in ("null", "zero", "full", "random", "urandom", "tty", "ptmx", "pts")]
+SHARED = "_household"    # what every Mate of the family knows: each run may read it
+MATE = r"[a-z][a-z0-9]{1,30}"
+# The only files the server may lay down for a run: those a program reads its sign-in from.
+SIGN_IN = {"claude": (".claude/.credentials.json", ".claude.json"), "vibe": (".vibe/oidc_tokens.json", ".vibe/auth_mechanism.json"), "opencode": ()}
+GRACE = 6                # seconds a run's programs get to end by themselves
+ROOT, DEN = "", None     # DENMATES; the box's own user
+FOUND = {}               # what trying showed on this computer (look): the way, why there is none, whether rights are kept
+PLACES = {}              # which folder belongs to which user, as `person` said it: no other pair is taken
+WHY = {"closed": "nobody but its owner can enter the folder DENMATES", "none": "on this computer the box has no way to keep the persons apart"}
+LIBC = ctypes.CDLL(None, use_errno=True)
+
+
+class Refused(Exception):
+    """The keeper does not do that. The words go to the server."""
+
+
+def system(result, what):
+    if result < 0:
+        raise OSError(ctypes.get_errno(), what)
+    return result
+
+
+def value(req, key, pattern):
+    v = req.get(key)
+    if not isinstance(v, str) or not re.fullmatch(pattern, v):
+        raise Refused(f"not a valid value: {key}")
+    return v
+
+
+def user(req):
+    who = value(req, "who", r"p(0|[1-9][0-9]?)")
+    uid = FIRST_UID + int(who[1:])
+    if uid == DEN.pw_uid:
+        raise Refused(f"{who} would be the box's own user")
+    return who, uid
+
+
+def place(req):
+    """A person's folder in DENMATES. It begins with @, which no Mate's name does: a capital alone would not tell Tom's
+    folder from a Mate `tom` on the disks of Windows and of a Mac."""
+    return value(req, "place", r"@[^\W_]([\w -]{0,38}\w)?")
+
+
+def known(req):
+    """The person of a request, and only in the folder that was named for this person before."""
+    (who, uid), name = user(req), place(req)
+    if PLACES.get(who) != name:
+        raise Refused("that folder does not belong to that person")
+    return who, uid, name
+
+
+# ---------- the ways a run is kept to its person's folder ----------
+
+def shut_in(name, home):
+    """Linux's Landlock: from here on this program and all it starts open nothing but what is named here, whatever the
+    rights on the files say. It needs no right. The numbers are the kernel's (linux/landlock.h)."""
+    abi = system(LIBC.syscall(444, None, 0, 1), "landlock")
+    full = (1 << {1: 13, 2: 14, 3: 15, 4: 15}.get(abi, 16)) - 1
+    read, one_file = 0b1101, 0b11 << 14 | 0b111     # execute, read a file, list a folder; what there is for a single file
+    rules = system(LIBC.syscall(444, struct.pack("Q", full), 8, 0), "landlock")
+    for paths, rights in (([f"{ROOT}/{name}", home, *DEVICES], full), ([f"{ROOT}/{SHARED}", *READS], read)):
+        for path in paths:
+            if not os.path.exists(path) or path.startswith(ROOT) and os.path.islink(path):
+                continue
+            fd = os.open(path, os.O_PATH)
+            rule = struct.pack("=Qi", rights & full & (-1 if os.path.isdir(path) else one_file), fd)
+            system(LIBC.syscall(445, rules, 1, rule, 0), "landlock")
+            os.close(fd)
+    system(LIBC.syscall(446, rules, 0), "landlock")
+    os.close(rules)
+
+
+def mount(source, target, flags, kind=None):
+    system(LIBC.mount(source.encode(), target.encode(), kind, ctypes.c_ulong(flags), None), "mount")
+
+
+def own_view(name, home):
+    """A view of its own: in place of DENMATES this program and all it starts see a folder that holds only this person's
+    and the shared one, and in place of each folder everybody may write in, as /tmp, their own one for temporary files.
+    It needs the right to mount."""
+    bind, private, read_only, view = 0x1000, 0x44000, 0x1021, "/run/den/view"
+    system(LIBC.unshare(0x20000), "unshare")
+    mount("none", "/", private)
+    os.makedirs(view, exist_ok=True)
+    mount("tmpfs", view, 0, b"tmpfs")
+    os.chmod(view, 0o755)
+    for each in (name, SHARED):
+        if os.path.isdir(f"{ROOT}/{each}") and not os.path.islink(f"{ROOT}/{each}"):
+            os.mkdir(f"{view}/{each}")
+            mount(f"{ROOT}/{each}", f"{view}/{each}", bind)
+            if each == SHARED:
+                mount("none", f"{view}/{each}", read_only)
+    mount(view, ROOT, bind | 0x4000)
+    tmp = os.open(f"{home}/tmp", os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)     # never a link: the person's programs could have laid one
+    for path in filter(os.path.isdir, ("/tmp", "/var/tmp", "/dev/shm", "/run/lock")):
+        mount(f"/proc/self/fd/{tmp}", path, bind)
+    os.close(tmp)
+    system(LIBC.umount2(view.encode(), 2), "umount")
+
+
+def as_user(uid, gid):
+    os.setgroups([])
+    os.setresgid(gid, gid, gid)
+    os.setresuid(uid, uid, uid)
+
+
+def become(uid, gid, way, name, home):
+    """Turn this program into one of the person's: kept in, with the person's user, and without a road back."""
+    if way == "mount":
+        own_view(name, home)
+    as_user(uid, gid)
+    system(LIBC.prctl(38, ctypes.c_ulong(1), ctypes.c_ulong(0), ctypes.c_ulong(0), ctypes.c_ulong(0)), "prctl")   # no program gains a right by being started
+    if way == "landlock":
+        shut_in(name, home)
+    os.umask(0o002)
+
+
+def forked(work, *args):
+    """Do `work` in a program of its own; its exit code."""
+    pid = os.fork()
+    if pid == 0:
+        code = 99
+        try:
+            code = work(*args) or 0
+        finally:
+            os._exit(code)
+    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+
+
+def tries(way, name, other):
+    """As a stranger, kept in by `way`: 0 when the other file can be read, 1 when only the folder `name` can be used."""
+    become(FIRST_UID + 100, FIRST_UID + 100, way, name, f"{ROOT}/{name}")
+    open(f"{ROOT}/{name}/file").read()
+    open(f"{ROOT}/{name}/new", "w").close()
+    try:
+        return 0 if open(f"{ROOT}/{other}").read() else 2
+    except OSError:
+        return 1
+
+
+def look():
+    """What holds on this computer, found by trying it in DENMATES itself: the way to keep a run in; why there is none
+    ("closed": strangers cannot enter DENMATES at all; "none"); and whether the folder keeps a file's owner and rights,
+    which it does not on Windows and on a Mac."""
+    one, two = names = [f".den-try-{os.getpid()}-{n}" for n in (1, 2)]
+    found = {"way": "", "why": "closed", "rights": False}
+    try:
+        for n in names:
+            os.makedirs(f"{ROOT}/{n}/tmp")
+            with open(f"{ROOT}/{n}/file", "x") as f:
+                f.write("tried")
+            os.chmod(f"{ROOT}/{n}", 0o777)
+            os.chmod(f"{ROOT}/{n}/file", 0o644)
+        if forked(tries, "", one, f"{two}/file") == 0:       # first that the file can be read at all: else a refusal proves nothing
+            found["way"] = next((way for way in ("landlock", "mount") if forked(tries, way, one, f"{two}/file") == 1), "")
+            found["why"] = "" if found["way"] else "none"
+        try:
+            os.chown(f"{ROOT}/{two}/file", FIRST_UID + 101, DEN.pw_gid)
+            os.chmod(f"{ROOT}/{two}/file", 0o600)
+            st = os.stat(f"{ROOT}/{two}/file")
+            found["rights"] = (st.st_uid, st.st_gid, st.st_mode & 0o777) == (FIRST_UID + 101, DEN.pw_gid, 0o600) \
+                and forked(tries, "", one, f"{two}/file") == 1
+        except OSError:
+            pass
+        return found
+    finally:
+        for n in names:
+            shutil.rmtree(f"{ROOT}/{n}", ignore_errors=True)
+
+
+# ---------- what the server may ask ----------
+
+def ask_way(req):
+    return FOUND
+
+
+def folder(path, uid, mode, rights=True):
+    """Make this folder where it is missing and set its owner and rights. Never through a link, and never one that is
+    somebody else's. `rights`: False in DENMATES on a computer where they are not kept."""
+    try:
+        os.mkdir(path, 0o700)
+    except FileExistsError:
+        pass
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if rights:
+            if os.fstat(fd).st_uid not in (0, uid, DEN.pw_uid):
+                raise Refused("that folder is another person's")
+            os.fchown(fd, uid, DEN.pw_gid)
+            os.fchmod(fd, mode)
+        elif os.fstat(fd).st_mode & 0o777 != 0o777:
+            os.fchmod(fd, 0o777)      # nothing keeps the persons apart there but the way their runs are started
+    finally:
+        os.close(fd)
+
+
+def empty(path, uid):
+    """Take away what lies in this folder of a person's home, as that person."""
+    as_user(uid, uid)
+    for name in os.listdir(path):
+        try:
+            os.unlink(f"{path}/{name}")
+        except IsADirectoryError:
+            shutil.rmtree(f"{path}/{name}", ignore_errors=True)
+        except OSError:
+            pass
+
+
+def ask_person(req):
+    """Make the user, its home and its folder where they are missing, and set their rights. The group of both is den's,
+    who reads the answers, and to whom DENMATES belongs on the computer: so the person there can open and delete all."""
+    (who, uid), name, home = user(req), place(req), f"{HOMES}/{req['who']}"
+    if PLACES.get(who, name) != name or any(w != who and n.casefold() == name.casefold() for w, n in PLACES.items()):
+        raise Refused("that folder does not belong to that person")
+    if not FOUND["way"]:
+        raise Refused(WHY[FOUND["why"]])
+    try:
+        if pwd.getpwnam(who).pw_uid != uid:
+            raise Refused(f"{who} is another user of this box")
+    except KeyError:
+        subprocess.run(["/usr/sbin/groupadd", "-f", "-g", str(uid), who], check=True, capture_output=True)
+        subprocess.run(["/usr/sbin/useradd", "-u", str(uid), "-g", str(uid), "-d", home, "-M", "-s", "/bin/bash", who],
+                       check=True, capture_output=True)
+    folder(HOMES, 0, 0o711)
+    folder(home, uid, 0o2770)
+    folder(f"{home}/tmp", uid, 0o2770)
+    folder(f"{ROOT}/{name}", uid, 0o2770, FOUND["rights"])
+    if who not in PLACES:            # the first time since the box started: its temporary files begin empty, as /tmp does
+        forked(empty, f"{home}/tmp", uid)
+    PLACES[who] = name
+    return {"home": home}
+
+
+def hand_over(folder, uid):
+    """What the box's own user laid into a Mate's folder, a message or the whole Mate, becomes the person's, who could only
+    read it else. No link is followed, and a file that is neither's stays as it is. The system's own chown does it, going
+    down folder by folder: no depth of folders that a Mate makes is too much for it, and what vanishes meanwhile is no error."""
+    subprocess.run(["/usr/bin/chown", "-R", "-P", "-h", f"--from={DEN.pw_uid}", str(uid), folder],
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def ask_move(req):
+    """The Mate's files become the person's, then its folder moves into the person's in one step. When this was cut off,
+    asking again goes on where it stopped. The server sees to it that nothing runs in the folder."""
+    (who, uid, name), mate = known(req), value(req, "mate", MATE + "|_archive")     # the archive: as a whole, with the retired Mates in it
+    if os.path.islink(f"{ROOT}/{mate}") or not os.path.isdir(f"{ROOT}/{mate}") or os.path.lexists(f"{ROOT}/{name}/{mate}"):
+        raise Refused("there is no such Mate, or the person has one of that name")
+    if FOUND["rights"]:
+        hand_over(f"{ROOT}/{mate}", uid)
+    os.rename(f"{ROOT}/{mate}", f"{ROOT}/{name}/{mate}")
+    if FOUND["rights"]:              # the server writes there before the Mate's first run has ended: its first message
+        forked(put_right, uid, f"{ROOT}/{name}/{mate}")
+    return {}
+
+
+def ask_net(req):
+    """Closed, the user reaches 127.0.0.1 and ::1 and nothing else, not even the names' server. Set only when it is not."""
+    (who, uid), is_open = user(req), req.get("open")
+    if not isinstance(is_open, bool):
+        raise Refused("not a valid value: open")
+    for tool, itself in (("/usr/sbin/iptables", "127.0.0.1"), ("/usr/sbin/ip6tables", "::1")):
+        if itself == "::1" and not os.path.exists("/proc/net/if_inet6"):
+            continue
+        for rest in (["-j", "REJECT"], ["-o", "lo", "-d", itself, "-j", "ACCEPT"]):      # each goes on top: the second is asked first
+            def rule(how):
+                return subprocess.run([tool, "-w", how, "OUTPUT", "-m", "owner", "--uid-owner", str(uid), *rest], capture_output=True).returncode == 0
+            if is_open:
+                while rule("-D"):
+                    pass
+            if rule("-C") == is_open and (is_open or not rule("-I")):
+                raise Refused("the internet could not be " + ("opened" if is_open else "closed") + " for this person")
+    return {}
+
+
+# ---------- a run ----------
+
+def started_by(pid):
+    """Every program below this one that still lives."""
+    kids = {}
+    for p in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{p}/stat") as f:
+                state, parent, *more = f.read().rsplit(")", 1)[1].split()
+        except OSError:
+            continue
+        if state != "Z" or int(more[15]) > 1:      # ended; but one whose first thread alone ended goes on
+            kids.setdefault(int(parent), []).append(int(p))
+    out, todo = [], [pid]
+    while todo:
+        below = kids.get(todo.pop(), [])
+        out += below
+        todo += below
+    return out
+
+
+def end_all():
+    """Tell everything below this program to end, and stop what does not. A program that let go of its parent is still
+    below: this one asked the system to be the parent of such programs (ask_run)."""
+    t0, told = time.time(), set()
+    while time.time() - t0 < GRACE + 10 and (left := started_by(os.getpid())):
+        for pid in left:
+            try:
+                if time.time() - t0 > GRACE:
+                    os.kill(pid, signal.SIGKILL)
+                elif pid not in told:
+                    told.add(pid)
+                    os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.05)
+
+
+def anyone(uid):
+    """Does a program of this user still live?"""
+    for p in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{p}/status") as f:
+                text = f.read()
+        except OSError:
+            continue
+        if f"\nUid:\t{uid}\t" in text and not re.search(r"\nState:\tZ.*\nThreads:\t1\n", text, re.S):     # Z: ended, see started_by
+            return True
+    return False
+
+
+def end_user(uid):
+    """End every program of this user. Told as that user, who can tell nobody else's, and all in one call."""
+    def tell_all(sig):
+        as_user(uid, uid)
+        os.kill(-1, sig)
+    t0, sig = time.time(), signal.SIGTERM
+    while anyone(uid) and time.time() - t0 < GRACE + 10:
+        if sig:
+            forked(tell_all, sig)
+        sig = signal.SIGKILL if time.time() - t0 > GRACE else None
+        time.sleep(0.05)
+
+
+def alone(lock):
+    """Every run holds its person's lock together with the others. Got alone, no other run is going, and none can begin."""
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def close_home():
+    """In the home of the box's own user others get through to the programs and the persons' homes, and to nothing else.
+    Set before every run: what the box or a program laid there since the last one is closed too. Done as that user."""
+    as_user(DEN.pw_uid, DEN.pw_gid)
+    lets = [p for p in READS if p.startswith(OWNER)] + [HOMES]
+    ways = {OWNER, *(p.rsplit("/", n)[0] for p in lets for n in (1, 2) if p.rsplit("/", n)[0].startswith(OWNER))}
+    for top in filter(os.path.isdir, ways):
+        for e in os.scandir(top):
+            try:
+                if e.path not in lets and e.path not in ways and not e.is_symlink() and e.stat().st_mode & 0o007:
+                    os.chmod(e.path, e.stat().st_mode & 0o7770)
+            except FileNotFoundError:
+                pass
+        os.chmod(top, os.stat(top).st_mode & 0o7770 | 0o001)
+
+
+def put_right(uid, folder):
+    """What a run left with other rights than its folder's: the group of DENMATES may read and change it again. Done as
+    the person's own user, which can change nothing but what is the person's."""
+    os.chdir(folder)                 # before: DENMATES may be closed to that group, and is then to this user too
+    as_user(uid, DEN.pw_gid)
+    for top, _, files in os.walk("."):
+        for path in [top] + [os.path.join(top, f) for f in files]:
+            try:
+                st = os.lstat(path)
+                more = 0o2070 if path == top else 0o070 if st.st_mode & 0o100 else 0o060
+                if st.st_uid != uid or os.path.islink(path) or (st.st_gid == DEN.pw_gid and st.st_mode & more == more):
+                    continue
+                os.chown(path, -1, DEN.pw_gid, follow_symlinks=False)
+                os.chmod(path, st.st_mode & 0o7777 | more)
+            except OSError:
+                pass
+
+
+def take_back(home, files):
+    """Take away what an earlier run was given to sign in with; what cannot be taken away is an error, and no run starts
+    beside it. Only by a program that is kept in: a link that lies in the home instead then leads nowhere else."""
+    for f in (os.path.join(home, f) for f in files):
+        try:
+            os.unlink(f)
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError:              # the person's programs closed the folder around it, or laid a folder in its place
+            os.chmod(os.path.dirname(f), 0o2770)
+            shutil.rmtree(f) if os.path.isdir(f) else os.unlink(f)
+
+
+def program(fds, uid, name, mate, home, path, args, env, files, away):
+    """In the new program: become the person, lay down the sign-in files, and be the program that was asked for."""
+    os.setsid()
+    for i, fd in enumerate(fds):
+        os.dup2(fd, i)
+    os.closerange(3, 4096)
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)      # Python ignores it, and a started program would inherit that
+    try:
+        become(uid, uid, FOUND["way"], name, home)
+        take_back(home, away)
+        for f, text in files.items():
+            f = os.path.join(home, f)
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(os.open(f + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as new:
+                new.write(text)
+            os.replace(f + ".new", f)
+        os.chdir(os.path.join(ROOT, name, mate))
+        os.execve(path, [os.path.basename(path), *args], env)
+    except BaseException as e:
+        os.write(2, f"the program could not be started: {type(e).__name__} {getattr(e, 'strerror', '') or ''}\n".encode())
+        return 126
+
+
+def ask_run(req, fds, conn):
+    """Start a program and stay until it ends. The connection is the run: when the server closes its side, the run is
+    ended. The program reads and writes the server's own pipes; its number and its exit code go over the connection.
+    `files`: the sign-in to lay into the home for this run, by its name there. None: the person's own is there."""
+    who, uid, name = known(req)
+    mate, kind, home = value(req, "mate", MATE), value(req, "program", "|".join(PROGRAMS)), f"{HOMES}/{who}"
+    args, env, files = req.get("args"), req.get("env"), req.get("files")
+    if len(fds) != 3 or not isinstance(args, list) or not isinstance(env, dict) or not isinstance(files, (dict, type(None))) \
+            or not all(isinstance(x, str) for x in [*args, *env.values(), *(files or {}).values()]) \
+            or not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) for k in env) or not set(files or {}) <= set(SIGN_IN[kind]):
+        raise Refused("not a valid run")
+    env.update(HOME=home, USER=who, LOGNAME=who, TMPDIR=f"{home}/tmp", CLAUDE_CODE_TMPDIR=f"{home}/tmp")     # /tmp itself is closed to a run that is shut in
+    every, given = [f for some in SIGN_IN.values() for f in some], f"{home}.given"      # `given` is there while files of the box's sign-in lie in the home
+    lock, away = open(f"{os.path.dirname(SOCKET)}/{who}", "w"), []
+    fcntl.flock(lock, fcntl.LOCK_SH)            # waits while the last run before is being cleared away
+    if alone(lock):
+        end_user(uid)                           # nothing, unless the box was cut off in the middle of a run
+        away = every if files is not None or os.path.exists(given) else []
+    elif files is not None:
+        away = SIGN_IN[kind]
+    fcntl.flock(lock, fcntl.LOCK_SH)
+    if files:
+        open(given, "w").close()
+    if FOUND["rights"]:
+        hand_over(f"{ROOT}/{name}", uid)
+    if forked(close_home):
+        raise Refused("the home of the box could not be closed")
+    system(LIBC.prctl(36, ctypes.c_ulong(1), ctypes.c_ulong(0), ctypes.c_ulong(0), ctypes.c_ulong(0)), "prctl")   # programs of this run that lose their parent get this one
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os._exit(program(fds, uid, name, mate, home, PROGRAMS[kind], args, env, files or {}, away))
+        finally:
+            os._exit(126)
+    while fds:
+        os.close(fds.pop())
+    tell(conn, {"ok": True, "pid": pid})
+    ended, rest = os.pidfd_open(pid), []
+    if ended not in select.select([conn, ended], [], [])[0]:
+        end_all()
+        rest = [f"{ROOT}/{name}/{mate}/.git/index.lock"]      # a git that was stopped in the middle leaves it, and the next commit would fail on it
+    code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    if alone(lock):                             # the last run of this person: what any of them left behind ends with it
+        end_user(uid)
+        rest += every if os.path.exists(given) else []
+    if rest:
+        def clear():
+            become(uid, uid, FOUND["way"], name, home)
+            take_back(home, rest)
+        forked(clear)
+        if every[0] in rest:
+            os.unlink(given)
+    if FOUND["rights"]:
+        forked(put_right, uid, f"{ROOT}/{name}")
+    return {"code": code}
+
+
+def tell(conn, said):
+    try:
+        conn.sendall(json.dumps(said).encode() + b"\n")
+    except OSError:
+        pass
+
+
+def answer(conn):
+    global FOUND
+    fds = []
+    try:
+        conn.settimeout(10)
+        if struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1] != DEN.pw_uid:
+            raise Refused("only the box's server may ask")
+        head, fds, _, _ = socket.recv_fds(conn, 4, 3)
+        size, data = int.from_bytes(head, "big"), b""
+        while len(data) < min(size, 1 << 20):
+            part = conn.recv(size - len(data))
+            if not part:
+                break
+            data += part
+        req = json.loads(data)
+        mode = os.stat(ROOT).st_mode & 0o7777
+        if not mode & 0o001:         # the persons' users have to get through DENMATES to their own folder; that does not let them list it
+            try:
+                os.chmod(ROOT, mode | 0o001)
+            except OSError:
+                pass                 # then trying shows that nobody can enter
+        if not FOUND.get("way"):
+            FOUND = look()           # not before somebody asks: in a box with one person nothing is tried or changed in DENMATES
+        if req.get("do") != "run":
+            said = {"way": ask_way, "person": ask_person, "move": ask_move, "net": ask_net}[req.get("do")](req)
+            return tell(conn, {"ok": True, **said})
+        known(req)
+        ask_net(req)                 # with every run, for the rule is gone after a restart of the container; one request after the other
+        if os.fork() == 0:           # a run has a program of its own that stays with it
+            conn.settimeout(None)
+            try:
+                tell(conn, ask_run(req, fds, conn))
+            except Refused as e:
+                tell(conn, {"error": str(e)})
+            except Exception as e:
+                tell(conn, {"error": type(e).__name__})
+            finally:
+                os._exit(0)
+    except Refused as e:
+        tell(conn, {"error": str(e)})
+    except Exception as e:           # only its kind: its words could hold a piece of the request
+        tell(conn, {"error": type(e).__name__})
+    finally:
+        for fd in fds:
+            os.close(fd)
+
+
+def main():
+    global ROOT, DEN
+    ROOT, DEN = os.path.realpath(sys.argv[1]), pwd.getpwnam("den")
+    os.umask(0o077)
+    os.makedirs(os.path.dirname(SOCKET), exist_ok=True)
+    os.chmod(os.path.dirname(SOCKET), 0o755)
+    if os.path.lexists(SOCKET):
+        os.unlink(SOCKET)
+    door = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    door.bind(SOCKET)                # nobody's but root's until the next line
+    os.chown(SOCKET, DEN.pw_uid, DEN.pw_gid)
+    os.chmod(SOCKET, 0o600)
+    door.listen(16)
+    while True:
+        conn, _ = door.accept()
+        with conn:
+            answer(conn)
+        try:
+            while os.waitpid(-1, os.WNOHANG)[0]:      # runs that are over
+                pass
+        except ChildProcessError:
+            pass
+
+
+if __name__ == "__main__":
+    main()

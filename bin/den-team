@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# den-team: the helpers of this box and what each one does.
+# Only a folder with a helper's name is one (den-send takes no other name either): the box's own folders beside
+# them are none, whatever lies in them. A helper the person retired is not listed: its folder rests in the
+# archive (bin/den-away), one level further down. den-send tells whoever writes to it that it is retired.
+DEN_BEASTS="${DEN_BEASTS:-/den/beasts}"
+for d in "$DEN_BEASTS"/*/; do
+  [[ "$(basename "$d")" =~ ^[a-z][a-z0-9]{1,30}$ ]] || continue
+  [ -f "$d/ROLE.md" ] || continue
+  job="$(awk '/^## Job/{f=1;next} /^## /{f=0} f&&NF{print;exit}' "$d/ROLE.md")"
+  printf '%s: %s\n' "$(basename "$d")" "$job"
+done

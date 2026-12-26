@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# den-send <helper> "<message>": write to another helper of this box. Its answer comes back later as a message
+# in your talk/inbox/ that starts with "From: <helper>".
+set -euo pipefail
+to="${1:-}"; text="${2:-}"
+DEN_APP="${DEN_APP:-/den/app}"; DEN_BEASTS="${DEN_BEASTS:-/den/beasts}"
+me="${DEN_AGENT:-$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")}"
+hops="${DEN_HOPS:-0}"; max="${DEN_MAX_HOPS:-6}"
+# A helper that is not here gets no message: nothing is written into a folder nobody reads. One the person
+# retired or deleted is named as that (den-away knows), so that the sender can tell the person.
+gone() {
+  case "$("$DEN_APP/bin/den-away" "$to" 2>/dev/null || true)" in
+    retired) echo "not sent: $to is retired. The person put it away: it does nothing and reads no message until the person brings it back on the box's page. Do the work without $to, or tell the person that you need $to back." >&2 ;;
+    deleted) echo "not sent: $to is not here any more, the person deleted it. Do the work without $to, or tell the person (den-team lists who is here)." >&2 ;;
+    *) echo "no such helper: $to (den-team lists them)" >&2 ;;
+  esac
+  exit 2
+}
+if ! [[ "$to" =~ ^[a-z][a-z0-9]{1,30}$ ]]; then
+  echo "no such helper: $to (den-team lists them)" >&2; exit 2
+fi
+[ -f "$DEN_BEASTS/$to/AGENTS.md" ] || gone
+[ "$to" != "$me" ] || { echo "that is you" >&2; exit 2; }
+[ -n "$text" ] || { echo "the message is empty" >&2; exit 2; }
+if [ "$hops" -ge "$max" ]; then
+  echo "too many hand-offs between helpers ($hops). Stop here and ask the person instead." >&2; exit 3
+fi
+id="$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')"
+# The two folders are made one by one and never the helper's own folder: should the person put the helper away
+# in this very moment, nothing is left behind under its name, and the sender is told that it is not here.
+mkdir "$DEN_BEASTS/$to/talk" 2>/dev/null || true
+mkdir "$DEN_BEASTS/$to/talk/inbox" 2>/dev/null || true
+{ printf 'From: %s\nHops: %s\n\n%s\n' "$me" "$((hops + 1))" "$text" > "$DEN_BEASTS/$to/talk/inbox/$id.md"; } 2>/dev/null || gone
+echo "sent to $to. Its answer will arrive in your talk/inbox/ as a message from $to."

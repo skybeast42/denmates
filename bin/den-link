@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# den-link <file or folder in work/>: print the address under which the person opens it on the box's page.
+# The address starts with /m/<mate>/ and works wherever the person opened the box: on the computer or the phone.
+set -euo pipefail
+p="${1:-}"
+[ -n "$p" ] && [ -e "$p" ] || { echo "usage: den-link work/<folder>/<file>   (no such file: $p)" >&2; exit 2; }
+root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+me="${DEN_AGENT:-$(basename "$root")}"
+python3 - "$root" "$p" "$me" <<'PY'
+import os, sys
+from urllib.parse import quote
+root, p, me = sys.argv[1:]
+work = os.path.join(os.path.realpath(root), "work")
+full = os.path.realpath(p)
+if os.path.commonpath([work, full]) != work or full == work:
+    sys.exit("only what lies in work/ has an address. Put the file into a folder in work/ first.")
+rel = os.path.relpath(full, work)
+if os.path.isdir(full):
+    if not os.path.isfile(os.path.join(full, "index.html")):
+        sys.exit("this folder has no index.html. Name a file, or write the page as index.html.")
+    rel += "/"
+elif os.path.basename(full) == "index.html":
+    rel = rel[:-len("index.html")]
+print("/m/" + quote(me) + "/" + quote(rel))
+PY

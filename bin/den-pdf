@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# den-pdf <file.html> [<file.pdf>]: make an A4 PDF from an HTML file. Without a second name the PDF lies beside
+# the HTML file. Prints the address under which the person opens it.
+set -euo pipefail
+src="${1:-}"
+[ -n "$src" ] && [ -f "$src" ] || { echo "usage: den-pdf work/<folder>/<file>.html   (no such file: $src)" >&2; exit 2; }
+case "$src" in
+  *.html|*.htm) ;;
+  *) echo "den-pdf needs an HTML file. Write the content as HTML first (.agents/skills/pdf/SKILL.md)." >&2; exit 2 ;;
+esac
+out="${2:-${src%.*}.pdf}"
+tool="${DEN_PDF_TOOL:-/opt/den-pdf/bin/weasyprint}"
+[ -x "$tool" ] || tool="$(command -v weasyprint || true)"
+[ -n "$tool" ] || { echo "this box has no PDF tool. Give the person the page instead (den-link)." >&2; exit 3; }
+log="$(mktemp)"
+if ! "$tool" "$src" "$out" 2>"$log"; then
+  echo "the PDF could not be made:" >&2; tail -5 "$log" >&2; rm -f "$log"; exit 4
+fi
+# what the HTML asked for and the box does not have: say it, so the Mate can fix it
+grep -i -E "failed to load|not supported|no such file" "$log" | head -5 | sed 's/^/note: /' >&2 || true
+rm -f "$log"
+echo "made: $out ($(( $(stat -c %s "$out") / 1024 + 1 )) kB)"
+if addr="$(den-link "$out" 2>/dev/null)"; then echo "address: $addr"; fi

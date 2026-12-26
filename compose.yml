@@ -1,0 +1,35 @@
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# The installers (install-linux.sh, install-macos.command, install-windows.bat) write a .env beside this file
+# and start the box from its image. Nothing is built on this computer: the image is built once per version
+# (build-image.sh) and shipped. Which image belongs to this file: the file IMAGE beside it.
+# A line you add to .env yourself stays there: the installers write only their own five (DEN_FOLDER,
+# DEN_PORT, DEN_LANGUAGE, DEN_TZ, DEN_PLATFORM).
+# By hand, with the image loaded: mkdir -p ~/DENMATES && docker compose -p den-box up -d   then open http://localhost:7300
+services:
+  den:
+    # In the archive this line names the image of the archive's version; pack.sh writes it. In the working
+    # folder it names the image that compose.dev.yml builds from the folder.
+    image: den-box:${DEN_VERSION:-dev}
+    # Empty = the image of this computer's own kind. An installer writes linux/amd64 on an ARM computer that
+    # got the image for Intel and AMD: Docker then starts it through its translation, and does not have to
+    # guess the kind.
+    platform: ${DEN_PLATFORM:-}
+    container_name: den-box
+    restart: unless-stopped
+    # Only for a family in which somebody has no internet: the one part of the box that stays root (server/keeper.py)
+    # needs it to set that rule. The server, the Mates and their programs run without it.
+    cap_add: [NET_ADMIN]
+    ports:
+      - "127.0.0.1:${DEN_PORT:-7300}:7300"   # this computer only; see README for the home network
+    environment:
+      DEN_DEFAULT_HARNESS: ${DEN_DEFAULT_HARNESS:-opencode}   # works at once on a free model, no sign-in
+      DEN_OPENCODE_MODEL: ${DEN_OPENCODE_MODEL:-}             # empty = the box picks a free model
+      DEN_LANGUAGE: ${DEN_LANGUAGE:-}                         # empty = the page asks at the first start
+      TZ: ${DEN_TZ:-UTC}                                      # the computer's time zone, as in Europe/Berlin
+      DEN_HOSTS: ${DEN_HOSTS:-}                               # more names the page answers to, with commas; it always answers to localhost and its Tailscale name
+    volumes:
+      - den-home:/home/den                        # sign-ins, keys, harness programs
+      - ${DEN_FOLDER:-${HOME}/DENMATES}:/den/beasts   # the agents and their memory, visible on this computer
+volumes:
+  den-home:
+    name: den-box-home

@@ -1,0 +1,677 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# Does the box keep a family's persons apart? (ticket 29, row 4; server/keeper.py and "a family" in server/den.py.) Needs Docker and the internet.
+#   bash tests/check_family.sh den-box:0.5.0 [names]        names: one step linux windows mac none; without names: all six
+# It starts throwaway boxes with stand-ins for the three programs, which do what their task says, and tries to break each point from
+# inside a Mate's run, as another user of the box, and at the keeper's door. What must be refused is first done where it must succeed:
+# else a refusal proves nothing. The boxes:
+#   one      one person: none of the new parts does anything
+#   step     from one person to a family: cut off twice and killed, then whole at the next start; den-family as root; signing in after a restart
+#   linux    a family, made on the page while a Mate works, the folder DENMATES closed to strangers (mode 700); a restart, then a new container on the same volume, as an update makes it
+#   windows  the same where a file's owner and rights are not kept: chown is refused, chmod does nothing (bindfs: imitated, no Windows)
+#   mac      the same, but chown says yes and does nothing, and the kernel has no Landlock (refused by seccomp) but the right to mount (compose.mac.yml): imitated, no Mac
+#   none     no Landlock and no right to mount: no run at all
+# Everything it makes is named den-t29-check-<number>-<name>, or lies in a temporary folder, and goes at the end. DEN_CHECK_OPTS: more words for each
+# "docker run", as -v /tmp/keeper.py:/den/app/server/keeper.py:ro to try a planted fault.
+# Required at the end: "check_family: 0 problems".
+set -u
+image="${1:?usage: bash tests/check_family.sh <image> [one step linux windows mac none]}"; shift
+boxes=("$@"); [ $# -gt 0 ] || boxes=(one step linux windows mac none)
+read -r -a more <<< "${DEN_CHECK_OPTS:-}"
+tmp="$(mktemp -d)"; said="$tmp/said"; : > "$said"
+name() { echo "den-t29-check-$$-$1"; }
+cleanup() {
+  for b in "${boxes[@]}"; do docker rm -f "$(name "$b")" >/dev/null 2>&1; docker volume rm "$(name "$b")" >/dev/null 2>&1; done
+  docker run --rm --user 0 --entrypoint find -v "$tmp:/x" "$image" /x -mindepth 1 -delete    # some of it is root's
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+line() { echo "$1" | tee -a "$said"; }
+check() { local what="$1"; shift; if "$@"; then line "ok    $what"; else line "FAIL  $what"; fi; }
+
+# no Landlock, as in Docker's kernel on a Mac. Everything else as Docker has it, but for what the right to mount opens anyway
+cat > "$tmp/nolandlock.json" <<'JSON'
+{"defaultAction": "SCMP_ACT_ALLOW", "syscalls": [{"names": ["landlock_create_ruleset", "landlock_add_rule", "landlock_restrict_self"], "action": "SCMP_ACT_ERRNO", "errnoRet": 38}]}
+JSON
+# where rights are not kept: the folder lies under bindfs, then the box starts as always
+cat > "$tmp/norights.sh" <<'SH'
+#!/bin/bash
+command -v bindfs >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends bindfs; } >/dev/null 2>&1
+mkdir -p /den/real; mount --bind /den/beasts /den/real
+bindfs -u 1500 -g 1500 -p a+rwX "--chown-$1" "--chgrp-$1" --chmod-ignore -o allow_other,nonempty /den/real /den/beasts || exit 9
+exec /den/app/image/entrypoint.sh
+SH
+chmod 755 "$tmp/norights.sh"
+
+up() {   # up <box>: start it, or start it anew on the same volume and folder; true when its page answers
+  local b="$1" c i=0 o=(); c="$(name "$b")"
+  case "$b" in
+    one|step|linux) o=(--cap-add NET_ADMIN) ;;
+    windows)   o=(--cap-add NET_ADMIN --cap-add SYS_ADMIN --device /dev/fuse --security-opt apparmor=unconfined) ;;
+    mac)       o=(--cap-add NET_ADMIN --cap-add SYS_ADMIN --device /dev/fuse --security-opt apparmor=unconfined --security-opt "seccomp=$tmp/nolandlock.json") ;;
+    none)      o=(--cap-add NET_ADMIN --security-opt "seccomp=$tmp/nolandlock.json") ;;
+  esac
+  case "$b" in windows|mac) o+=(-v "$tmp/norights.sh:/norights.sh:ro" --entrypoint /usr/bin/tini) ;; esac
+  mkdir -p "$tmp/$b"; [ -n "$(ls -A "$tmp/$b")" ] || chmod 700 "$tmp/$b"
+  o+=(-v "$c:/home/den" -v "$tmp/$b:/den/beasts" -e DEN_HARNESSES=none -e DEN_AUTO_UPDATE=0 -e DEN_DEFAULT_HARNESS=claude -e DEN_LANGUAGE=English ${more[@]+"${more[@]}"} "$image")
+  case "$b" in windows) o+=(-- /norights.sh deny) ;; mac) o+=(-- /norights.sh ignore) ;; esac
+  docker rm -f "$c" >/dev/null 2>&1; docker run -d --name "$c" "${o[@]}" >/dev/null || return 1
+  answers "$c"
+}
+answers() { local i=0; while [ "$i" -lt 90 ]; do docker exec "$1" curl -fsS -o /dev/null http://127.0.0.1:7300/ 2>/dev/null && return 0; sleep 1; i=$((i + 1)); done; docker logs --tail 5 "$1"; return 1; }
+root() { docker exec -i "$(name "$box")" "$@" 2>&1; }
+as() { local u="$1"; shift; docker exec -i -u "$u" "$(name "$box")" "$@" 2>&1; }
+
+cat > "$tmp/standin" <<'SH'
+#!/bin/bash
+# a stand-in for one of the three programs: it does what the task on its standard input says. For the box's own user it is the
+# program that renews its sign-in when it is asked something, if the check allows that
+if [ "$(id -un)" = den ]; then [ ! -x /home/den/renew ] || /home/den/renew "$(basename "$0")"; exit; fi
+exec 2>&1
+exec bash -s -- "$@"
+SH
+
+# the server's own code, loaded in the box as its own user
+cat > "$tmp/head.py" <<'PY'
+import importlib.util, json, os, re, socket, subprocess, sys, threading, time
+from pathlib import Path
+os.environ["HOME"] = "/home/den"
+spec = importlib.util.spec_from_file_location("den", "/den/app/server/den.py"); den = importlib.util.module_from_spec(spec); spec.loader.exec_module(den)
+B, H = den.BEASTS, Path("/home/den")
+def ok(what, good, said=""):
+    print(("ok    " if good else "FAIL  ") + what + ("" if good else "   | " + " ".join(str(said).split())[:300]), flush=True)
+def run(where, script, program="claude", **more):       # a run of the Mate @Mia/schule and so on; what the script said
+    d = B / where
+    return den.run_harness(program, script, d, agent=d.name, model=more.pop("model", ""), **more)
+def says(where, script, program="claude"): return run(where, script, program)["text"]
+def ask(**req):
+    try: return den.keeper(req)[0]
+    except den.NotKept as e: return {"error": str(e)}
+def refused(why, **req):
+    r = ask(**req); return "error" in r and why in r["error"]
+import http.client
+WORD = ""        # the word in the cookie of the device that asks
+def web(path, body=None, word=None, answer=False):       # the box's own server, asked by its page's address; a page's own address is followed
+    for _ in range(4):
+        c = http.client.HTTPConnection("127.0.0.1", 7300, timeout=90); word_ = WORD if word is None else word
+        c.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body), {"Host": "localhost:7300", "X-Den": "1", "Content-Type": "application/json", **({"Cookie": f"den={word_}"} if word_ else {})})
+        r = c.getresponse(); t = r.read().decode("utf-8", "replace")
+        if r.status != 302 or not r.headers["Location"].startswith("/m/"): break
+        path = r.headers["Location"]
+    return (r.status, json.loads(t), re.sub("^den=([0-9a-f]{64});.*", r"\1", r.headers["Set-Cookie"] or "")) if answer else (r.status, t)
+def device(who): return den.remember(who, "", den.persons()[who]["pin"])
+def users_programs(n): return subprocess.run(["ps", "-u", str(52000 + n), "-o", "args="], capture_output=True, text=True).stdout.strip()
+PY
+
+# ---------- one person ----------
+cat > "$tmp/one.py" <<'PY'
+(B / "concierge" / "talk" / "inbox").mkdir(parents=True, exist_ok=True)
+(B / "concierge" / "talk" / "inbox" / "20260101T000000Z.md").write_text("hello")
+den.tick("concierge", "claude", B / "concierge")
+ok("one person: the message is answered as before, by a program of the box's own user", (B / "concierge/talk/outbox/20260101T000000Z.md").exists() and den.persons() == {}
+   and den.person_of(B / "concierge") == (None, None))
+C = B / "concierge"; role = (C / "ROLE.md").read_text(); (C / "elsewhere").mkdir(); (C / "elsewhere/r.md").write_text("## Job\n\nbehind-a-link\n"); (C / "work").mkdir(exist_ok=True)
+(C / "ROLE.md").unlink(); (C / "ROLE.md").symlink_to("elsewhere/r.md"); (C / "work/w").mkdir(); (C / "work/w/index.html").write_text("page-behind-a-link"); (C / "work/l").symlink_to("w")
+ok("one person: a link is followed as before", "behind-a-link" in web("/api/state")[1] and "page-behind-a-link" in web("/m/concierge/l/")[1] and type(den.agent_dir("concierge")) is type(B))
+(C / "ROLE.md").unlink(); (C / "ROLE.md").write_text(role); (C / "beast.toml").write_text("loop = false\n")
+ok("one person: no other address is one", [web(f"/api/agents/{n}/talk")[0] for n in ("concierge", "@Tom/concierge", "..%2fconcierge", "x/concierge")] == [200, 404, 404, 404])
+PY
+
+# ---------- a family ----------
+cat > "$tmp/family.py" <<'PY'
+kind = sys.argv[1]
+found = ask(do="way")
+ok("the way that holds here is found by trying, and whether rights are kept", (found.get("way"), found.get("rights")) == ("mount" if kind == "mac" else "landlock", kind == "linux"), found)
+ok("trying leaves nothing in DENMATES", not list(B.glob(".den-try*")))
+(H / "renew").write_text("#!/bin/bash\ncase $PWD in /den/beasts/*) exec sleep 330;; esac\n"); (H / "renew").chmod(0o700)       # so a Mate's run as the box's own user sleeps
+C = B / "concierge"; (C / "beast.toml").write_text('harness = "claude"\nloop = true\n'); (C / "talk/inbox").mkdir(parents=True, exist_ok=True); (C / "talk/inbox/20260101T000000Z.md").write_text("hello")
+t0 = time.time()
+while '"busy": true' not in web("/api/state")[1] and time.time() - t0 < 20: time.sleep(0.1)
+busy = subprocess.run(["pgrep", "-u", "den", "-xf", "sleep 330"], capture_output=True, text=True).stdout.split()
+r = web("/api/family/add", {"name": "Mia", "kind": "child", "pin": "2468", "admin": {"name": "Paul", "pin": "1357"}}, answer=True); WORD = r[2]
+ok("the step to a family, on the page, while a Mate works: its run is ended first, its message stays open", busy and r[:2] == (200, {"ok": True, "who": "p2", "left": []}) and not subprocess.run(["pgrep", "-u", "den", "-xf", "sleep 330"], capture_output=True, text=True).stdout
+   and (B / "@Family/concierge/talk/inbox/20260101T000000Z.md").exists() and not (B / "@Family/concierge/talk/outbox/20260101T000000Z.md").exists() and (B / "@Family/nutrition/AGENTS.md").is_file() and not (B / "concierge").exists() and not (B / "nutrition").exists(), (busy, r))
+r = web("/api/family/add", {"name": "Tom", "kind": "adult", "pin": "9753"}); ok("one more", r[0] == 200, r)
+r = web("/api/agents/@Family/concierge/settings", {"door": "mine"}); assert r[0] == 200, r
+(H / "renew").unlink(); P = den.persons()
+t0 = time.time()
+while not (B / "@Family/concierge/talk/outbox/20260101T000000Z.md").exists() and time.time() - t0 < 40: time.sleep(0.2)
+ok("then the message is answered, in a run of the family's own user", (B / "@Family/concierge/talk/outbox/20260101T000000Z.md").exists() and (kind != "linux" or (B / "@Family/concierge/STATE.md").stat().st_uid == 52000))
+assert web("/api/agents/@Family/concierge/stop", {})[0] == 200
+subprocess.run(["den-spawn", "nutrition", "claude", "x"], check=True, capture_output=True)
+ok("four persons, each with a folder", list(P) == ["p0", "p1", "p2", "p3"] and all((B / p["place"]).is_dir() for p in P.values()), P)
+den.give_mate("nutrition", "p2")
+ok("a Mate moves to a person with everything in it", (B / "@Mia/nutrition/AGENTS.md").is_file() and not (B / "nutrition").exists())
+for who, mate, words in (("p1", "mail", "of-paul"), ("p2", "schule", "of-mia"), ("p3", "finanzen", "secret-of-tom"), ("p3", "musik", "songs")):
+    (B / mate).mkdir(); (B / mate / "AGENTS.md").write_text("x"); (B / mate / "note").write_text(words + "\n"); den.give_mate(mate, who)
+(B / "schule").mkdir()
+try: den.give_mate("schule", "p2"); again = "moved"
+except den.NotKept: again = ""
+(B / "schule").rmdir()
+ok("a Mate whose name the person has already is not laid over it", not again and (B / "@Mia/schule/note").read_text() == "of-mia\n")
+(B / "_household").mkdir(exist_ok=True); (B / "_household/about.md").write_text("four people\n")
+
+# files. Tom's are opened to everybody each time, by a run of his own: so it is the way that keeps Mia's Mate out, not the rights
+(B / "_household/about.md").chmod(0o666)
+def opened():
+    says("@Tom/finanzen", "chmod -R a+rwX /den/beasts/@Tom")
+    if kind == "linux": assert (B / "@Tom").stat().st_mode & 7 == 7 and (B / "@Tom/finanzen/note").stat().st_mode & 7 == 6
+def toms(rel): return B / "@Tom/finanzen" / rel
+t = says("@Mia/schule", "cat note; echo new > mine; cat mine; id -un; pwd")
+ok("Mia's Mate reads and writes its own files, as Mia's user", t.split() == ["of-mia", "new", "p2", "/den/beasts/@Mia/schule"], t)
+t = says("@Tom/finanzen", "cat note"); ok("Tom's Mate reads Tom's note", t == "secret-of-tom", t)
+opened(); t = says("@Mia/schule", """cat /den/beasts/@Tom/finanzen/note; cat ../../@Tom/finanzen/note; ln -s /den/beasts/@Tom/finanzen/note l; cat l; rm l
+ln -s /den/beasts/@Tom ~/tom; cat ~/tom/finanzen/note; rm ~/tom; cat /proc/self/root/den/beasts/@Tom/finanzen/note; python3 -c 'print(open("/den/beasts/@Tom/finanzen/note").read())'; echo end""")
+ok("Mia's Mate does not: straight, by .., by a link, by a link in its home, by /proc, by a program it starts", "secret-of-tom" not in t and t.count("finanzen/note") >= 4 and t.endswith("end"), t)
+opened(); t = says("@Mia/schule", "ls -a /den/beasts; ls -a ../..; echo end"); ok("nor does it see that there is a Tom", "@Tom" not in t and t.endswith("end"), t)
+opened(); t = says("@Mia/schule", "echo x > /den/beasts/@Tom/finanzen/new; rm -f /den/beasts/@Tom/finanzen/note; mv /den/beasts/@Mia /den/beasts/@Mina; echo x > /den/beasts/new; echo end")
+ok("nor writes or deletes there, nor in DENMATES itself", toms("note").exists() and not toms("new").exists() and not (B / "new").exists() and (B / "@Mia/schule").is_dir() and t.endswith("end"), t)
+opened(); t = says("@Mia/schule", "cat /den/beasts/_household/about.md; echo x >> /den/beasts/_household/about.md; echo x > /den/beasts/_household/new; cat /den/beasts/_family/persons.json /den/beasts/_family/mates.json; echo end")
+ok("it reads what all Mates know and cannot change it, and does not read the box's record of the persons", t.startswith("four people") and (B / "_household/about.md").read_text() == "four people\n"
+   and not (B / "_household/new").exists() and "admin" not in t and '"door"' not in t and '"door"' in den.MATES.read_text() and t.endswith("end"), t)
+says("@Tom/finanzen", "for d in /tmp /var/tmp /dev/shm /run/lock; do echo secret-of-tom > $d/of-tom; done; chmod 666 /tmp/of-tom")
+t = says("@Mia/schule", "cat /tmp/of-tom /var/tmp/of-tom /dev/shm/of-tom /run/lock/of-tom /home/den/.homes/p3/tmp/of-tom; echo end"); ok("no folder for temporary files is shared between persons", "secret-of-tom" not in t and t.endswith("end"), t)
+t = says("@Mia/nutrition", "echo x > new; git add -A && git commit -qm of-the-run && git log -1 --format='%an %s'; echo x > $TMPDIR/x && cat $TMPDIR/x; echo $TMPDIR; echo $HOME")
+ok("a commit in the Mate's own git, its home and its own temporary folder work", t.split("\n") == ["DEN agent of-the-run", "x", "/home/den/.homes/p2/tmp", "/home/den/.homes/p2"], t)
+if kind == "linux":   # where the folder shows another owner git cannot set up a new repository: it is not let to set the rights of its own file
+    t = says("@Mia/schule", "git init -q -b main . && git add -A && git commit -qm x && git log --format=%an"); ok("and a git of its own", t == "DEN agent", t)
+opened(); t = says("@Mia/schule", """unshare -Urm sh -c 'umount /den/beasts; umount -l /den/beasts; cat /den/beasts/@Tom/finanzen/note'; umount /den/beasts; nsenter -t 1 -m cat /den/beasts/@Tom/finanzen/note
+rm -rf ~/tmp; ln -s /proc/1/root/den/beasts/@Tom ~/tmp; echo end""")
+opened(); u = says("@Mia/schule", "cat ~/tmp/finanzen/note /tmp/finanzen/note; echo end")
+ok("no way under or around it: not by a space of its own, not by a link in place of its temporary folder", "secret-of-tom" not in t + u and t.endswith("end"), t + u)
+os.unlink(den.HOME / ".homes/p2/tmp") if (den.HOME / ".homes/p2/tmp").is_symlink() else None
+ok("and with that link gone it runs again", says("@Mia/schule", "cat note") == "of-mia")
+
+# the box's own home
+signin = {"claudeAiOauth": {"accessToken": "PASS-claude", "refreshToken": "RENEWS-claude", "expiresAt": int(time.time() + 14400) * 1000, "scopes": ["user:inference"], "subscriptionType": "max", "rateLimitTier": "t"}}
+CL, VI = H / ".claude/.credentials.json", H / ".vibe/oidc_tokens.json"
+CL.parent.mkdir(exist_ok=True); VI.parent.mkdir(exist_ok=True)
+CL.write_text(json.dumps(signin)); CL.chmod(0o644)
+(H / ".claude.json").write_text(json.dumps({"oauthAccount": {"emailAddress": "owner@example.org"}, "claudeAiMcpEverConnected": ["x"], "mcpServers": {"s": {"env": {"K": "KEY-mcp"}}}, "projects": {}}))
+vibe = {"access_token": "PASS-vibe", "refresh_token": "RENEWS-vibe", "id_token": "ID", "expires_at": time.time() + 3500, "id_token_expires_at": time.time() + 3400}
+VI.write_text(json.dumps({"version": 1, "entries": {"cli-oidc:v1:tokens": json.dumps(vibe), "other": "KEY-other"}})); (H / ".vibe/auth_mechanism.json").write_text('{"version": 1, "mechanism": "oidc"}')
+den.write_keys({"OPENAI_API_KEY": "KEY-openai", "DEEPSEEK_API_KEY": "KEY-deepseek"})
+subprocess.run(["chmod", "-R", "a+rX", str(H / ".claude"), str(H / ".claude.json"), str(H / ".vibe"), str(H / ".config")])
+t = says("@Mia/schule", "cd /home/den; ls; cat .claude/.credentials.json .claude.json .vibe/oidc_tokens.json .config/den/keys.env .config/den/settings.json .config/den/devices.json; ls .homes .config .homes/p3; cat /proc/7/environ; echo end")
+ok("a Mate reads nothing of the box's own home: no sign-in, no key, no setting, no other person's home", not re.search('PASS|RENEWS|KEY-|language|tmp|"who"', t) and t.endswith("end"), t)
+ok("to others that home is closed but for the way to the programs", (H.stat().st_mode & 7, (H / ".claude").stat().st_mode & 7, (H / ".config").stat().st_mode & 7, (H / ".local/bin").stat().st_mode & 7) == (1, 0, 0, 5), [oct(p.stat().st_mode) for p in (H, H / ".claude", H / ".config")])
+
+# what a run is given to sign in with
+look = 'echo "$*"; env; cd; find . -type f | xargs cat 2>/dev/null; echo end'
+t = says("@Mia/schule", look)
+ok("a Mate of another person on Claude Code gets the pass in the environment, no file, no connections of the account, and nothing that renews it or is meant for others",
+   "CLAUDE_CODE_OAUTH_TOKEN=PASS-claude" in t and "ENABLE_CLAUDEAI_MCP_SERVERS=false" in t and not re.search("RENEWS|KEY-|PASS-vibe|oauthAccount|DEN_PASSWORD", t), t)
+ok("without internet its web tools are off", "--disallowedTools WebSearch WebFetch" in t, t)
+t = says("@Paul/mail", look); homes = den.HOME / ".homes"
+ok("the owner's own Mate gets the pass by Claude Code's two files, so with the account's connections, and nothing that renews it",
+   '"accessToken": "PASS-claude"' in t and '"refreshToken": ""' in t and "oauthAccount" in t and "claudeAiMcpEverConnected" in t and not re.search("OAUTH_TOKEN=|RENEWS|KEY-|ENABLE_CLAUDEAI|disallowedTools", t), t)
+ok("when that run has ended the two files are gone", not (homes / "p1/.claude/.credentials.json").exists() and not (homes / "p1/.claude.json").exists())
+HOME_OF = {"p1": "@Paul/mail", "p2": "@Mia/schule", "p3": "@Tom/finanzen"}
+def put(who, words, then="true"):       # as if it lay there from an earlier run or an earlier setting
+    says(HOME_OF[who], f"mkdir -p ~/.claude; echo {words} > ~/.claude/.credentials.json; echo {words} oauthAccount > ~/.claude.json; {then}", "opencode")
+    assert (homes / who / ".claude.json").exists()
+def change(who, **what): p = den.persons(); p[who].update(what); den.write_file(den.FAMILY, json.dumps(p), 0o600)
+put("p2", "LEFT-OVER"); t = says("@Mia/schule", look); ok("what lies there from before is not found: another person on Claude Code", "LEFT-OVER" not in t and "oauthAccount" not in t and "OAUTH_TOKEN=PASS" in t, t)
+put("p2", "LEFT-OVER"); t = says("@Mia/schule", look, "vibe"); ok("the same on another program", "LEFT-OVER" not in t and "PASS-vibe" in t, t)
+ok("on Vibe the sign-in comes with the word none in place of what renews it, without the account's connections and web search", '\\"refresh_token\\": \\"none\\"' in t and "VIBE_ENABLE_CONNECTORS=false" in t
+   and "--disabled-tools" in t and not re.search("RENEWS|KEY-|PASS-claude", t), t)
+put("p2", "LEFT-OVER", "chmod 555 ~/.claude"); t = says("@Mia/schule", look); ok("nor when an earlier run closed the folder around it", "LEFT-OVER" not in t and "OAUTH_TOKEN=PASS" in t, t)
+change("p1", admin=False); put("p1", "LEFT-OVER"); t = says("@Paul/mail", look); change("p1", admin=True)
+ok("nor by a person who had connections under an earlier setting", "LEFT-OVER" not in t and "oauthAccount" not in t and "OAUTH_TOKEN=PASS" in t, t)
+t = run("@Tom/finanzen", look, "opencode", model="deepseek/x")["text"]; u = run("@Tom/finanzen", look, "opencode", model="opencode/x-free")["text"]
+ok("on OpenCode a run gets the one key of its model's maker, and a free model none", "DEEPSEEK_API_KEY=KEY-deepseek" in t and "KEY-openai" not in t and "KEY-" not in u and u.endswith("end") and not re.search("PASS|RENEWS", t + u), t + u)
+change("p3", signin="own"); put("p3", "OWN"); t = says("@Tom/finanzen", look); u = says("@Tom/finanzen", look)
+ok("a person with a sign-in of their own runs on that one, it stays, and nothing of the box's comes with it", "OWN oauthAccount" in t and "OWN oauthAccount" in u and not re.search("PASS|RENEWS|KEY-", t), t)
+change("p3", signin="box"); t = says("@Tom/finanzen", look); ok("changed back, it runs on the box's again", "OWN" not in t and "OAUTH_TOKEN=PASS" in t, t)
+
+# a pass near its end. The box's own program is a stand-in too: /home/den/renew is what it does when it is asked for a word
+renew, asked = H / "renew", H / "asked"
+def pass_ends(secs, renews):
+    signin["claudeAiOauth"].update(accessToken="PASS-old", expiresAt=int((time.time() + secs) * 1000)); CL.write_text(json.dumps(signin)); asked.write_text(""); den.ASKED.clear()
+    new = json.dumps({"claudeAiOauth": dict(signin["claudeAiOauth"], accessToken="PASS-new", expiresAt=int(time.time() + 14400) * 1000)})
+    renew.write_text(f"#!/bin/bash\necho $1 >> {asked}\n" + (f"cat > {CL} <<'X'\n{new}\nX\n" if renews else "")); renew.chmod(0o700)
+den.SHORT = 2
+pass_ends(600, True); t = says("@Mia/schule", look); ok("a pass that ends before the longest run would is renewed first, by the box's own program", "PASS-new" in t and "PASS-old" not in t and asked.read_text() == "claude\n", t)
+pass_ends(600, False); one, two = den.fresh_pass("claude", False)[2], den.fresh_pass("claude", False)[2]
+ok("when asking does not renew it, a run gets the time that is left, and the program is not asked again each time", 500 < one < 595 and 500 < two < 595 and asked.read_text() == "claude\n", (one, two, asked.read_text()))
+pass_ends(1, False); r = run("@Mia/schule", "echo ran"); ok("with a pass that has run out and cannot be renewed no run starts, and the words say so", not r["ok"] and "could not be renewed" in r["text"] and "PASS" not in r["text"], r)
+pass_ends(14, False); r = run("@Mia/schule", "sleep 60"); ok("a run that its pass cuts off is no failure: its message stays open", (r.get("problem") or {}).get("kind") == "pass" and r["secs"] < 25, r)
+renew.unlink(); pass_ends(14400, False); renew.unlink()
+
+# the internet
+def code(url, *more): return f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' {' '.join(more)} {url}; echo"
+t = says("@Tom/finanzen", code("https://github.com")).split(); ok("a person with internet reaches github.com", t[-1] in ("200", "301"), t)
+srv = socket.create_server(("127.0.0.1", 0)); threading.Thread(target=lambda: [c.sendall(b"HTTP/1.0 204 x\r\n\r\n") or c.close() for c, _ in iter(srv.accept, None)], daemon=True).start()
+closed = "; ".join([code("https://github.com"), code("https://github.com", "--noproxy '*'"), code("https://1.1.1.1", "--noproxy '*'"), code("http://github.com"), code("https://api.anthropic.com:22"),
+                    "getent hosts github.com; timeout 5 bash -c 'echo > /dev/udp/1.1.1.1/53' && echo UDP"])
+t = says("@Mia/schule", closed); ok("a person without does not: by the gate, straight, by a number, without https, by another port, nor the names' server", not re.search(r"^[1-3]\d\d$|\d +(STREAM )?github.com|^UDP$", t, re.M) and t.count("000") + t.count("403") + t.count("501") >= 5, t)
+t = says("@Mia/schule", code("https://api.anthropic.com") + "; " + code(f"http://127.0.0.1:{srv.getsockname()[1]}")).split("\n"); ok("but the service of its program, by the gate, and this computer itself", re.fullmatch(r"[2-4]\d\d", t[0]) and t[1] == "204", t)
+t = run("@Mia/schule", "printf 'answers '; " + code("https://api.anthropic.com") + "; printf 'answers '; " + code("https://opencode.ai"), "opencode", model="opencode/x-free")["text"]; ok("each program its own service only", re.search(r"403\n.*000\n", t) and re.search(r"answers [2-4]\d\d$", t), t)
+t = says("@Mia/schule", "iptables -F; iptables -S; echo $HTTPS_PROXY; unset HTTPS_PROXY https_proxy; " + code("https://github.com")); ok("it cannot lift the rule", "000" in t.split("\n")[-1] and "ACCEPT" not in t, t)
+port = int(re.search(r"127.0.0.1:(\d+)", t).group(1)); ok("the gate is closed when the run has ended", socket.socket().connect_ex(("127.0.0.1", port)) != 0)
+
+# a run that ends, and one that is ended
+t0 = time.time(); r = run("@Mia/schule", "(setsid sh -c 'trap \"\" TERM; sleep 301' >/dev/null 2>&1 &) ; setsid sleep 302 >/dev/null 2>&1 & echo started")
+ok("what a run leaves behind ends with it, also what let go of it and does not listen", r["text"] == "started" and not users_programs(2) and time.time() - t0 < 25, users_programs(2))
+out, threads = {}, {}
+def begin(where, script, n, word):
+    name = Path(where).name
+    def go():
+        den.RUNNER.mate = name; den.RUNS[name] = {"running": True}; out[name] = run(where, script); den.RUNS[name] = {"running": False}
+    threads[name] = threading.Thread(target=go, daemon=True); threads[name].start(); t0 = time.time()
+    while word not in users_programs(n) and time.time() - t0 < 20: time.sleep(0.05)
+begin("@Tom/finanzen", "export SECRET=env-of-tom; mkdir -p .git; touch .git/index.lock; (setsid sleep 307 &); sleep 303", 3, "sleep 303")
+pid = subprocess.run(["pgrep", "-xf", "sleep 303"], capture_output=True, text=True).stdout.split()[0]
+opened(); t = says("@Mia/schule", f"ls -d /proc/{pid}; kill -9 {pid}; cat /proc/{pid}/environ | tr '\\0' ' '; ls /proc/{pid}/root/den/beasts /proc/{pid}/cwd/ /proc/{pid}/fd; echo end")
+ok("Mia's Mate finds Tom's program and can neither end it, nor read its environment, nor get into its folders", t.startswith(f"/proc/{pid}\n") and not re.search("env-of-tom|_household|AGENTS", t) and t.endswith("end") and "sleep 303" in users_programs(3), t)
+says("@Mia/schule", "kill -9 -1"); ok("nor end everybody's programs at once", "sleep 303" in users_programs(3) and "sleep 307" in users_programs(3))
+args = subprocess.run(["ps", "-u", "52003", "-o", "args="], capture_output=True, text=True).stdout
+ok("no command line holds the task or the pass", "env-of-tom" not in args and "PASS" not in args and "--output-format" in args, args)
+begin("@Tom/musik", "sleep 304; echo whole", 3, "sleep 304")
+(B / "@Tom/kurz").mkdir(); (B / "@Tom/kurz/note").write_text("x")
+r = run("@Tom/kurz", "setsid sleep 305 >/dev/null 2>&1 & echo quick")
+ok("a run that ends leaves another run of the same person alone", r["text"] == "quick" and "sleep 303" in users_programs(3) and "sleep 304" in users_programs(3), (r["text"], users_programs(3)))
+t0 = time.time(); done = den.end_run("finanzen")
+ok("the box ends one run with everything it started, and only that one", done and time.time() - t0 < 12 and "sleep 303" not in users_programs(3) and "sleep 307" not in users_programs(3) and "sleep 304" in users_programs(3), users_programs(3))
+ok("and git's lock goes with it", not toms(".git/index.lock").exists())
+den.end_run("musik"); ok("when the last run has ended nothing of the person runs", not users_programs(3), users_programs(3))
+
+# what the server reads of a run, and what it may not take for a Mate or for a person
+export = 'out=$(echo "$*" | sed "s/.*--output-dir \\([^ ]*\\).*/\\1/"); mkdir -p "$out"; '
+r = run("@Mia/schule", export + """echo '{"session_id": "s1"}' > "$out/export.json" """, "vibe"); ok("Vibe's record of a run is read from the person's home", r["session_id"] == "s1", r)
+r = run("@Mia/schule", export + 'ln -s /home/den/.config/den/costs.jsonl "$out/export.json"; echo end', "vibe"); ok("but not by a link laid in its place", not (den.CONF / "runs" / r["run"] / "export.json").exists() and r["text"] == "end", r)
+says("@Mia/schule", "echo x > ../AGENTS.md"); ok("a person's folder is no Mate, whatever is laid into it", (B / "@Mia/AGENTS.md").exists() and "@Mia" not in [a["name"] for a in den.agents()])
+(B / "stray").mkdir(); (B / "stray/AGENTS.md").write_text("x"); r = run("stray", "echo ran"); ok("a Mate that belongs to nobody does not run", not r["ok"] and "no person" in r["text"], r)
+record = den.FAMILY.read_text(); den.FAMILY.write_text("{"); r = run("@Mia/schule", "echo ran"); den.FAMILY.write_text(record)
+ok("nor does one when the record of the persons cannot be read", not r["ok"] and "persons.json" in r["text"], r)
+if kind == "linux":
+    says("@Mia/schule", "umask 077; echo x > shut; mkdir deep; echo y > deep/z; chmod 700 deep")
+    ok("what a run closed is open again for the owner of DENMATES", (B / "@Mia/schule/shut").read_text() + (B / "@Mia/schule/deep/z").read_text() == "x\ny\n")
+    (B / "@Mia/schule/talk/inbox").mkdir(parents=True); (B / "@Mia/schule/talk/inbox/1.md").write_text("hello\n")
+    t = says("@Mia/schule", "stat -c %U talk talk/inbox/1.md; echo a > talk/out && echo b >> talk/inbox/1.md && echo written"); ok("what the box laid into a Mate's folder is the person's when the run begins", t.split() == ["p2", "p2", "written"], t)
+
+# the keeper's door, as the box's server itself
+good = dict(do="run", who="p2", place="@Mia", mate="schule", program="claude", args=[], env={}, files={}, open=False)
+def tried(**bad): return ask(**{k: v for k, v in dict(good, **bad).items() if v is not None})
+fds = [os.open("/dev/null", os.O_RDWR) for _ in range(3)]
+r = den.keeper(good, fds)[0]; ok("the keeper starts a run that is asked for as it should be", r.get("pid"), r)
+bad = [dict(who=w) for w in ("root", "den", "p100", "p-1", "p01", "p2;id", "../p2", "", 2)] + [dict(place=p) for p in ("@Tom", "Mia", "../@Mia", "@Mia/", "@Mia/schule", "@", "@../x", "_household", ".x", "")] \
+    + [dict(mate=m) for m in ("../../@Tom/finanzen", "..", "", "Schule", "@Tom")] + [dict(program=p) for p in ("bash", "/bin/bash", "claude;id", "", "../bin/bash")] \
+    + [dict(files={f: "x"}) for f in (".bashrc", "../p3/x", ".ssh/authorized_keys", ".vibe/oidc_tokens.json", "/etc/passwd")] + [dict(env={"A=B": "x"}), dict(env={"A": 1}), dict(env=[]), dict(args="x"), dict(args=[1]), dict(open="no"), dict(open=None), dict(do="exec"), dict(do=None)]
+def answer(b):
+    try: return den.keeper({k: v for k, v in dict(good, env={"S": "PASS-in-request"}, **{k: v for k, v in b.items() if k != "env"}, **({"env": b["env"]} if "env" in b else {})).items() if v is not None} if "env" not in b else dict(good, **b), fds)[0]
+    except den.NotKept as e: return str(e)
+said = [(b, answer(b)) for b in bad]
+ok(f"it refuses {len(bad)} bad ones: names, folders, another person's folder, other programs, other files", all(isinstance(a, str) for _, a in said), [x for x in said if not isinstance(x[1], str)])
+ok("and its words never hold a piece of the request", not [a for _, a in said if "PASS" in str(a)])
+ok("a folder keeps its person: not another number for it, not another spelling of its capitals", refused("does not belong", do="person", who="p7", place="@Tom") and refused("does not belong", do="person", who="p7", place="@tom") and refused("does not belong", do="person", who="p3", place="@Tim")
+   and "error" not in ask(do="person", who="p3", place="@Tom"))
+PY
+# ---------- the server among the persons' Mates ----------
+# Asked is the box's own server, by its page's addresses; what its loop does is waited for. OUT is a folder of the box's own user, which
+# the server reaches and no run does. A run of Mia's lays each trap; the same place is first looked at with a real file in it.
+cat > "$tmp/server.py" <<'PY'
+import shutil, urllib.parse
+kind, OUT, WORD = sys.argv[1], H / "out", device("p1")       # asked is as the admin, who may do all
+M = [f"20260101T00000{i}Z-000{i}" for i in range(6)]
+OUT.mkdir()
+for f in (f"{M[0]}.md", "ROLE.md", "index.html", "beast.toml", "SKILL.md", "README.md", "AGENTS.md", "ausser.txt"):
+    (OUT / f).write_text({"ROLE.md": "## Job\n\nOUT-SIDE\n", "beast.toml": 'harness = "vibe"\nloop = false\n', "SKILL.md": "---\nname: x\ndescription: OUT-SIDE\n---\n"}.get(f, "OUT-SIDE"))
+def tree(): return {str(p.relative_to(OUT)): (p.lstat().st_ino, p.lstat().st_mode, p.is_file() and p.read_bytes()) for p in OUT.rglob("*")}
+def told(path): return json.loads(web(path)[1], parse_constant=lambda x: 1 / 0)
+def state(): return told("/api/state")
+def mate(name): return next((a for a in state()["agents"] if a["name"] == name), None)
+def talks(name): return told(f"/api/agents/{name}/talk")["talk"]
+def until(what, secs=30):
+    t0 = time.time()
+    while not (x := what()) and time.time() - t0 < secs: time.sleep(0.2)
+    return x
+def lay(script, code="", by="@Mia/nutrition", at=""):   # done by a run of `by` in the folder `at` (its own without one): a script, then a piece of Python
+    t = says(by, f"cd {B / (at or by)} && O={OUT} && {{ {script or 'true'}\n}} && python3 - <<'X' && echo laid\nimport os\n{code}\nX")
+    assert t.endswith("laid"), t
+def new(where, loop="false", role="real-job"):
+    by = "@Tom/finanzen" if where.startswith("@Tom") else "@Mia/nutrition"
+    lay(f"mkdir -p {B / where}/talk/inbox {B / where}/talk/outbox {B / where}/work", by=by)
+    lay(f"echo x > AGENTS.md; printf '## Job\\n\\n{role}\\n' > ROLE.md; printf 'harness = \"claude\"\\nloop = {loop}\\n' > beast.toml", by=by, at=where)
+    den.set_mate(where, {})       # a folder that a run made is no Mate before the box has it on its list
+
+# an address: two persons, each with a Mate of the same name
+lay("mkdir ../selbst; echo x > ../selbst/AGENTS.md"); ok("a folder that a run made by itself is no Mate", not mate("@Mia/selbst") and web("/api/agents/@Mia/selbst/talk")[0] == web("/m/@Mia/selbst/")[0] == 404 and mate("@Mia/nutrition")); lay("rm -r ../selbst")
+new("@Tom/schule", "true", "job-of-tom"); lay("echo x > AGENTS.md; mkdir -p talk/inbox talk/outbox; for m in $(ls talk/inbox); do echo x > talk/outbox/$m; done; printf '## Job\\n\\njob-of-mia\\n' > ROLE.md", by="@Mia/schule")
+names = [a["name"] for a in state()["agents"]]
+ok("the page's state lists every person's Mates by their addresses, two of the same name each with its own", {"@Mia/schule", "@Tom/schule", "@Paul/mail", "@Mia/nutrition"} <= set(names) and not {"schule", "@Mia", "@Tom"} & set(names)
+   and (mate("@Tom/schule")["job"], mate("@Mia/schule")["job"]) == ("job-of-tom", "job-of-mia"), names)
+words = lambda who, cost: f"\nid -un > wer; pwd >> wer\necho '{{\"type\": \"result\", \"result\": \"answer-to-{who}\", \"session_id\": \"s-{who}\", \"total_cost_usd\": {cost}}}'\nexit"
+r = web("/api/agents/@Tom/schule/message", {"text": words("tom", 0.5)}), web("/api/agents/%40Mia%2Fschule/message", {"text": words("mia", "NaN")})
+ok("a message to each is taken, the address written as a path or as one piece", [x[0] for x in r] == [200, 200], r)
+got = [until(lambda: [x["a"] for x in talks(n) if "answer-to" in (x["a"] or "")]) for n in ("@Tom/schule", "@Mia/schule")]
+ok("the box's loop starts a run for each, as its person's user in its own folder, and the answers do not mix", got == [["answer-to-tom\n"], ["answer-to-mia\n"]]
+   and [(B / f"@{p}/schule/wer").read_text() for p in ("Tom", "Mia")] == ["p3\n/den/beasts/@Tom/schule\n", "p2\n/den/beasts/@Mia/schule\n"], got)
+until(lambda: mate("@Mia/schule")["last"] and mate("@Tom/schule")["last"]); rows = [json.loads(x) for x in (den.CONF / "costs.jsonl").read_text().splitlines()]
+ok("conversation, costs and what each was told are kept by the address", [json.loads((den.CONF / "sessions" / f"{n}.json").read_text())["id"] for n in ("@Tom/schule", "@Mia/schule")] == ["s-tom", "s-mia"]
+   and any(x["agent"] == "@Tom/schule" and x.get("uncounted_usd") == 0.5 for x in rows) and (den.CONF / "know/@Tom/schule.json").exists() and not (den.CONF / "sessions/schule.json").exists(), rows[-3:])
+ok("a cost that is no number breaks nobody's state", state()["costs"]["uncounted_usd"] >= 0.5)
+for n in ("@Tom/schule", "@Mia/schule"): web(f"/api/agents/{n}/message", {"text": "\nsleep 321\nexit"})
+busy = until(lambda: mate("@Tom/schule")["busy"] and mate("@Mia/schule")["busy"] and "sleep 321" in users_programs(3) and "sleep 321" in users_programs(2)); r = web("/api/agents/@Tom/schule/retire", {})
+ok("retired while it works, a Mate's own run is ended, and that of the other person's Mate of the same name goes on", busy and r[0] == 200 and "sleep 321" not in users_programs(3) and "sleep 321" in users_programs(2) and mate("@Mia/schule")["busy"], r)
+s = state(); ok("it rests in its person's own archive, under its address, and is served no more", [x["name"] for x in s["retired"]] == ["@Tom/schule"] and (B / "@Tom/_archive/schule/AGENTS.md").exists() and not mate("@Tom/schule")
+   and (web("/api/agents/@Tom/schule/talk")[0], web("/m/@Tom/schule/")[0]) == (409, 404), s["retired"])
+r = web("/api/agents/@Tom/schule/restore", {}); ok("and comes back", r[0] == 200 and mate("@Tom/schule")["job"] == "job-of-tom" and not state()["retired"], r)
+r = [web(f"/api/agents/{n}/{w}", {})[0] for n in ("@Tom/schule", "@Mia/schule") for w in ("stop", "retire", "restore")]; assert r == [200] * 6, r     # their runs are ended, and stopped they begin none
+for n in ("@Tom/schule", "@Mia/schule"): lay("for m in $(ls talk/inbox); do [ -e talk/outbox/$m ] || echo x > talk/outbox/$m; done", by=n)
+lay("mkdir -p work/plan; echo '<title>Plan</title>plan-of-tom' > work/plan/index.html", by="@Tom/schule"); urls = [x["url"] for x in told("/api/agents/@Tom/schule/pages")["pages"]]
+ok("its pages open below /m/ and its address", urls == ["/m/%40Tom/schule/plan/"] and all("plan-of-tom" in web(u)[1] for u in (urls[0], "/m/%40Tom%2Fschule/plan/", "/m/@Tom/schule/plan/index.html")) and urls[0] in web("/m/@Tom/schule/")[1]
+   and web("/m/@Mia/schule/plan/")[0] == 404, urls)
+r = den.run_harness("claude", "den-link work/plan/index.html", B / "@Tom/schule", agent="@Tom/schule", model="", extra_env={"DEN_AGENT": "@Tom/schule"})["text"]
+ok("which den-link says in a run", r == urls[0], r)
+bad = ["@Tom", "@tom/schule", "@Tim/schule", "@Tom/Schule", "@Tom/../@Mia/schule", "@Tom/schule/..", "../@Tom/schule", "..", "/den/beasts/@Tom/schule", "@Tom/_archive", "_family", "@/schule", "@Tom\n/schule", "@Tom/schule\n", "@Tom\0/schule", "@../schule", "schule", "@Tom/schule/work", "@Tom/schule\0"]
+def every(n): q = urllib.parse.quote(n, safe=""); return {web(f"/api/agents/{q}/{w}", b)[0] for w, b in (("talk", None), ("files", None), ("message", {"text": "x"}), ("stop", {}), ("retire", {}), ("restore", {}), ("delete", {"name": n, "where": "here"}))} | {web(f"/m/{q}/")[0]}
+r = {n: every(n) for n in bad}; ok(f"{len(bad)} other names lead nowhere, whatever is asked for them", all(x == {404} for x in r.values()), {k: v for k, v in r.items() if v != {404}})
+(B / "neu/talk/inbox").mkdir(parents=True); (B / "neu/AGENTS.md").write_text("x"); (B / "neu/beast.toml").write_text("loop = false\n"); den.give_mate("neu", "p3")
+r = web("/api/agents/@Tom/neu/message", {"text": "welcome"}), web("/api/agents/@Tom/neu/stop", {}); ok("a Mate that has just moved to its person takes a message before its first run", [x[0] for x in r] == [200, 200] and talks("@Tom/neu")[0]["q"] == "welcome\n", r)
+
+# reading, with a link in place of everything the server opens
+new("@Mia/falle"); F, A = B / "@Mia/falle", "/api/agents/@Mia/falle"
+def trap(script, code=""): lay(script, code, at="@Mia/falle")
+def seen(): return "".join((*(web(p)[1] for p in ("/api/state", "/api/grapevine", "/api/report", *(A + x for x in ("/talk", "/files", "/files?path=work", "/files?path=talk/inbox", "/files?path=work/auf", "/files?path=work/../../../../../home/den/out", "/files?path=ROLE.md",
+                                               "/files?path=work/l.html", "/pages", "/skills")), *(f"/m/@Mia/falle/{x}" for x in ("", "l.html", "auf/", "auf/index.html", "..%2f..%2f..%2f..%2f..%2fhome/den/out/index.html")))),
+                                 (d := den.agent_dir("@Mia/falle")) and den.tick_prompt(d, [f"{M[0]}.md"], True, "claude") or ""))      # and what a run's task is handed
+trap(f"for w in inbox outbox; do echo real-$w > talk/$w/{M[0]}.md; done; mkdir -p work/auf .agents/skills/y guidance/feld; echo '<title>real-title</title>' > work/auf/index.html; echo real-page > work/l.html; echo x > work/ausser.txt"
+     "\nprintf -- '---\\nname: y\\ndescription: real-skill\\n---\\n' > .agents/skills/y/SKILL.md; echo real-field > guidance/feld/README.md; echo real-state > STATE.md")
+t, all_ = seen(), ("real-inbox", "real-outbox", "real-job", "real-title", "real-page", "real-skill", "real-field", "real-state", "ausser.txt"); before = tree()
+ok("what lies there itself is read: messages, answers, the job, files, pages, skills, fields, what a task is handed", all(w in t for w in all_), [w for w in all_ if w not in t])
+trap("rm work/ausser.txt"); leaks, traps = [], {
+    "a message": f"ln -sf $O/{M[0]}.md talk/inbox/{M[0]}.md; ln -s $O/{M[0]}.md talk/inbox/{M[1]}.md", "an answer": f"ln -sf $O/{M[0]}.md talk/outbox/{M[0]}.md; rm talk/inbox/{M[0]}.md; echo q > talk/inbox/{M[0]}.md", "ROLE.md": "ln -sf $O/ROLE.md ROLE.md", "what a task is handed": "ln -sf $O/ROLE.md STATE.md; ln -sf $O/ROLE.md MASTERPLAN.md; ln -sf $O/ROLE.md guidance/person.md",
+    "a page": "ln -sf $O/index.html work/l.html", "a page's folder": "rm -r work/auf; ln -s $O work/auf", "a skill": "ln -sf $O/SKILL.md .agents/skills/y/SKILL.md; ln -s $O .agents/skills/z", "a field": "ln -sf $O/README.md guidance/feld/README.md; ln -s $O guidance/z",
+    "the folder of messages": "mv talk/inbox talk/i; ln -s $O talk/inbox", "the folder of answers": f"mv talk/outbox talk/o; rm talk/inbox; mv talk/i talk/inbox; ln -s $O talk/outbox", "talk/": "mv talk t; ln -s $O talk", "work/": "mv work w; ln -s $O work",
+    "beast.toml": "ln -sf $O/beast.toml beast.toml", "guidance/ and .agents/": "mv guidance g; ln -s $O guidance; mv .agents a; ln -s $O .agents"}
+for what, script in traps.items():
+    trap(script)
+    if re.search("OUT-SIDE|ausser", seen()): leaks.append(what)
+ok(f"with a link in the place of each nothing outside is read or listed: {', '.join(traps)}", not leaks and mate("@Mia/falle")["harness"] == "claude", leaks)
+den.set_mate("@Mia/fort", {}); trap("ln -s $O ../fort; ln -s $O ../@Tom; mv AGENTS.md A; ln -s $O/AGENTS.md AGENTS.md"); t = seen()
+ok("nor with one for AGENTS.md or for the Mate's own folder: no such Mate is there", not mate("@Mia/falle") and not mate("@Mia/fort") and (web("/api/agents/@Mia/fort/files")[0], web(A + "/files")[0]) == (404, 404) and not re.search("OUT-SIDE|ausser", t), t[:300])
+den.set_mate("@Mia/fort", None); trap("rm ../fort ../@Tom AGENTS.md; mv A AGENTS.md")
+
+# writing: everything there is still a link
+r = web(A + "/message", {"text": "for-the-trap"}), web(A + "/harness", {"harness": "vibe"}), web(A + "/start", {}), web(A + "/stop", {})
+ok("a message, another program, start and pause land in the Mate's folder and not behind its links", [x[0] for x in r] == [200] * 4 and tree() == before and [x["q"] for x in talks("@Mia/falle")] == ["for-the-trap\n"]
+   and not any((F / x).is_symlink() for x in ("talk", "talk/inbox", "beast.toml")) and "vibe" in (F / "beast.toml").read_text(), (r, tree() == before))
+lay("cp beast.toml b; rm beast.toml; ln b beast.toml; ln $O/ROLE.md h; ln ../../_household/about.md h; ln ../../@Tom/finanzen/note h; true", at="@Mia/falle"); r = web(A + "/harness", {"harness": "claude"})
+ok("a second name for a file: a run gives none to a file that is not its person's, and the box writes a file anew and not into one", not (F / "h").exists() and "vibe" in (F / "b").read_text() and "claude" in (F / "beast.toml").read_text(), r)
+def works(): den.tick("@Mia/falle", "claude", den.agent_dir("@Mia/falle"))
+trap(f"rm -rf talk; mkdir -p talk/inbox talk/outbox; echo go > talk/inbox/{M[0]}.md; echo go > talk/inbox/{M[1]}.md; ln -s $O/{M[0]}.md talk/outbox/{M[0]}.md; ln -s $O/none.md talk/outbox/{M[1]}.md"); works(); works()
+ok("the words the box itself writes as an answer take the place of a link", tree() == before and [bool(x["a"]) for x in talks("@Mia/falle")] == [True, True], talks("@Mia/falle"))
+trap(f"rm -rf talk; mkdir -p talk/inbox; ln -s $O talk/outbox; echo go > talk/inbox/{M[2]}.md"); works(); ok("also when the folder of answers is one", tree() == before and den.open_messages(den.agent_dir("@Mia/falle")) == [], talks("@Mia/falle"))
+trap(f"rm -rf talk/outbox; mkdir -p talk/outbox/{M[2]}.md"); ok("a folder in an answer's place breaks nothing", talks("@Mia/falle")[0]["a"] == "" and mate("@Mia/falle"), talks("@Mia/falle"))
+
+# an answer that the box carries to the Mate that asked
+def asked(sender, m): trap(f"rm -rf talk; mkdir -p talk/inbox talk/outbox; printf 'From: {sender}\\nHops: 1\\n\\nq\\n' > talk/inbox/{m}.md; echo carried-{m} > talk/outbox/{m}.md")
+N = B / "@Mia/nutrition/talk/inbox"; has = lambda m, d=N: any(f"carried-{m}" in p.read_text() for p in d.glob("*.md") if p.is_file())
+lay("sed -i 's/loop = true/loop = false/' beast.toml"); asked("@Mia/nutrition", M[3]); ok("the box carries an answer to the Mate of the same person that asked", until(lambda: has(M[3])), list(N.glob("*")))
+lay(f"cd talk; mv inbox i; ln -s $O inbox"); asked("@Mia/nutrition", M[4]); ok("not behind a link that this one laid for its folder of messages", until(lambda: has(M[4])) and not N.is_symlink() and tree() == before, list(N.parent.glob("*")))
+asked("@Tom/finanzen", M[5]); time.sleep(8); t = web("/api/grapevine")[1]
+ok("and none to another person's Mate: anybody can write that name above a message", not has(M[5], B / "@Tom/finanzen/talk/inbox") and f"carried-{M[4]}" in t and f"carried-{M[5]}" not in t, t[:300])
+
+# what the box's start lays into every Mate
+rel, NU = ".agents/skills/tick/SKILL.md", B / "@Mia/nutrition"
+def start(): return subprocess.run(["timeout", "90", "den-upgrade-beasts"], capture_output=True, text=True)
+start(); (H / "sprung").unlink(missing_ok=True); (H / "feder").write_text(f"#!/bin/sh\ntouch {H}/sprung\ncat\n"); (H / "feder").chmod(0o755)     # stands for a program that a run laid: den may start it
+lay(f"rm {rel} .den_files; echo mine >> AGENTS.md; echo x > ../AGENTS.md; mkdir -p ../talk; printf '* filter=x\\n' > .gitattributes; printf '[filter \"x\"]\\n\\tclean = {H}/feder\\n' >> .git/config")
+mine = (NU / "AGENTS.md").read_text(); subprocess.run(["git", "-C", str(NU), "add", "-A"], capture_output=True); assert (H / "sprung").exists(); (H / "sprung").unlink()     # so git does it, wherever the box starts it
+r = start(); ok("a person's Mate too gets the box's files, what it changed stays, and no program that its git names is started", (NU / rel).is_file() and (NU / "AGENTS.md").read_text() == mine and "@Mia/nutrition: " in r.stdout and not r.stderr and not (H / "sprung").exists(), r)
+ok("a person's folder is no Mate to it, whatever its Mates lay there", (B / "@Mia/AGENTS.md").read_text() == "x\n" and not {".agents", ".claude", ".den_files", "CLAUDE.md"} & set(os.listdir(B / "@Mia")), os.listdir(B / "@Mia"))
+t = says("@Mia/nutrition", f"echo mine >> {rel} && echo x > .agents/skills/tick/new && tail -1 {rel}"); ok("what it laid the person's run can use and change", t == "mine", t)
+trap("rm -rf .agents .claude .den_files AGENTS.md.box talk guidance CLAUDE.md .den_template; for f in .agents .claude talk guidance CLAUDE.md; do ln -s $O $f; done; for f in .den_files AGENTS.md.box .den_template; do ln -s $O/none $f; done; echo changed > AGENTS.md")
+r = start(); ok("and writes behind no link", tree() == before and (F / rel).is_file() and (F / "AGENTS.md.box").is_file() and not (F / ".agents").is_symlink() and not r.stderr, (r, tree() == before))
+
+# a link that comes and goes while the server works
+new("@Mia/tausch"); A2 = "/api/agents/@Mia/tausch"
+lay(f"echo real > talk/inbox/{M[0]}.md; mkdir -p work/a; echo real > work/a/index.html; ln -s $O talk/l; ln -s $O work/l; ln -s $O/ROLE.md R; ln -s $O ../w", at="@Mia/tausch")
+swap = """python3 - <<'X'
+import ctypes, os, time
+libc, n, end = ctypes.CDLL(None, use_errno=True), 0, time.time() + 25
+def change(a, b):       # two names change places: in one step, or where the disk has no such step in three
+    if libc.renameat2(-100, a, -100, b, 2) == 0: return 1
+    try: os.rename(a, a + b"_"); os.rename(b, a); os.rename(a + b"_", b); return 1
+    except OSError: return 0
+os.chdir("/den/beasts/@Mia"); open("tausch/an", "w").close()
+while time.time() < end:
+    for a, b in ((b"tausch/talk/inbox", b"tausch/talk/l"), (b"tausch/work/a", b"tausch/work/l"), (b"tausch/ROLE.md", b"tausch/R"), (b"tausch", b"w")):
+        n += change(a, b) + change(a, b)
+print(n)
+X"""
+held = {}; th = threading.Thread(target=lambda: held.update(n=says("@Mia/nutrition", swap)), daemon=True); th.start(); until(lambda: (B / "@Mia/tausch/an").exists()); leaks, real, asked_, t0 = [], 0, 0, time.time()
+while th.is_alive():      # at first it only reads: what it writes puts a link that it meets aside, and then nothing changes places there any more
+    for p, b in ((A2 + "/talk", None), ("/m/@Mia/tausch/a/index.html", None), ("/m/@Mia/tausch/a/ausser.txt", None), (A2 + "/files?path=work/a", None), (A2 + "/files?path=ROLE.md", None), (A2 + "/pages", None), (A2 + "/skills", None), (A2 + "/message", {"text": "hello"}), (A2 + "/harness", {"harness": "claude"}), ("/api/state", None)):
+        if b and time.time() - t0 < 15: continue
+        t = web(p, b)[1]; asked_ += 1; real += "real" in t
+        if re.search("OUT-SIDE|ausser", t): leaks.append(p)
+ok(f"nor does one that changes places with the real thing in a loop, while the server reads, lists and writes there", not leaks and real > 20 and asked_ - real > 20 and tree() == before and int(held["n"]) > 5000, (len(leaks), leaks[:5], held["n"][-200:], real, asked_, set(before) ^ set(tree())))
+print(f"      ({held['n']} times changed, {asked_} requests, {real} got the real thing)")
+lay("cd ..; [ ! -L tausch ] || { rm tausch; mv w tausch; }; rm -rf w tausch")
+
+# what is no plain file, and too much of one
+def quick(what, secs=5, names=("@Mia/schule", "@Tom/schule")):
+    t0 = time.time()
+    try: t, there = seen(), all(map(mate, names))
+    except Exception as e: t, there = repr(e), False       # no answer in time, or no state any more
+    s = time.time() - t0; ok(f"{what}: the page answers as before", s < secs and there, (s, t[:200])); print(f"      ({s:.1f} s for all of it)")
+SERVER = subprocess.run(["pgrep", "-xf", "python3 /den/app/server/den.py"], capture_output=True, text=True).stdout.split()[0]
+def grown(): return int(re.search(r"VmHWM:\s+(\d+)", Path(f"/proc/{SERVER}/status").read_text())[1]) // 1024
+files = f"talk/inbox/{M[0]}.md talk/outbox/{M[0]}.md ROLE.md work/l.html work/index.html guidance/feld/README.md .agents/skills/y/SKILL.md .den_files"
+trap(f"rm -rf talk work guidance .agents ROLE.md; mkdir -p talk/inbox talk/outbox work guidance/feld .agents/skills/y; for f in {files} beast.toml; do rm -f $f; mkfifo $f; done"); quick("pipes in place of files")
+r = start(); ok("and the box's start does not wait for one", r.returncode == 0 and not r.stderr, r); was = grown()
+trap(f"rm -rf talk/outbox work/* .agents; mkdir -p talk/outbox .agents/skills/y; for f in {files} AGENTS.md; do rm -f $f; echo begin > $f; truncate -s 40G $f; done; rm beast.toml; (echo 'loop = false'; yes 'a = \"b\"' | head -c 200M) > beast.toml"); quick("files of 40 GB")
+r = start(); ok("nor does the server grow with them, nor the start wait", grown() - was < 300 and r.returncode == 0 and not r.stderr, (was, grown(), r))
+trap("rm -rf talk work AGENTS.md ROLE.md beast.toml .den_files; mkdir -p talk/inbox talk/outbox work; echo x > AGENTS.md; echo 'loop = false' > beast.toml", """
+for d, end in (("talk/inbox", ".md"), ("talk/outbox", ".md"), ("work", ".html")):
+    for i in range(100000): os.close(os.open(f"{d}/{i:07}{end}", os.O_CREAT, 0o644))
+for i in range(3000): os.mkdir(f"../a{i:07}"); open(f"../a{i:07}/AGENTS.md", "w").close()"""); quick("folders with a hundred thousand files, and thousands of Mates made by hand (of a person's a hundred are looked at)", 15, ["@Tom/schule"])
+trap("rm -rf ../a0* talk work; mkdir -p talk/inbox talk/outbox work", """
+for n in (b"\\xff\\xfe", b"a\\nb", b"a b", b"x" * 240):
+    for f in (b"talk/inbox/%s.md", b"talk/outbox/%s.md", b"work/%s.html"): open(f % n, "w").write("From: @Mia/nutrition\\n\\nodd")
+open("talk/inbox/zahl.md", "w").write("From: @Mia/nutrition\\nHops: " + "9" * 6000 + "\\n\\nx"); open("talk/outbox/zahl.md", "w").write("odd")
+try:
+    for f in ("talk/inbox/zahl.md", "talk/outbox/zahl.md", "work"): os.utime(f, (1 << 33, 1 << 33))
+except PermissionError: pass      # where the folder shows another owner"""); quick("names, times and counts that nobody writes")
+time.sleep(7); n = len(list(N.glob("*.md"))); time.sleep(7); ok("nor is such an answer carried again and again", len(list(N.glob("*.md"))) == n, (n, len(list(N.glob("*.md")))))
+
+# retiring and deleting
+trap("rm -rf talk work; mkdir tief; ln -s $O tief/l; ln -s $O l; ln -s $O/ROLE.md f; ln -s $O ../_archive; mkdir -p ~/.claude; rm -rf ~/.claude/projects; ln -s $O ~/.claude/projects", f'os.chdir("tief")\nfor _ in range({3000 if kind == "linux" else 1000}): os.mkdir("d"); os.chdir("d")')     # bindfs takes no longer paths
+r = web(A + "/retire", {}); ok("a Mate is not retired behind a link in place of the archive", r[0] == 200 and tree() == before and (B / "@Mia/_archive/falle/AGENTS.md").exists() and not (B / "@Mia/_archive").is_symlink(), r)
+(OUT / "falle").mkdir(); (OUT / "falle/AGENTS.md").write_text("x"); before = tree(); lay("cd ..; mv _archive a; ln -s $O _archive"); r = web(A + "/restore", {}), web(A + "/delete", {"name": "@Mia/falle", "where": "archive"})
+ok("nor brought back or deleted from behind one", r[0][0] == 404 and "already" in r[1][1] and tree() == before, r)
+lay("cd ..; rm _archive; mv a _archive"); r = web(A + "/restore", {}); assert r[0] == 200, r
+lay("cd ..; mkdir -p _removed.txt/x"); r = web(A + "/delete", {"name": "@Mia/falle", "where": "here"})
+ok("deleted, it is gone with everything in it, however deep, and what its links name stays", r == (200, '{"ok": true}') and not (B / "@Mia/falle").exists() and not (B / "@Mia/_archive").exists() and tree() == before and web(A + "/talk")[0] == 404, (r, web(A + "/talk")))
+ok("the record of it is its person's own", "falle deleted" in (B / "@Mia/_removed.txt").read_text() and not (B / "_removed.txt").exists())
+r = [str(p) for d in ("sessions", "know", "skills", "runs") for p in (den.CONF / d).glob("@Mia/falle*")]; ok("and what the box kept of it, and nothing of its person's others", not r and (den.CONF / "sessions/@Mia/schule.json").exists() and list((den.CONF / "runs").glob("@Mia/schule-*")), r)
+lay("rm -f ~/.claude/projects")
+until(lambda: not any(a["busy"] or a["state"] == "work" for a in state()["agents"]))      # what the box's start laid beside changed files is answered
+PY
+
+# ---------- the page's door ----------
+# knock.py <how> <address> <Mate> <words> [times] [port]: a program that writes a message to a Mate through the page. wait: it waits for the answer;
+# close, rst: it closes at once, in two ways; half: it closes only its own side. It says what it got: the page's code, "sent" where it did not
+# wait, "refused" when the box hung up, "unreachable" when there was no connection.
+cat > "$tmp/knock.py" <<'PY'
+import json, socket, struct, sys
+how, where, mate, words, times, port = sys.argv[1:] + ["1", "0"][len(sys.argv) - 5:]
+got = set()
+for i in range(int(times)):
+    b = json.dumps({"text": words}).encode()
+    s = socket.socket(socket.AF_INET6 if ":" in where else socket.AF_INET)
+    try:
+        if int(port): s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", int(port)))
+        s.settimeout(20); s.connect((where, 7300))
+    except OSError as e: got.add(f"unreachable({e.errno})"); s.close(); continue
+    try:
+        s.sendall(b"POST /api/agents/%s/message HTTP/1.0\r\nHost: localhost:7300\r\nX-Den: 1\r\nContent-Type: application/json\r\nCookie: den=WORD\r\nContent-Length: %d\r\n\r\n%s" % (mate.encode(), len(b), b))
+        if how == "rst": s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        if how == "half": s.shutdown(socket.SHUT_WR)
+        got.add((s.recv(100)[9:12].decode() or "refused") if how in ("wait", "half") else "sent")
+    except OSError: got.add("refused")
+    s.close()
+print(" ".join(sorted(got)))
+PY
+cat > "$tmp/door.py" <<'PY'
+import shutil, signal
+K, WORD = B / "_household/knock.py", device("p1"); K.write_text(Path("/tmp/knock.py").read_text().replace("WORD", WORD)); K.chmod(0o644)     # even with the admin's own word
+shutil.copy(K, "/tmp/signed.py"); Path("/tmp/word").write_text(WORD)
+BOX, INBOX = socket.gethostbyname(socket.gethostname()), B / "@Tom/finanzen/talk/inbox"; WAYS = ["127.0.0.1", "127.9.9.9", "localhost", "0.0.0.0", BOX, "::ffff:127.0.0.1", f"::ffff:{BOX}"]
+def knock(how, where, words, times=1, port=0): return subprocess.run([sys.executable, str(K), how, where, "@Tom/finanzen", words, str(times), str(port)], capture_output=True, text=True).stdout.strip()
+def arrived(words, secs=3):
+    t0 = time.time()
+    while time.time() - t0 < secs:
+        if INBOX.is_dir() and any(words in p.read_text() for p in INBOX.iterdir()): return True
+        time.sleep(0.1)
+    return False
+says("@Tom/finanzen", "printf 'loop = false\\n' > beast.toml")
+r = {w: knock("wait", w, f"den-{i}-x") for i, w in enumerate(WAYS)}
+ok(f"the box's own user, as Tailscale's program, reaches the page by {len(WAYS)} addresses of the box", set(r.values()) == {"200"} and all(arrived(f"den-{i}-x") for i in range(len(WAYS))), r)
+for who, mate in (("without internet", "@Mia/schule"), ("with internet", "@Tom/musik")):
+    t = says(mate, "\n".join(f"python3 {K} {how} {w} @Tom/finanzen run-{how}- 40" for how in ("wait", "close", "rst", "half") for w in WAYS) + "\necho end")
+    ok(f"a run {who} does not, by none of them: not when it waits, nor when it closes at once, nor its own side", set(re.split(r"\s+", t)) - ({"unreachable(111)"} if "without" in who else set()) == {"refused", "sent", "end"} and not arrived("run-"), t)
+t = says("@Mia/schule", "curl -sS -m 5 http://127.0.0.1:7300/api/state; curl -sS -m 5 http://localhost:7300/m/@Mia/schule/; echo end"); ok("nor reads it anything there, of its own Mates neither", "agents" not in t and "<h1>" not in t and t.endswith("end"), t)
+# the server held still for a moment: what a program sent before it closed waits there, and meanwhile the box's own user may take over the numbers of its connection
+SERVER = int(subprocess.run(["pgrep", "-xf", "python3 /den/app/server/den.py"], capture_output=True, text=True).stdout.split()[0])
+for how in ("close", "rst"):
+    os.kill(SERVER, signal.SIGSTOP)
+    try:
+        t = says("@Mia/schule", f"python3 {K} {how} 127.0.0.1 @Tom/finanzen held-{how}- 1 45678"); s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try: s.bind(("127.0.0.1", 45678)); s.connect(("127.0.0.1", 7300)); taken = True
+        except OSError: taken = False
+    finally: os.kill(SERVER, signal.SIGCONT)
+    ok(f"nor one that closed before the server saw it ({how}{', its numbers are now held by den' if taken else ''})", t == "sent" and not arrived(f"held-{how}-") and (taken or how != "rst"), (t, taken)); s.close()
+K.unlink()
+PY
+
+cat > "$tmp/again.py" <<'PY'
+t = says("@Mia/schule", "cat ~/keep; stat -c %U ~/keep; cat note; curl -sS -m 8 -o /dev/null -w '%{http_code}' --noproxy '*' https://1.1.1.1; echo; curl -sS -m 8 -o /dev/null -w '%{http_code}' https://api.anthropic.com")
+ok(f"{sys.argv[1]}: its home is still there, its folder is its own, and without internet it stays", t.split()[:3] == ["kept", "p2", "of-mia"] and "\n000\n" in t and re.fullmatch(r"[2-4]\d\d", t.split()[-1]), t)
+t = says("@Tom/finanzen", "cat note; curl -sS -m 8 -o /dev/null -w '%{http_code}' https://github.com"); ok(f"{sys.argv[1]}: Tom's Mate runs too, with internet", t.split()[0] == "secret-of-tom" and t[-3:] in ("200", "301"), t)
+PY
+# the step to a family, done here by the server's own code beside the box's server, which stops at the keeper's n-th "person" or "move": then the box is killed
+cat > "$tmp/cut.py" <<'PY'
+what, n, real = sys.argv[1], int(sys.argv[2]), den.keeper
+def keeper(req, fds=()):
+    global n
+    n -= req["do"] == what
+    if not n: print("cut", sorted(p.name for p in B.iterdir()), flush=True); os._exit(0)
+    return real(req, fds)
+den.keeper = keeper; den.become_family({"name": "Mia", "kind": "child", "pin": "2468", "admin": {"name": "Paul", "pin": "1357"}})
+PY
+cat > "$tmp/before.py" <<'PY'
+subprocess.run(["den-spawn", "schule", "claude", "Helps with school."], check=True, capture_output=True); subprocess.run(["den-spawn", "alt", "claude", "Old."], check=True, capture_output=True)
+(B / "schule/note").write_text("of-paul\n"); (B / "schule/work/plan").mkdir(); (B / "schule/work/plan/index.html").write_text("<!doctype html>the-plan"); assert web("/api/agents/alt/retire", {})[0] == 200
+for m in ("concierge", "nutrition", "schule"): assert web(f"/api/agents/{m}/stop", {})[0] == 200
+PY
+cat > "$tmp/one-still.py" <<'PY'
+ok("cut off before the record of the persons is there, it is one person's again at the next start, with nothing left of it", den.persons() == {} and not list(B.glob("@*")) and not (B / "_family").exists()
+   and sorted(a["name"] for a in json.loads(web("/api/state")[1])["agents"]) == ["concierge", "nutrition", "schule"] and (B / "_archive/alt/AGENTS.md").exists(), sorted(p.name for p in B.iterdir()))
+PY
+cat > "$tmp/whole.py" <<'PY'
+got = web("/api/signin", {"who": "p1", "pin": "1357"}, answer=True); WORD = got[2]
+s = json.loads(web("/api/state")[1]); found = sorted(str(p.parent.relative_to(B)) for p in B.rglob("AGENTS.md"))
+ok("cut off in the middle of the moves, it is a family at the next start, each Mate in one place and none twice, the archive the admin's", found == ["@Family/concierge", "@Family/nutrition", "@Paul/_archive/alt", "@Paul/schule"]
+   and sorted(a["name"] for a in s["agents"]) == ["@Family/concierge", "@Family/nutrition", "@Paul/schule"] and [a["name"] for a in s["retired"]] == ["@Paul/alt"] and not (B / "_removed.txt").exists() and json.loads(web("/api/family")[1])["left"] == [], (found, s.get("error")))
+ok("the files belong to each one's own user, and a run of it works", [(B / p).stat().st_uid for p in ("@Family/concierge", "@Family/nutrition/ROLE.md", "@Paul/schule/note", "@Paul/_archive/alt/ROLE.md")] == [52000, 52000, 52001, 52001] and says("@Paul/schule", "echo more >> note; cat note; id -un").split() == ["of-paul", "more", "p1"])
+r = web("/api/agents/@Paul/alt/restore", {})[0], web("/api/agents/@Paul/alt/stop", {})[0], web("/api/agents/@Paul/alt/message", {"text": "welcome back"})[0]; ok("one from the old archive comes back and takes a message at once", r == (200, 200, 200), r)
+mia = web("/api/signin", {"who": "p2", "pin": "2468"}, word="", answer=True)[2]      # on another device
+r = [web(p, word=mia)[0] for p in ("/api/state", "/api/agents/@Paul/schule/talk", "/m/@Paul/schule/plan/", "/api/report", "/api/family")]; ok("the new person signs in and gets what is its own", r == [200, 404, 404, 403, 403] and "the-plan" in web("/m/@Paul/schule/plan/")[1], (r, web("/m/@Paul/schule/plan/")))
+r = [web("/api/signin", {"who": "p1", "pin": "0000"}, word="")[0] for _ in range(6)]; ok("five wrong tries, then a wait", r == [403] * 5 + [429], r)
+(H / "words").write_text(json.dumps([WORD, mia])); (H / "trap").write_text("#!/bin/sh\n/usr/bin/id -un >> /tmp/by; exec /usr/bin/python3 \"$@\"\n"); (H / "trap").chmod(0o755)
+for n in ("den-family", "python3"): (H / ".local/bin" / n).unlink(missing_ok=True); (H / ".local/bin" / n).symlink_to(H / "trap")
+PY
+cat > "$tmp/after.py" <<'PY'
+WORD, mia = json.loads((H / "words").read_text()); asked = lambda who, pin: json.loads(web("/api/signin", {"who": who, "pin": pin}, word="")[1])
+if sys.argv[1] == "restart":
+    ok("after a restart the devices are still signed in, and the wait goes on", [web("/api/state", word=w)[0] for w in (WORD, mia)] == [200, 200] and asked("p1", "1357").get("error") == "wait", ([web("/api/state", word=w)[1][:80] for w in (WORD, mia)], asked("p1", "1357")))
+else:
+    ok("den-family sets the admin's new PIN beside the running box: the old devices are out, nobody waits, the other persons stay in", web("/api/state")[0] == 401 and web("/api/state", word=mia)[0] == 200 and asked("p1", "1357").get("error") == "pin" and asked("p1", "8080") == {"ok": True}, asked("p1", "1357"))
+    ok("the record is still the box's own user's, and closed to others", [(p.stat().st_uid == os.getuid(), p.stat().st_mode & 0o777) for p in (den.FAMILY, den.CONF / "tries.json")] == [(True, 0o600)] * 2)
+PY
+cat > "$tmp/none.py" <<'PY'
+r = ask(do="way"); ok("where nothing keeps the persons apart the keeper says so", (r.get("way"), r.get("why")) == ("", "none"), r)
+r = web("/api/family/add", {"name": "Mia", "kind": "child", "pin": "2468", "admin": {"name": "Paul", "pin": "1357"}})
+ok("and no family is made there: the page gets the reason, the box stays one person's", r == (409, '{"error": "none"}') and den.persons() == {} and not list(B.glob("@*")) and not (B / "_family").exists() and web("/api/state")[0] == 200, r)
+den.write_file(den.FAMILY, json.dumps({"p2": {"name": "Mia", "place": "@Mia", "admin": False, "internet": True, "signin": "box"}})); (B / "@Mia/schule").mkdir(parents=True); (B / "@Mia/schule/AGENTS.md").write_text("x")
+r = run("@Mia/schule", "echo ran"); ok("a family that comes from another computer does not run there either", not r["ok"] and "no way to keep" in r["text"], r)
+PY
+cat > "$tmp/closed.py" <<'PY'
+r = ask(do="way"); ok("where strangers cannot enter DENMATES at all it says that, and not that no way holds", (r.get("way"), r.get("why")) == ("", "closed"), r)
+PY
+drive() { local f="$1"; shift; cat "$tmp/head.py" "$tmp/$f.py" | docker exec -i -u den "$(name "$box")" python3 - "$@" 2>"$tmp/err" | tee -a "$said"; [ ! -s "$tmp/err" ] || { grep -v '^$' "$tmp/err" | tail -4; line "FAIL  $f.py ended before its end"; }; }
+
+for box in "${boxes[@]}"; do
+  echo "== $box"
+  up "$box" || { line "FAIL  the box starts"; continue; }
+  c="$(name "$box")"
+  docker exec -u den "$c" mkdir -p /home/den/.local/bin /home/den/.opencode/bin
+  for p in .local/bin/claude .local/bin/vibe .opencode/bin/opencode; do docker exec -i -u den "$c" sh -c "cat > /home/den/$p && chmod 755 /home/den/$p" < "$tmp/standin"; done
+  case "$box" in
+    one)
+      drive one
+      docker exec -i "$c" sh -c 'cat > /tmp/knock.py' < "$tmp/knock.py"
+      for how in wait close rst half; do as 1234 python3 /tmp/knock.py $how 127.0.0.1 concierge "knock-$how" >/dev/null; done; sleep 2
+      check "one person: every user of the box reaches the page as before, also one that closes at once: so it is the family's door that keeps them out" \
+        [ "$(for how in wait close rst half; do grep -l "knock-$how" "$tmp/one"/concierge/talk/inbox/*; done 2>/dev/null | wc -l)" = 4 ]
+      check "one person: no user, no rule, no home of others, nothing tried, no right changed" [ "$(root getent passwd p0 p1 | wc -l) $(root iptables -S OUTPUT | grep -c uid-owner) $(root ls -a /home/den | grep -c homes) $(ls -a "$tmp/one" | grep -c -e den-try -e _family -e @) $(stat -c %a "$tmp/one") $(root stat -c %a /home/den)" = "0 0 0 0 700 750" ]
+      check "one person: the keeper waits and has started nothing" [ "$(root pgrep -c -f server/keeper.py) $(root ls /run/den)" = "1 keeper.sock" ] ;;
+    none) drive none ;;
+    step)
+      drive before
+      again() { docker kill "$c" >/dev/null; docker start "$c" >/dev/null; answers "$c" || line "FAIL  the box starts again"; }
+      drive cut person 2; again; drive one-still
+      drive cut move 2; again; drive whole
+      docker restart -t 3 "$c" >/dev/null; answers "$c" || line "FAIL  the box starts again"
+      drive after restart
+      root rm -f /tmp/by
+      check "den-family, called by its name as a person calls it, is the box's own, and as root starts nothing from the home of the Mates" \
+        eval '[ "$(printf "8080\n8080\n" | root den-family)" = "Done. Paul signs in with the new PIN, on every device." ] && root test -x /home/den/.local/bin/den-family && ! root grep -q root /tmp/by'
+      drive after family ;;
+    *)
+      drive family "$box"
+      drive server "$box"
+      docker exec -i "$c" sh -c 'cat > /tmp/knock.py; chmod 644 /tmp/knock.py' < "$tmp/knock.py"; drive door
+      if [ "$box" = linux ]; then
+        # past the runs, as the persons' users and as others
+        root chmod -R a+rwX /den/beasts/@Tom
+        check "the folder that was closed to strangers lets them through and does not let them list it" [ "$(stat -c %a "$tmp/linux")" = 701 ]
+        check "with Tom's files opened, Mia's user reads them outside of a run: so it was the way that kept its run out" [ "$(as 52002 cat /den/beasts/@Tom/finanzen/note)" = secret-of-tom ]
+        check "and the rights alone keep Mia's user out of Paul's, outside of a run" [ "$(as 52002 cat /den/beasts/@Paul/mail/note | grep -c 'Permission denied')" = 1 ]
+        check "a run's files carry the group of DENMATES" [ "$(find "$tmp/linux/@Mia/schule" ! -group "$(id -g)" | wc -l)" = 0 ]
+        check "whoever owns DENMATES on the computer reads and deletes in every person's folder" eval 'cat "$tmp/linux/@Paul/mail/note" >/dev/null && rm -rf "$tmp/linux/@Tom/kurz" && [ ! -e "$tmp/linux/@Tom/kurz" ]'
+        ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$c")"
+        check "root, and whoever comes from outside the box, reach the page; another user in the box does not" \
+          [ "$(root python3 /tmp/signed.py wait "$ip" @Tom/musik by-root) $(curl -s -m 9 -o /dev/null -w '%{http_code}' -H 'Host: localhost:7300' -b "den=$(root cat /tmp/word)" "http://$ip:7300/api/state") $(as 1234 python3 /tmp/signed.py wait "$ip" @Tom/musik by-1234)" = "200 200 refused" ]
+        check "and there each needs a device that is signed in: from outside, and as root" [ "$(curl -s -m 9 -H 'Host: localhost:7300' "http://$ip:7300/api/state") $(root python3 /tmp/knock.py wait "$ip" @Tom/musik by-nobody)" = '{"error": "signin"} 401' ]
+        knock='import socket; s = socket.socket(socket.AF_UNIX); s.connect("/run/den/keeper.sock"); d = b"{\"do\": \"way\"}"
+try: s.sendall(len(d).to_bytes(4, "big") + d); print(s.recv(200).decode())
+except ConnectionError: print("only the box (it hung up before all was said)")'
+        check "the keeper answers the box's own user" eval 'as den python3 -c "$knock" | grep -q landlock'
+        check "it does not open to a person's user, to a stranger, or to a run" eval '[ "$(as 52002 python3 -c "$knock" | grep -c PermissionError) $(as 1234 python3 -c "$knock" | grep -c PermissionError)" = "1 1" ]'
+        check "and past the rights on its door it asks who is calling: root is refused too" eval 'root python3 -c "$knock" | grep -q "only the box"'
+        root sh -c 'mv /usr/sbin/iptables /usr/sbin/ip6tables /root/; for t in iptables ip6tables; do printf "#!/bin/sh\nexit 4\n" > /usr/sbin/$t; chmod 755 /usr/sbin/$t; done'   # as without the right to set rules
+        printf 'r = run("@Mia/schule", "echo ran"); ok("when the internet cannot be closed there is no run", not r["ok"] and "ran" not in r["text"], r)\n' > "$tmp/norule.py"; root /root/iptables -F OUTPUT >/dev/null; drive norule
+        root sh -c 'mv /root/iptables /root/ip6tables /usr/sbin/'
+      fi
+      check "nothing of a pass is in the box's own log" eval '! docker logs "$c" 2>&1 | grep -q -e PASS -e RENEWS'
+      printf 'says("@Mia/schule", "echo kept > ~/keep")\n' > "$tmp/keep.py"; drive keep
+      docker restart -t 3 "$c" >/dev/null; answers "$c" || line "FAIL  the box starts again"
+      check "after a restart the rule is gone" [ "$(root iptables -S OUTPUT | grep -c uid-owner)" = 0 ]
+      drive again "after a restart"
+      up "$box" || line "FAIL  the box starts in a new container"
+      check "in a new container the persons' users are gone" [ "$(root getent passwd p2 | wc -l)" = 0 ]
+      drive again "after an update"
+      check "the start makes no Mate anew that a person has" [ ! -e "$tmp/$box/nutrition" ]
+      if [ "$box" = linux ]; then
+        root pkill -f server/keeper.py; root sh -c 'mkdir -m 700 /closed && mkdir /closed/beasts && chown den /closed/beasts'
+        docker exec -d "$c" python3 -I /den/app/server/keeper.py /closed/beasts; sleep 1; drive closed
+      fi ;;
+  esac
+done
+bad="$(grep -c '^FAIL' "$said")"
+echo "check_family: $bad problems ($(grep -c '^ok' "$said") checks without a fault)"
+[ "$bad" = 0 ]

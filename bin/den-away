@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""den-away: the Mates that are not here, because the person retired them or deleted them.
+
+  den-away             print the Mates that rest in the archive, one per line: "<name>: <its job>"
+  den-away <name>      print where the Mate of this name is, in one word: "here"; "retired" or "deleted" when the
+                       person retired or deleted it (it then ends with 0, else with 1); "none" when the box
+                       knows of no such Mate; "unknown" when the record cannot be read
+  den-away --where     print the archive's folder
+
+A Mate is its folder. The person retires a Mate on the box's page: its folder then moves, with everything in it,
+into the archive, a folder beside the Mates' folders in the person's folder DENMATES: <ARCHIVE>/<name>/ (the names
+below). There it does nothing and costs nothing: the box lists no Mate from there, starts no run for it and serves
+none of its pages, and den-team and den-send do not know it. Brought back, the folder moves back and the Mate is as
+it was. Deleted for good, the folder is gone.
+
+The box makes the Mates that ship with it when they are missing. One the person retired or deleted must stay away,
+so the box keeps a small record of what the person removed: the file <RECORD>, beside the archive. A name in that
+record, or a folder of that name in the archive, and the box's start does not make that Mate anew. A retired Mate
+keeps its name: no new Mate can take it (den-spawn refuses, and says why). The name of a deleted Mate is free.
+
+The concierge is never away (KEEPER): the page does not offer it, the server refuses it by its name, and the box's
+start brings back one that lies in the archive.
+
+The box's own programs also use (a Mate has no use for these):
+  den-away --back <name>   move the concierge back out of the archive (the box's start; refused for any other name)
+  den-away --made <name>   a Mate of this name was made: it is no longer in the record (den-spawn)
+  den-away --names         the names no Mate can have: the archive's and the record's (den-spawn)
+  den-away --sweep         remove what a deletion that was cut off left behind (the box's start)
+
+The server (server/den.py) runs this file's own code for the page: retire(), restore(), delete(). In a family it names a
+person's folder as the root, by an Inside (server/inside.py), which has the methods of a Path and follows no link: each
+person has an archive and a record of their own there, beside their Mates.
+"""
+import contextlib, datetime, errno, fcntl, json, os, re, shutil, stat, sys, time
+from pathlib import Path
+
+# The names. Each stands here and nowhere else in the box's code: den-spawn, den-send, den-team, the box's start,
+# the server and the checks ask this file.
+ARCHIVE = "_archive"       # beside the Mates' folders: in it the retired Mates rest, each in its own folder
+RECORD = "_removed.txt"    # beside it: one line per Mate the person retired or deleted
+KEEPER = "concierge"       # the one Mate that is never retired and never deleted: the box always has it
+TRASH = ".deleting-"       # in the archive: how a folder is named from the moment it is no Mate any more until it is gone
+
+BEASTS = Path(os.environ.get("DEN_BEASTS", "/den/beasts"))
+CONF = Path(os.environ.get("DEN_CONF") or Path(os.environ.get("HOME", "/home/den")) / ".config" / "den")
+MATE = r"[a-z][a-z0-9]{1,30}"   # a Mate's name, as den-spawn makes it: none can begin with "_" or hold a dot or a slash
+STATES = ("retired", "deleted")
+
+# The record's first lines, in the person's language: the person finds the file in their folder.
+HEADER = {
+    "en": ("# Denmates: the Mates you retired or deleted. The box does not make them anew.\n"
+           "# The box keeps this list. Please leave it as it is.\n"),
+    "de": ("# Denmates: die Mates, die du in den Ruhestand geschickt oder gelöscht hast. Die Box legt sie nicht neu an.\n"
+           "# Die Box führt diese Liste. Bitte lass sie, wie sie ist.\n"),
+    "fr": ("# Denmates : les Mates que vous avez mis à la retraite ou supprimés. La boîte ne les recrée pas.\n"
+           "# La boîte tient cette liste. Merci de la laisser telle quelle.\n"),
+    "es": ("# Denmates: los Mates que has jubilado o borrado. La caja no vuelve a crearlos.\n"
+           "# La caja lleva esta lista. Déjala como está, por favor.\n"),
+}
+
+
+class Refused(Exception):
+    """Something that is not done. code: name, keeper, missing, taken, link, record, move."""
+    def __init__(self, code, why):
+        super().__init__(why)
+        self.code, self.why = code, why
+
+
+def valid(name):
+    """Is this a Mate's name? Nothing else ever becomes part of a path: no slash, no dot, no "..", no "_"."""
+    return isinstance(name, str) and bool(re.fullmatch(MATE, name))
+
+
+def root_of(root=None):
+    return root if hasattr(root, "inside") else Path(root or BEASTS)
+
+
+def archive(root=None):
+    return root_of(root) / ARCHIVE
+
+
+def record_path(root=None):
+    return root_of(root) / RECORD
+
+
+def is_mate(d):
+    return (d / "AGENTS.md").exists()
+
+
+def language():
+    """The person's language as one of the four the box writes in; English when it is another or unknown."""
+    try:
+        name = json.loads((CONF / "settings.json").read_text()).get("language") or ""
+    except (OSError, ValueError, AttributeError):
+        name = ""
+    name = str(name or os.environ.get("DEN_LANGUAGE") or "").strip().lower()
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("en", ("en",))):
+        if name.startswith(starts):
+            return code
+    return "en"
+
+
+# ---------- the record of what the person removed ----------
+
+def read_record(root=None):
+    """name -> (state, day): the Mates the person retired or deleted, as the record has them. {} when there is no
+    record. A record that is there and cannot be read raises OSError: who asks then cannot tell."""
+    try:
+        p = record_path(root)
+        text = p.head(100_000).decode("utf-8", "replace") if hasattr(p, "inside") else p.read_text(errors="replace")
+    except (FileNotFoundError, NotADirectoryError):
+        return {}
+    out = {}
+    for line in text.splitlines():
+        m = re.fullmatch(r"\s*(" + MATE + r")\s+(" + "|".join(STATES) + r")(?:\s+(\d{4}-\d{2}-\d{2}))?\s*", line)
+        if m:
+            out[m.group(1)] = (m.group(2), m.group(3) or "")
+    return out
+
+
+def _write_record(root, rec):
+    """The record whole or not at all: into a temporary file beside it, then swapped in. An empty record is no
+    file: the person's folder holds nothing that says nothing."""
+    p = record_path(root)
+    if not rec:
+        with contextlib.suppress(FileNotFoundError):
+            p.unlink()
+        return
+    text = HEADER[language()] + "".join(f"{name} {state} {day}".rstrip() + "\n" for name, (state, day) in sorted(rec.items()))
+    if hasattr(p, "inside"):
+        return p.write_text(text)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, p)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
+
+
+@contextlib.contextmanager
+def locked(root=None, wait=10.0):
+    """One writer of the record at a time, among the box's programs: the kernel's lock (flock) on the Mates' folder
+    itself. No file is added for it, and it ends with its holder, also when that one is cut off. Where the folder
+    cannot hold such a lock (some Windows and network disks), or it is not free in time, the writer goes on
+    without: the record is small and written whole, and two writers in the same instant are the server and one
+    den-spawn at most."""
+    fd, d = None, root_of(root)
+    try:
+        fd = d.folder() if hasattr(d, "inside") else os.open(d, os.O_RDONLY)
+        end = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as e:
+                if e.errno not in (errno.EWOULDBLOCK, errno.EAGAIN, errno.EINTR) or time.monotonic() > end:
+                    break
+                time.sleep(0.02)
+    except OSError:
+        pass
+    try:
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def note(name, state, root=None, day=None):
+    """Write into the record that the person retired or deleted this Mate (state), or take its name out of the
+    record (state None). Returns "" or, in a few words, why the record could not be written."""
+    try:
+        with locked(root):
+            rec = read_record(root)
+            if state:
+                rec[name] = (state, day if isinstance(day, str) else (day or datetime.date.today()).isoformat())
+            elif name in rec:
+                del rec[name]
+            else:
+                return ""
+            _write_record(root, rec)
+    except OSError as e:
+        return (e.strerror or str(e))[:200]
+    return ""
+
+
+# ---------- where a Mate is ----------
+
+def resting(root=None):
+    """The names of the Mates that rest in the archive."""
+    a = archive(root)
+    try:
+        names = sorted(p.name for p in a.iterdir() if valid(p.name))
+    except OSError:
+        return []
+    return [n for n in (names[:100] if hasattr(a, "inside") else names) if is_mate(a / n)]
+
+
+def state(name, root=None):
+    """Where a Mate of this name is: "here", "retired" (its folder rests in the archive), "deleted" (the record
+    names it and no folder is left; also a retired one whose folder was removed from the archive by hand), or ""
+    (never there, as far as the box knows). A record that cannot be read raises OSError."""
+    if not valid(name):
+        return ""
+    if is_mate(root_of(root) / name):
+        return "here"
+    if is_mate(archive(root) / name):
+        return "retired"
+    return "deleted" if name in read_record(root) else ""
+
+
+def where(name, root=None):
+    """state() in one word for the box's other programs: "here", "retired", "deleted", "none" (no such Mate as far
+    as the box knows), or "unknown" when the record is there and cannot be read. The box's start asks before it
+    makes a Mate that ships with it, and makes it only on "none": when it cannot tell, it makes nothing anew."""
+    try:
+        return state(name, root) or "none"
+    except OSError:
+        return "unknown"
+
+
+def job(d):
+    """A Mate's job as its role says it: the first line under "## Job". "" when it cannot be read."""
+    try:
+        lines = (d / "ROLE.md").read_text(errors="replace").splitlines()
+    except OSError:
+        return ""
+    for i, line in enumerate(lines):
+        if line.startswith("## Job"):
+            for after in lines[i + 1:]:
+                if after.startswith("## "):
+                    break
+                if after.strip():
+                    return after.strip()
+    return ""
+
+
+# ---------- retire, bring back, delete ----------
+
+def checked(name, keeper=True):
+    if not valid(name):
+        raise Refused("name", f"not a Mate's name: {str(name)[:40]}")
+    if keeper and name == KEEPER:
+        raise Refused("keeper", f"the {KEEPER} always stays: it is never retired and never deleted")
+    return name
+
+
+def _real(d, name, what):
+    """The Mate's own folder, and not a link to one: the box moves and deletes only what lies here."""
+    if not is_mate(d):
+        raise Refused("missing", f"no Mate {name} {what}")
+    if d.is_symlink():
+        raise Refused("link", f"the folder of {name} is a link to another place: the box does not move or delete it")
+
+
+def retire(name, root=None):
+    """Move the Mate's folder into the archive. One rename on one disk: the folder lies at its old place or at
+    its new one, never half moved. When the rename fails (the archive lies on another disk, a file of the Mate is
+    held open on a Windows disk, the folder may not be written) nothing is moved and nothing else is changed."""
+    name = checked(name)
+    src, a = root_of(root) / name, archive(root)
+    _real(src, name, "is here")
+    dst = a / name
+    if dst.exists() or dst.is_symlink():
+        raise Refused("taken", f"the archive already holds a folder named {name}")
+    try:
+        was = read_record(root).get(name)
+    except OSError:
+        was = None
+    try:
+        a.mkdir(exist_ok=True)
+        note(name, "retired", root)   # the folder in the archive says the same: a record that cannot be written stops nothing
+        src.rename(dst)
+    except OSError as e:
+        note(name, was[0] if was else None, root, was[1] if was else None)
+        raise Refused("move", f"the folder of {name} could not be moved into the archive ({e.strerror or e})")
+
+
+def restore(name, root=None):
+    """Move a retired Mate's folder back beside the others: it is as it was. The concierge may come back too,
+    should it ever lie there."""
+    name = checked(name, keeper=False)
+    src, dst, a = archive(root) / name, root_of(root) / name, archive(root)
+    _real(src, name, "rests in the archive")
+    if dst.exists() or dst.is_symlink():
+        raise Refused("taken", f"a folder named {name} lies beside the Mates already")
+    try:
+        src.rename(dst)
+    except OSError as e:
+        raise Refused("move", f"the folder of {name} could not be moved back ({e.strerror or e})")
+    note(name, None, root)
+    with contextlib.suppress(OSError):
+        a.rmdir()   # an archive that holds nothing more goes; one that holds something stays (rmdir refuses)
+
+
+def _remove(path):
+    """Remove a folder with everything in it. A link in it is removed as a link and never followed: nothing
+    outside the folder is touched. Returns "" or, when something could not be removed, the folder that holds it."""
+    if hasattr(path, "inside"):
+        path.rmtree()
+        return str(path) if path.exists() else ""
+    def allow(func, p, *_):   # a folder that may not be written, or not entered: allow it, the next round removes what is in it
+        parent, top = os.path.dirname(os.fspath(p)), os.fspath(path)
+        with contextlib.suppress(OSError):
+            if parent == top or parent.startswith(top + os.sep):   # only folders of the folder that goes, never the one it lies in
+                os.chmod(parent, stat.S_IRWXU)
+        with contextlib.suppress(OSError):
+            if os.path.isdir(p) and not os.path.islink(p):   # never a link: chmod would reach what it points to
+                os.chmod(p, stat.S_IRWXU)
+    how = {"onexc": allow} if sys.version_info >= (3, 12) else {"onerror": allow}
+    for round_ in range(12):   # a round for each depth of folders that had to be allowed first
+        if os.path.islink(path) or not os.path.isdir(path):
+            with contextlib.suppress(OSError):
+                os.unlink(path)
+        else:
+            with contextlib.suppress(OSError):
+                shutil.rmtree(path, **how)
+        if not os.path.lexists(path):
+            return ""
+        if round_ >= 2:
+            time.sleep(0.2)   # something still wrote into it (a program of the Mate that was ending)
+    return str(path)
+
+
+def delete(name, where, root=None):
+    """Delete a Mate for good: the one that is here (where "here") or the one that rests in the archive
+    ("archive"). First the record says so, then the folder is renamed into a name under which it is no Mate
+    (one rename: from that moment the Mate is gone, whole), then it is removed. Returns "" or, when something
+    could not be removed, the folder in the archive that still holds it (sweep() tries again later)."""
+    name = checked(name)
+    if where not in ("here", "archive"):
+        raise Refused("missing", "which one: the Mate that is here, or the one in the archive")
+    a = archive(root)
+    src = (root_of(root) if where == "here" else a) / name
+    _real(src, name, "is here" if where == "here" else "rests in the archive")
+    try:
+        was = read_record(root).get(name)
+    except OSError:
+        was = None
+    try:
+        a.mkdir(exist_ok=True)
+    except OSError as e:
+        raise Refused("move", f"the archive could not be made ({e.strerror or e})")
+    why = note(name, "deleted", root)
+    if why:   # without the record a Mate that ships with the box would be made anew at the next start
+        raise Refused("record", f"the box could not note that {name} is deleted ({why}): nothing was deleted")
+    trash = a / f"{TRASH}{name}-{os.urandom(3).hex()}"
+    try:
+        src.rename(trash)
+    except OSError as e:
+        note(name, was[0] if was else None, root, was[1] if was else None)
+        raise Refused("move", f"the folder of {name} could not be taken away ({e.strerror or e})")
+    left = _remove(trash)
+    if where == "archive" and is_mate(root_of(root) / name):
+        note(name, None, root)   # a Mate of this name is here: it was not removed
+    with contextlib.suppress(OSError):
+        a.rmdir()
+    return left
+
+
+def sweep(root=None):
+    """Remove what a deletion left behind that was cut off, or that could not remove everything. Returns the
+    folders that still could not be removed."""
+    a, left = archive(root), []
+    try:
+        names = sorted(p.name for p in a.iterdir() if p.name.startswith(TRASH))
+    except OSError:
+        return left
+    for n in names:
+        rest = _remove(a / n)
+        if rest:
+            left.append(rest)
+    with contextlib.suppress(OSError):
+        a.rmdir()
+    return left
+
+
+def main(args):
+    cmd = os.path.basename(sys.argv[0])
+    if args in (["-h"], ["--help"]):
+        print("\n\n".join(__doc__.strip().split("\n\n")[:2]).replace("den-away", cmd))   # what it is, and the three ways a Mate uses it
+        return 0
+    if not args:
+        for n in resting():
+            print(f"{n}: {job(archive() / n)}")
+        return 0
+    if args == ["--where"]:
+        print(archive())
+        return 0
+    if args == ["--names"]:
+        print(ARCHIVE)
+        print(RECORD)
+        return 0
+    if args == ["--sweep"]:
+        for rest in sweep():
+            print(f"could not be removed: {rest}", file=sys.stderr)
+        return 0
+    if len(args) == 2 and args[0] == "--made":
+        if valid(args[1]):
+            why = note(args[1], None)
+            if why:
+                print(f"the record could not be written ({why})", file=sys.stderr)
+        return 0
+    if len(args) == 2 and args[0] == "--back":
+        if args[1] != KEEPER:
+            print(f"only the {KEEPER} is brought back this way. The person brings a Mate back on the box's page.", file=sys.stderr)
+            return 2
+        try:
+            restore(args[1])
+        except Refused as e:
+            if e.code != "missing":
+                print(f"not brought back: {e.why}.", file=sys.stderr)
+            return 1
+        print(f"{args[1]} is back from the archive")
+        return 0
+    if len(args) == 1 and not args[0].startswith("-"):
+        s = where(args[0])
+        print(s)
+        if s == "unknown":
+            print(f"the record of what the person removed cannot be read ({record_path()})", file=sys.stderr)
+        return 0 if s in STATES else 1
+    print(f"usage: {cmd} [<name>]   (without a name: the Mates that rest in the archive)", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
