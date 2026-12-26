@@ -39,8 +39,7 @@ then http://localhost:7300. Without Docker, for development: `DEN_APP=$PWD DEN_B
 
 ## Make a version and release it
 
-**Where the download is.** Now: `https://webex.skybeast.ch/den/`, a page of its own on our web server with 0.3.1, made by `web/make.sh`. From the first release on: a release on GitHub, and the buttons on skybeast.ch and the links in `README.md` fetch from there. When the new page on skybeast.ch is online, the old address leads on to it, and
-`web/` and `tests/check_web.sh` go. Until then they stay as they are.
+**Where the download is.** A release on GitHub; the buttons on skybeast.ch/denmates and the links in `README.md` fetch from there. The page of its own on our web server is gone (2026-12-26); `web/`, which made it, and `tests/check_web.sh` have no use any more and go with the next version.
 
 The names of a release's files are the same for every version, so nothing that links to them has to change: `https://github.com/skybeast42/denmates/releases/latest/download/<name>` with `denmates-windows.zip`, `denmates-macos.tar.gz`, `denmates-linux.tar.gz`, `denmates-sources.tar`, `THIRD_PARTY.md` or `SHA256SUMS`. The source code of the
 parts of others lies in the same release as the images that hold them: the GPL and the LGPL ask for the same place.

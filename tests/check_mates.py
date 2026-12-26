@@ -651,5 +651,39 @@ except OSError:
 ok(got == b"", "who says too much is not heard to the end", got)
 del den.WORDS[w]
 ok(call("den-team")[0] == 4 and call("den-send", "malen", "late")[0] == 4 and not any("late" in x for x in inbox("@Mia/malen").values()), "when the run has ended its word opens nothing")
+
+# The box's sign-in for a run, with the clock and the program made up. On 2026-12-26 a message to a Mate on Vibe waited 15 minutes: Vibe's
+# new pass lasts only that long, and the box took it for an old one and waited for its end (ticket 36).
+class Clock:
+    now, slept = 1e6, 0
+    def time(self): return self.now
+    def sleep(self, n): self.now += n; self.slept += n
+    def __getattr__(self, a): return getattr(time, a)
+
+
+def passes(left, lasts, renews_in=30):
+    """fresh_pass with a pass that has `left` seconds; the program renews it in its last `renews_in`, and the new one `lasts`."""
+    clock, asked, ends = Clock(), [], [1e6 + left]
+    def program(*a, **k):
+        asked.append(1)
+        if ends[0] - clock.now < renews_in:
+            ends[0] = clock.now + lasts
+        return "", "", 0
+    kept = den.time, den.read_pass, den.run_program
+    den.time, den.read_pass, den.run_program = clock, lambda h, links: ({}, {}, ends[0]), program
+    den.ASKED.clear()
+    try:
+        may = den.fresh_pass("vibe", False)[2]
+        return clock.slept, may, len(asked)
+    finally:
+        den.time, den.read_pass, den.run_program = kept
+        den.ASKED.clear()
+
+
+for left, lasts, wait, what in ((-1800, 900, 0, "a pass that has run out, and a new one of 15 minutes: the run begins at once"), (600, 900, 0, "a pass with ten minutes left: the run begins at once"),
+                                (60, 900, 61, "a pass with one minute left, which the program does not renew yet: the box waits for its end and no longer"), (7200, 900, 0, "a pass that outlasts every run: nothing is asked")):
+    slept, may, asked = passes(left, lasts)
+    ok(slept == wait and 500 < may <= den.RUN_TIMEOUT and (left < 7200 or not asked), what, (slept, may, asked))
+
 print(f"\nchecks: {checks[0]}  problems: {len(bad)}")
 sys.exit(bool(bad))

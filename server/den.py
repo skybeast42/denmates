@@ -1312,14 +1312,14 @@ def read_pass(harness, links):
 def fresh_pass(harness, links):
     """The pass for a run, and how many seconds the run may take with it. One that ends before the longest run would is
     renewed first: the box's own program is asked for one word. The programs renew only near a pass's end, Vibe in the
-    last 30 seconds. So where asking did not help, the run gets the time that is left; and where that is hardly any, the
-    box waits until the pass has run out and asks again."""
+    last 30 seconds, and a new pass may itself be shorter than the longest run. So after asking, the run gets the time that
+    is left; and only where that is hardly any, the box waits until the pass has run out and asks again."""
     left = lambda: read_pass(harness, links)[2] - time.time()
     with PASSES[harness]:
         for again in (False, True):
             ends = read_pass(harness, links)[2]
-            if left() > RUN_TIMEOUT or (left() > SHORT and ASKED.get(harness) == ends):
-                break
+            if left() > RUN_TIMEOUT or (left() > SHORT and (again or ASKED.get(harness) == ends)):
+                break   # after asking, any pass that lasts will do: Vibe's lasts 15 minutes when it is new
             if again:
                 time.sleep(max(0, left()) + 1)
             d = CONF / "testdir"

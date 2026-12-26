@@ -4,6 +4,13 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.5.2 (2026-12-26)
+
+Vibe answers a family at once again.
+
+- In a family that uses Vibe with a Mistral subscription, a message sent after a pause could wait 15 minutes before the Mate began. The box renewed the sign-in, took the new one for an old one and waited for its end. It begins at once now.
+- Not touched by it were a box for one person, Claude Code, the free models and API keys.
+
 ## 0.5.1 (2026-12-26)
 
 Easier to install on Windows.
