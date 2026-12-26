@@ -181,7 +181,6 @@ Copyright (C) 2026 SkyBeast GmbH. Denmates is free software under the GNU Affero
 - The AGPL covers Denmates' code and drawings, not the files under MIT-0 and not the typefaces, which are under the SIL Open Font License (`server/static/fonts/`). It grants no rights to the names Denmates and SkyBeast or to SkyBeast's wordmark. A changed version must be clearly marked as changed and must not use these
   names to suggest that SkyBeast made or endorses it.
 - The parts of others are named in `THIRD_PARTY.md`.
-- The versions up to 0.4.1 were under the MIT licence and stay so for whoever has them.
 - Claude, Mistral, Docker and the other names of products belong to their makers, who have nothing to do with Denmates.
 
 Denmates is made by [SkyBeast](https://skybeast.ch), a small company in Switzerland. It fell out of building our own team of agents: the same idea, scaled down and packed up so that anybody can play with it. It is an early version. Things will break; tell us.
