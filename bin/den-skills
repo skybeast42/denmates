@@ -38,6 +38,11 @@ are never taken. A Mate that is retired, deleted or unknown is refused, in a sen
 Nothing is read through a link: a skill, a field or a file that is a link, or lies behind one, is not listed,
 not copied and not shared. A SKILL.md that is too large or has no name and description at its top is no skill.
 
+In a family (ticket 29) the persons' Mates share among themselves, in such a folder in their person's folder; the one in
+DENMATES every Mate of the family reads. A run reaches no other Mate's folder there, so this command asks the box's server
+(bin/den-ask), which runs this file's code. A Mate's own folder is then an Inside (server/inside.py): it lays there what it
+likes, and no link is followed.
+
 What each Mate has of the list: the box keeps, per Mate, the list that Mate was last handed or printed itself
 (seen() below). The server hands a Mate the list at a fresh start, and when it goes on with its conversation
 only if the list changed since.
@@ -98,6 +103,9 @@ INTRO_TEXT = {
     "es": ("Denmates: las habilidades y los conocimientos que comparten todos tus Mates.\n"
            "Un Mate deja algo aquí cuando se lo dices, por ejemplo: «Esto lo tienen que saber hacer todos los Mates.»\n"
            "Lo retiras en la página de la caja, donde está lo que saben todos tus Mates. El Mate que lo compartió conserva el suyo.\n"),
+    "it": ("Denmates: le abilità e le conoscenze che tutti i tuoi Mates condividono.\n"
+           "Un Mate mette qui qualcosa quando glielo dici tu, per esempio: «Questo lo devono saper fare tutti i Mates.»\n"
+           "Lo ritiri nella pagina della scatola, dove c'è quello che sanno tutti i tuoi Mates. Il Mate da cui viene conserva la sua copia.\n"),
 }
 
 
@@ -132,13 +140,13 @@ def home(root, kind, make=False):
 
 
 def language():
-    """The person's language as one of the four the box writes in; English when it is another or unknown."""
+    """The person's language as one of the five the box writes in; English when it is another or unknown."""
     try:
         name = json.loads((CONF / "settings.json").read_text()).get("language") or ""
     except (OSError, ValueError, AttributeError):
         name = ""
     name = str(name or os.environ.get("DEN_LANGUAGE") or "").strip().lower()
-    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("en", ("en",))):
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("it", ("it",)), ("en", ("en",))):
         if name.startswith(starts):
             return code
     return "en"
@@ -299,7 +307,7 @@ def skills_in(base, broken=None):
         if head is None:
             if broken is not None:   # a file that is there and is no skill yet; a link is none and is not spoken of
                 try:
-                    if stat.S_ISREG(os.lstat(d / SKILL_FILE).st_mode):
+                    if stat.S_ISREG((d / SKILL_FILE).lstat().st_mode):
                         broken.append(n)
                 except OSError:
                     pass
@@ -346,12 +354,23 @@ def shared(root=None, app=None):
             "fields": fields_in(home(root, "field"))}
 
 
+def levels(d, root=None):
+    """Where the things lie that this Mate shares with others: (who shares them, the way there from the Mate's folder, the
+    folder around them). In a family two: its person's Mates', and the whole family's."""
+    root = Path(root or BEASTS)
+    if not hasattr(d, "inside"):
+        return [("all Mates of the box share", "..", root)]
+    return [("the Mates of your person share", "..", root / d.parent.name), ("all Mates of the family share", "../..", root)]
+
+
 def view(d, root=None, app=None):
     """One Mate for the page, read from its files and the shared folder now: its skills and its fields, each with
     where it comes from ("box": every Mate has it from the start; "own"; "all": shared by all Mates), and one line
     of what it is for (a skill of the box has none here: the page says it in the person's words). For a shared
-    one also who shared it and when. What this Mate shared itself stands once, as its own, with "all": true."""
-    names, all_, me_ = box(app), shared(root, app), Path(d).name
+    one also who shared it and when. What this Mate shared itself stands once, as its own, with "all": true.
+    In a family "all" are the Mates of its person, and what the whole family's Mates share is "family"."""
+    (_, _, near), *far = levels(d, root)
+    names, all_, me_ = box(app), shared(near, app), Path(d).name
     mine = {s["name"]: s for s in skills_in(plain_dir(d, *OWN.split("/")))}
     known = {f["name"]: f for f in fields_in(plain_dir(d, "guidance"))}
     gave = lambda kind, n: any(x["name"] == n and x["by"] == me_ for x in all_[kind])   # this Mate shared its own of that name
@@ -363,6 +382,10 @@ def view(d, root=None, app=None):
     fields = [{"name": n, "from": "own", "what": one_line(f["question"], LINE_MAX), "all": gave("fields", n)} for n, f in known.items()][:LIST_MAX]
     fields += [{"name": f["name"], "from": "all", "what": one_line(f["question"], LINE_MAX), "by": f["by"], "on": f["on"]}
                for f in all_["fields"] if not (f["by"] == me_ and f["name"] in known)][:LIST_MAX]
+    for _, _, top in far:
+        all_ = shared(top, app)
+        skills += [{"name": s["name"], "from": "family", "what": first_sentence(s["description"])} for s in all_["skills"]][:LIST_MAX]
+        fields += [{"name": f["name"], "from": "family", "what": one_line(f["question"], LINE_MAX)} for f in all_["fields"]][:LIST_MAX]
     return {"skills": skills, "fields": fields}
 
 
@@ -393,22 +416,24 @@ def told(d, root=None, app=None):
     def rows(items, line):
         more = len(items) - LIST_MAX
         return [line(x) for x in items[:LIST_MAX]] + ([f"  (and {more} more: the folder has them all)"] if more > 0 else [])
-    own, all_ = own_skills(d, app), shared(root, app)
+    own, out = own_skills(d, app), []
     mine = {s["name"] for s in own}
-    all_["skills"] = [s for s in all_["skills"] if not (s["by"] == Path(d).name and s["name"] in mine)]   # its own, shared by itself: named once
-    known = {f["name"] for f in fields_in(plain_dir(d, "guidance"))} if any(f["by"] == Path(d).name for f in all_["fields"]) else set()
-    all_["fields"] = [f for f in all_["fields"] if not (f["by"] == Path(d).name and f["name"] in known)]   # a field it shared itself: it has its own
-    out = []
     if own:
         out.append("Skills of your own. Each is a file of steps: read the file before you use the skill.")
         out += rows(own, lambda s: f"- {s['name']}: {s['description']} ({OWN}/{s['name']}/{SKILL_FILE})")
-    if all_["skills"]:
-        out.append("Skills that all Mates of the box share. Read the file before you use one.")
-        out += rows(all_["skills"], lambda s: f"- {s['name']}: {s['description']} (../{FOLDER}/{SKILLS}/{s['name']}/{SKILL_FILE})")
-    if all_["fields"]:
-        out.append("Fields of knowledge that all Mates of the box share. Before you answer a question in one, read its file, and name "
-                   "the source in your answer.")
-        out += rows(all_["fields"], lambda f: f"- {f['name']}: {f['question'] or 'no question noted'} (../{FOLDER}/{FIELDS}/{f['name']}/{f['file']})")
+    for who, up, top in levels(d, root):
+        all_ = shared(top, app)
+        if up == "..":   # its own, shared by itself: named once
+            all_["skills"] = [s for s in all_["skills"] if not (s["by"] == Path(d).name and s["name"] in mine)]
+            known = {f["name"] for f in fields_in(plain_dir(d, "guidance"))} if any(f["by"] == Path(d).name for f in all_["fields"]) else set()
+            all_["fields"] = [f for f in all_["fields"] if not (f["by"] == Path(d).name and f["name"] in known)]   # a field it shared itself: it has its own
+        if all_["skills"]:
+            out.append(f"Skills that {who}. Read the file before you use one.")
+            out += rows(all_["skills"], lambda s: f"- {s['name']}: {s['description']} ({up}/{FOLDER}/{SKILLS}/{s['name']}/{SKILL_FILE})")
+        if all_["fields"]:
+            out.append(f"Fields of knowledge that {who}. Before you answer a question in one, read its file, and name "
+                       "the source in your answer.")
+            out += rows(all_["fields"], lambda f: f"- {f['name']}: {f['question'] or 'no question noted'} ({up}/{FOLDER}/{FIELDS}/{f['name']}/{f['file']})")
     return out
 
 
@@ -520,20 +545,21 @@ def files_of(src, what):
     """The files of a skill's or a field's folder that are copied, as paths from that folder: every file that is
     a file. A link is left out and never followed, as are the box's own small files (names that begin with a dot)
     and the box's version beside a changed file (.box). Refused when it is more than a skill or a field holds."""
-    out, size = [], 0
-    for top, dirs, names in os.walk(src, followlinks=False):
-        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not os.path.islink(os.path.join(top, x)))
+    out, size, inside = [], 0, hasattr(src, "inside")
+    for top, dirs, names in src.walk() if inside else os.walk(src, followlinks=False):
+        top = top if inside else Path(top)
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not (top / x).is_symlink())
         for n in sorted(names):
-            p = os.path.join(top, n)
+            p = top / n
             if n.startswith(".") or n.endswith(".box"):
                 continue
             try:
-                st = os.lstat(p)
+                st = p.lstat()
             except OSError:
                 continue
             if not stat.S_ISREG(st.st_mode):
                 continue
-            out.append(os.path.relpath(p, src))
+            out.append(p.relative_to(src).as_posix())
             size += st.st_size
             if len(out) > COPY_FILES or size > COPY_BYTES:
                 raise Refused("big", f"{what} is too large for this: more than {COPY_FILES} files or {COPY_BYTES // 1_000_000} MB. "
@@ -547,13 +573,16 @@ def lay(src, rels, tmp):
     for rel in rels:
         dst = os.path.join(tmp, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copyfile(os.path.join(src, rel), dst, follow_symlinks=False)
+        if hasattr(src, "inside"):
+            Path(dst).write_bytes((src / rel).read_bytes(COPY_BYTES))
+        else:
+            shutil.copyfile(os.path.join(src, rel), dst, follow_symlinks=False)
 
 
 def clash(d, name):
     """A name in this folder that is this name but for capitals (a disk of Windows or of a Mac holds only one of them)."""
     try:
-        return next((n for n in os.listdir(d) if n.casefold() == name.casefold()), None)
+        return next((n for n in (d.names() if hasattr(d, "inside") else os.listdir(d)) if n.casefold() == name.casefold()), None)
     except OSError:
         return None
 
@@ -586,14 +615,15 @@ def ensure_intro(root):
             p.write_text(INTRO_TEXT[language()], encoding="utf-8")
 
 
-def share(mate, kind, name, root=None, app=None, today=None):
+def share(mate, kind, name, root=None, app=None, today=None, d=None):
     """A Mate shares one of its own skills or fields with all Mates: a copy of its folder is laid into the shared
     folder, with who shared it and when. Returns (new, note): new is False when this Mate shared it before and the
     copy was laid anew; note is "" or why the history could not be written. Refused: a skill of the box, a name
-    another Mate already shared, a thing that is not there or too large."""
+    another Mate already shared, a thing that is not there or too large. `d`: the Mate's folder, where it is not
+    simply the one of its name in `root` (in a family: an Inside)."""
     if not re.fullmatch(MATE, mate or ""):
         raise Refused("name", f"not a Mate's name: {mate}")
-    src = source(Path(root or BEASTS) / mate, kind, name, app)
+    src = source(d or Path(root or BEASTS) / mate, kind, name, app)
     rels = files_of(src, f"this {kind}")
     day = (today or datetime.date.today()).isoformat()
     with locked(root):
@@ -675,6 +705,30 @@ def learned(me, mate, root=None, app=None):
     return fields_in(plain_dir(d, "guidance")), own_skills(d, app)
 
 
+def origin(had, mate, today=None):
+    """The end of a file that was taken from another Mate: where it came from and when."""
+    line = f"Learned from the Mate {mate} on {(today or datetime.date.today()).isoformat()}.\n".encode()
+    return had + (b"" if not had or had.endswith(b"\n") else b"\n") + (b"\n" if had else b"") + line
+
+
+def have_one(kind, was, where, mate):
+    return Refused("taken", f"you already have a {kind} named {was} ({where}/{was}). Nothing was changed. Tell the person "
+                            f"so: if they want the one of {mate} in its place, they say so, and you move yours away first")
+
+
+def take(d, other_, mate, kind, name, app=None, today=None):
+    """As learn(), in a family, where a run does not reach the other Mate's folder: what it would copy, as (the copy's folder, as
+    a path from the Mate's folder d; its files, each by its path from there with its bytes). The run lays them itself (bin/den-ask)."""
+    src = source(other_, kind, name, app)
+    rel = f"{OWN if kind == 'skill' else 'guidance'}/{name}"
+    where = os.path.dirname(rel)
+    was = clash(d.joinpath(*where.split("/")), name)
+    if was is not None:
+        raise have_one(kind, was, where, mate)
+    files, note = {f: (src / f).read_bytes(COPY_BYTES) for f in files_of(src, f"this {kind} of {mate}")}, SKILL_FILE if kind == "skill" else README
+    return rel, dict(files, **{note: origin(files.get(note, b""), mate, today)})
+
+
 def learn(me, mate, kind, name, root=None, app=None, today=None):
     """Copy one field or one own skill of another Mate into this Mate's folder, and write into it where it came
     from and when: one line at the end of the field's README.md or of the skill's SKILL.md. Nothing is changed in
@@ -692,16 +746,13 @@ def learn(me, mate, kind, name, root=None, app=None, today=None):
         raise Refused("write", f"your folder {os.path.dirname(rel)} is a link: nothing is written through a link")
     was = clash(to, name)
     if was is not None:
-        raise Refused("taken", f"you already have a {kind} named {was} ({os.path.dirname(rel)}/{was}). Nothing was changed. Tell the person "
-                               f"so: if they want the one of {mate} in its place, they say so, and you move yours away first")
+        raise have_one(kind, was, os.path.dirname(rel), mate)
     rels = files_of(src, f"this {kind} of {mate}")
     tmp = to / f".new-{name}-{os.urandom(3).hex()}"
     try:
         lay(src, rels, tmp)
         note = tmp / (SKILL_FILE if kind == "skill" else README)
-        had = note.read_bytes() if note.is_file() else b""
-        line = f"Learned from the Mate {mate} on {(today or datetime.date.today()).isoformat()}.\n".encode()
-        note.write_bytes(had + (b"" if not had or had.endswith(b"\n") else b"\n") + (b"\n" if had else b"") + line)
+        note.write_bytes(origin(note.read_bytes() if note.is_file() else b"", mate, today))
         os.rename(tmp, to / name)
     except OSError as e:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -715,13 +766,14 @@ def free(d, name, root=None, app=None):
         raise Refused("name", "a skill's name is 2 to 40 lowercase letters, digits and -, and begins with a letter")
     if name in box(app):
         raise Refused("box", f"{name} is a skill of the box. Its file is the box's and is replaced at an update: never write into it")
-    was = clash(Path(d).joinpath(*OWN.split("/")), name)
+    was = clash((d if hasattr(d, "inside") else Path(d)).joinpath(*OWN.split("/")), name)
     if was is not None:
         raise Refused("taken", f"you already have a skill named {was} ({OWN}/{was}/). To change it, change that file; a new skill "
                                "needs another name")
-    if any(s["name"].casefold() == name.casefold() for s in shared(root, app)["skills"]):
-        raise Refused("taken", f"all Mates already share a skill named {name} (../{FOLDER}/{SKILLS}/{name}/{SKILL_FILE}): read that one, "
-                               "or choose another name")
+    for _, up, top in levels(d, root):
+        if any(s["name"].casefold() == name.casefold() for s in shared(top, app)["skills"]):
+            raise Refused("taken", f"all Mates already share a skill named {name} ({up}/{FOLDER}/{SKILLS}/{name}/{SKILL_FILE}): read that one, "
+                                   "or choose another name")
 
 
 def opencode_config(home=None):
@@ -751,13 +803,13 @@ def program_of(d):
     return m.group(1) if m else ""
 
 
-def web(d, home=None):
+def web(d, home=None, program=None, searches=None):
     """One line for a Mate that is about to look something up: can it search the web here? It begins with
-    "search: yes" or "search: no", and says what to do and what to tell the person."""
-    program = program_of(d)
-    if program in OWN_SEARCH:
+    "search: yes" or "search: no", and says what to do and what to tell the person. `program`, and whether OpenCode
+    `searches`: None: looked up here."""
+    if (program_of(d) if program is None else program) in OWN_SEARCH:
         return "search: yes. Your program has a search tool of its own: use it."
-    if opencode_searches(home):
+    if opencode_searches(home) if searches is None else searches:
         return ("search: yes. Use your program's search tool. A search can fail now and then: then do not repeat it. Tell the "
                 "person in one sentence that the search failed, and work from the addresses they give you.")
     return ("search: no. Web search is switched off for Mates on OpenCode. Do not use your search tool: the search would be "
@@ -792,6 +844,8 @@ def main(args):
     if args in (["-h"], ["--help"]):
         print("\n\n".join(__doc__.strip().split("\n\n")[:2]).replace("den-skills", cmd))
         return 0
+    if os.environ.get("DEN_WORD"):   # a run in a family: the box's server does it
+        os.execv(APP / "bin" / "den-ask", ["den-ask", "skills", *args])
     if args == ["--where"]:
         print(folder())
         return 0

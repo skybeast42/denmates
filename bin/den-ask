@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""den-ask: how the box's commands ask the box in a family (ticket 29). den-send, den-team, den-spawn, den-know, den-skills and
+den-away begin with it when they run there; a Mate need not call it itself.
+
+  den-ask send|team|spawn|know|skills|away [what that command was given]
+
+A run of a person's Mate reaches its own folder and no other Mate's. So the box's server does what the command is for (server/den.py,
+"the Mates among themselves"). It listens on the socket DEN_DOOR. Who asks it knows from the system and from DEN_WORD, a word
+that this one run was given and that ends with it. The answer: what to print, how to end, and for something that was
+learned from another Mate the files, which are laid here, as this Mate's own.
+"""
+import base64, json, os, shutil, socket, sys, time
+
+
+def ask(words):
+    for _ in range(60):      # the box takes only a few at once from the runs of one person, and hangs up on the others
+        with socket.socket(socket.AF_UNIX) as s:
+            s.connect(os.environ["DEN_DOOR"])      # without a time limit it waits where many stand before the door; with one it would fail at once
+            s.settimeout(300)
+            try:
+                s.sendall(json.dumps({"word": os.environ["DEN_WORD"], "do": words}).encode())
+                s.shutdown(socket.SHUT_WR)
+                said = b"".join(iter(lambda: s.recv(65536), b""))
+            except (BrokenPipeError, ConnectionResetError):
+                said = b""
+        if said:
+            return json.loads(said)
+        time.sleep(0.25)
+    raise OSError("it is busy")
+
+
+def lay(folder, files):
+    """These files as the new folder `folder`: first beside it, then in its place, so that it is there whole or not at all."""
+    where, name = os.path.split(folder)
+    new = os.path.join(where, f".new-{name}-{os.urandom(3).hex()}")
+    try:
+        for rel, data in files.items():
+            os.makedirs(os.path.dirname(os.path.join(new, rel)), exist_ok=True)
+            with open(os.path.join(new, rel), "xb") as f:
+                f.write(base64.b64decode(data))
+        os.rename(new, folder)
+    except OSError:
+        shutil.rmtree(new, ignore_errors=True)
+        raise
+
+
+try:
+    said = ask(sys.argv[1:])
+    if said.get("files"):
+        lay(said["folder"], said["files"])
+except (OSError, ValueError, KeyError) as e:
+    sys.exit(f"not done: the box does not answer here ({type(e).__name__}: {e}).")
+print(said.get("out") or "", end="\n" if said.get("out") else "")
+print(said.get("err") or "", end="\n" if said.get("err") else "", file=sys.stderr)
+sys.exit(said.get("code") or 0)

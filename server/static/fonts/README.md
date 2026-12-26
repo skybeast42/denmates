@@ -35,7 +35,7 @@ Copyright lines, as in the licence texts: Young Serif, 2023 The Young Serif Proj
 
 - **Characters.** Only the Latin set that Google Fonts calls "latin" (U+0000 to 00FF, œ, the typographic
   quotes, dashes and spaces of U+2000 to 206F, the euro sign and a few more), the capitals Ÿ and ẞ that this
-  set leaves out, and the four arrows. That covers German, English, French and Spanish. Cyrillic, Vietnamese
+  set leaves out, and the four arrows. That covers German, French, Italian, English and Spanish. Cyrillic, Vietnamese
   and extended Latin are gone. A letter outside the set (a Polish name in a chat, say) is drawn in a font of
   the device.
 - **Weights.** One file per family holds the whole weight axis of its source, because a file with the axis is

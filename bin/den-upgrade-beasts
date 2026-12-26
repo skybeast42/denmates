@@ -85,6 +85,13 @@ TEXT = {
            "Toma lo que sirva a tu trabajo o quédate con tu versión. Después borra el archivo que termina en "
            ".box. Cuéntale a la persona en una o dos frases lo que hiciste.\n",
            "- {rel} (la versión de la caja: {rel}.box)"),
+    "it": ("Questo messaggio viene dalla scatola, non dalla persona e non da un altro Mate.\n\n"
+           "La scatola è stata aggiornata. Questi file non sono più come la scatola li aveva messi. "
+           "Per questo restano come sono. La versione della scatola è accanto a ognuno:\n\n{files}\n\n"
+           "Confronta ogni coppia, per esempio con: diff {a} {b}\n"
+           "Prendi quello che serve al tuo lavoro, o tieni la tua versione. Poi elimina il file che finisce in "
+           ".box. Di' alla persona in una o due frasi che cosa hai fatto.\n",
+           "- {rel} (la versione della scatola: {rel}.box)"),
 }
 
 
@@ -200,13 +207,13 @@ def number(path):
 
 
 def language():
-    """The person's language as one of the four the box writes in; English when it is another or unknown."""
+    """The person's language as one of the five the box writes in; English when it is another or unknown."""
     try:
         name = json.loads((CONF / "settings.json").read_text()).get("language") or ""
     except (OSError, ValueError, AttributeError):
         name = ""
     name = str(name or os.environ.get("DEN_LANGUAGE") or "").strip().lower()
-    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("en", ("en",))):
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("it", ("it",)), ("en", ("en",))):
         if name.startswith(starts):
             return code
     return "en"

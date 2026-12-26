@@ -1,6 +1,6 @@
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 # Denmates installer for Windows. Started by install-windows.bat (double click).
-#   Options: -Language NAME  -Folder PATH  -Port N  -Yes (ask nothing)  -NoOpen
+#   Options: -Language NAME  -Folder PATH  -Port N  -Yes (ask nothing: what is there stays)  -New (start anew)  -NoOpen
 # It checks Docker Desktop, asks your language, takes the image of Denmates, puts Denmates in %LOCALAPPDATA%\DEN,
 # starts it and adds a Denmates shortcut to the desktop. When Docker Desktop is missing it asks, and on a yes it
 # fetches Docker's installer from Docker, starts it (Windows asks for permission), opens Docker Desktop and
@@ -8,14 +8,14 @@
 # nothing is built on this computer. It is taken from Docker when it is there already, else from its file in
 # the unpacked folder or in one of the two folders above, else by its name; which image, the file IMAGE says.
 # Your Mates and their files live in the folder DENMATES in your user folder. To update Denmates, run the
-# installer of a newer version: nothing of yours is deleted, and when the new version does not start, the
-# version before runs again.
-# It speaks English, German, French or Spanish: the computer's language at first, then the chosen one
+# installer of a newer version: it asks whether to keep what is there or to start anew. Your files are never
+# deleted. When you keep it and the new version does not start, the version before runs again.
+# It speaks German, French, Italian, English or Spanish: the computer's language at first, then the chosen one
 # (-Language, an earlier install, the answer to its question). For any other language it speaks English.
 # What it says stands in texts-windows.txt beside this file, which is read as UTF-8 by name.
 # This file itself is plain ASCII on purpose: Windows PowerShell 5 reads a script without a byte order mark in
 # the computer's own code page, and other letters in it would come out wrong.
-param([string]$Language = "", [string]$Folder = "", [int]$Port = 0, [switch]$Yes, [switch]$NoOpen)
+param([string]$Language = "", [string]$Folder = "", [int]$Port = 0, [switch]$Yes, [switch]$New, [switch]$NoOpen)
 
 $Here   = Split-Path -Parent $PSScriptRoot
 $AppDir = Join-Path $env:LOCALAPPDATA "DEN"
@@ -23,22 +23,23 @@ $Utf8   = New-Object System.Text.UTF8Encoding $false
 # true when a language, a folder or a port is given: such a run is never "the same version again"
 $Asked  = ($Language -ne "") -or ($Folder -ne "") -or ($Port -ne 0)
 
-# ---- what this file says: T "key" gives the text in the language $TextLang (en, de, fr or es)
+# ---- what this file says: T "key" gives the text in the language $TextLang (de, fr, it, en or es)
 $Texts    = @{}
 $TextLang = "en"
 function LangCode($name) {
-    # de, fr, es or en for one of the four languages, however it is named or spelled (Deutsch, german, de, de-DE);
+    # de, fr, it, en or es for one of the five languages, however it is named or spelled (Deutsch, german, de, de-DE);
     # empty for any other language. Whole names only: Esperanto is not Spanish. The same names as in the shell
     # files (.* stands where a special letter may be; -match does not mind capitals).
     $n = "$name".Trim()
     if ($n -match '^(de|de[-_.@].*|deutsch|german|allemand|alem.*n)$') { return "de" }
     if ($n -match '^(fr|fr[-_.@].*|fran.*ais|french|franz.*sisch|franc.*s)$') { return "fr" }
+    if ($n -match '^(it|it[-_.@].*|italiano|italian|italienisch|italien)$') { return "it" }
     if ($n -match '^(es|es[-_.@].*|espa.*ol|spanish|spanisch|espagnol|castellano)$') { return "es" }
     if ($n -match '^(en|en[-_.@].*|english|englisch|anglais|ingl.*s)$') { return "en" }
     return ""
 }
 function Speak($name) {
-    # from here on in that language; English when it is none of the four
+    # from here on in that language; English when it is none of the five
     $c = LangCode $name
     if ($c) { $script:TextLang = $c } else { $script:TextLang = "en" }
 }
@@ -52,15 +53,16 @@ function T($key, $gaps = @{}) {
 # the two names with a special letter, put together here because this file is plain ASCII
 $Fr = "Fran" + [char]0xE7 + "ais"; $Es = "Espa" + [char]0xF1 + "ol"
 function LangName($name) {
-    # the name the page knows for one of the four languages; any other name stays as it was given
+    # the name the page knows for one of the five languages; any other name stays as it was given
     $c = LangCode $name
     if ($c -eq "de") { return "Deutsch" }
     if ($c -eq "en") { return "English" }
     if ($c -eq "fr") { return $Fr }
+    if ($c -eq "it") { return "Italiano" }
     if ($c -eq "es") { return $Es }
     return $name
 }
-function IsYes($a) { return ("$a".Trim() -match "^[yjos]") }   # yes, ja, oui, si
+function IsYes($a) { return ("$a".Trim() -match "^[yjos]") }   # yes, ja, oui, si (Spanish and Italian)
 $Culture  = (Get-Culture).Name   # the computer's language, as in de-DE
 $TextFile = Join-Path $PSScriptRoot "texts-windows.txt"
 if (-not (Test-Path -LiteralPath $TextFile)) {
@@ -69,6 +71,7 @@ if (-not (Test-Path -LiteralPath $TextFile)) {
         en = "A file of Denmates is missing: install\texts-windows.txt. Unpack the zip file again. Then start install-windows.bat in the new folder."
         de = "Eine Datei von Denmates fehlt: install\texts-windows.txt. Entpacke die Zip-Datei noch einmal. Starte dann install-windows.bat im neuen Ordner."
         fr = "Il manque un fichier de Denmates : install\texts-windows.txt. Extrayez de nouveau le fichier zip. Lancez ensuite install-windows.bat dans le nouveau dossier."
+        it = "Manca un file di Denmates: install\texts-windows.txt. Estrai di nuovo il file zip. Poi avvia install-windows.bat nella nuova cartella."
         es = "Falta un archivo de Denmates: install\texts-windows.txt. Descomprime otra vez el archivo zip. Luego inicia install-windows.bat en la carpeta nueva."
     }
     $c = LangCode $Culture
@@ -328,22 +331,46 @@ if (-not (DockerOk)) {
 }
 Write-Host (T "docker_ready")
 
+# Mates of an earlier install are here: keep them, or start anew? With -Yes they stay (-New starts anew).
+# Nothing is changed yet; that comes when the image is there.
+$Anew = [bool]$New
+$have = $Folder
+if (-not $have) { $have = OldEnv "DEN_FOLDER" }
+if (-not $have) { $have = Join-Path $env:USERPROFILE "DENMATES" }
+if ((-not $Anew) -and (-not $Yes) -and (@(Get-ChildItem -LiteralPath $have -Force -ErrorAction SilentlyContinue).Count -gt 0)) {
+    Write-Host ""
+    Write-Host (T "there_already" @{folder = $have})
+    Write-Host (T "choice_keep")
+    Write-Host (T "choice_new")
+    $a = Read-Host ((T "choice_ask") + " [1]")
+    if ("$a".Trim() -eq "2") { $Anew = $true }
+}
+
 Say (T "step_language")
-if (-not $Language) { $Language = OldEnv "DEN_LANGUAGE" }
+$oldLanguage = OldEnv "DEN_LANGUAGE"
+if ((-not $Language) -and (-not $Anew)) { $Language = $oldLanguage }
 if (-not $Language) {
     $map = @{ de = "Deutsch"; fr = $Fr; es = $Es; it = "Italiano"; nl = "Nederlands"; en = "English" }
     $d = $map[(Get-Culture).TwoLetterISOLanguageName]; if (-not $d) { $d = "English" }
+    if ($oldLanguage) { $d = $oldLanguage }   # who starts anew is asked again, and Enter keeps the language
     if ($Yes) { $Language = $d } else {
-        $a = Read-Host ((T "language_ask") + " (Deutsch, English, $Fr, $Es, ...) [$d]")
+        $a = Read-Host ((T "language_ask") + " (Deutsch, $Fr, Italiano, English, $Es, ...) [$d]")
         if ($a) { $Language = $a } else { $Language = $d }
     }
 }
-$Language = LangName $Language   # "de" or "German" becomes Deutsch: the page knows the four by these names
+$Language = LangName $Language   # "de" or "German" becomes Deutsch: the page knows the five by these names
 Speak $Language                  # from here on in the chosen language
 Write-Host (T "language_is" @{language = $Language})
 
 # ---- the image: the box, built once and shipped. Nothing is built on this computer.
 Say (T "step_image")
+# An update: another version is installed here. The person reads first, and again at the end, that what is theirs stays.
+$installed = ""
+$vf = Join-Path $AppDir "VERSION"
+if (Test-Path $vf) { $installed = ([IO.File]::ReadAllText($vf)).Trim() }
+$Update = ((-not $Anew) -and (Test-Path (Join-Path $AppDir ".env")) -and ($installed -ne $Version))
+if ($Anew) { Write-Host (T "starts_anew") }
+if ($Update) { Write-Host (T "update_keeps") }
 # Which image: the one for this computer's kind. An ARM computer takes the image for Intel and AMD when this
 # version has no other; Docker then runs it through its translation ($Platform goes into .env for compose.yml).
 # The installer says nothing about it.
@@ -433,10 +460,7 @@ if (ImageFits) {
 $LinkFile = ""
 $desk = [Environment]::GetFolderPath("Desktop")
 if ($desk) { $LinkFile = Join-Path $desk "Denmates.lnk" }
-$installed = ""
-$vf = Join-Path $AppDir "VERSION"
-if (Test-Path $vf) { $installed = ([IO.File]::ReadAllText($vf)).Trim() }
-if ((-not $Took) -and (-not $Asked) -and ($installed -eq $Version) -and (Test-Path (Join-Path $AppDir "compose.yml")) -and $LinkFile -and (Test-Path -LiteralPath $LinkFile)) {
+if ((-not $Took) -and (-not $Asked) -and (-not $Anew) -and ($installed -eq $Version) -and (Test-Path (Join-Path $AppDir "compose.yml")) -and $LinkFile -and (Test-Path -LiteralPath $LinkFile)) {
     $oldPort = OldEnv "DEN_PORT"
     $running = docker inspect --format '{{.State.Running}}' den-box 2>$null
     $boxImage = docker inspect --format '{{.Config.Image}}' den-box 2>$null
@@ -454,6 +478,34 @@ if ($Port -eq 0) { $p = OldEnv "DEN_PORT"; if ($p) { $Port = [int]$p } }
 if ($Port -eq 0) {
     $Port = 7300
     while ((Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) -and $Port -lt 7400) { $Port++ }
+}
+$Aside = ""
+if ($Anew) {
+    # Start anew: the Mates' folder is put aside under a name with today's date, and what the box keeps for itself
+    # (sign-ins, keys, settings, its place in Tailscale) goes with its volume. The folder comes first: when it cannot
+    # be renamed, the box is started again and everything is as it was. Nothing in the folder is deleted.
+    cmd /c "docker stop den-box >nul 2>&1"
+    if (@(Get-ChildItem -LiteralPath $Folder -Force -ErrorAction SilentlyContinue).Count -gt 0) {
+        $whole  = $Folder.TrimEnd([char[]]"\/")
+        $parent = Split-Path -Parent $whole
+        $name   = (Split-Path -Leaf $whole) + "-" + (Get-Date -Format "yyyy-MM-dd")
+        $free   = $name
+        $i = 2
+        while (Test-Path -LiteralPath (Join-Path $parent $free)) { $free = "$name-$i"; $i++ }
+        try {
+            Rename-Item -LiteralPath $whole -NewName $free -ErrorAction Stop
+            $Aside = Join-Path $parent $free
+        } catch {
+            cmd /c "docker start den-box >nul 2>&1"
+            Write-Host (T "not_aside" @{folder = $Folder})
+            Write-Host (T "again")
+            exit 1
+        }
+    }
+    cmd /c "docker rm -f den-box >nul 2>&1"
+    cmd /c "docker volume rm den-box-home >nul 2>&1"
+    cmd /c "docker volume inspect den-box-home >nul 2>&1"
+    if ($LASTEXITCODE -eq 0) { Write-Host (T "signins_stay") }
 }
 New-Item -ItemType Directory -Force -Path $Folder, $AppDir | Out-Null
 # A program folder from before 0.2.0 holds a folder "image", from which that installer built the box. Windows
@@ -539,6 +591,7 @@ Start-Process "http://localhost:DEN_PORT"
 [IO.File]::WriteAllText((Join-Path $AppDir "den-open.ps1"), $open.Replace("DEN_PORT", "$Port"), [Text.Encoding]::ASCII)
 Write-Host (T "program_in" @{dir = $AppDir})
 Write-Host (T "mates_in" @{folder = $Folder})
+if ($Aside) { Write-Host (T "put_aside" @{folder = $Aside}) }
 if ($TimeZone) { Write-Host (T "zone_is" @{zone = $TimeZone}) } else { Write-Host (T "zone_unknown") }
 
 Say (T "step_start" @{version = $Version})
@@ -619,6 +672,6 @@ if ($LinkFile) {
 Write-Host ""
 Write-Host (T "running" @{url = $Url})
 if ($made) { Write-Host (T "shortcut_added") } else { Write-Host (T "shortcut_none" @{url = $Url}) }
-Write-Host (T "first_start")
+if ($Update) { Write-Host (T "update_done" @{version = $Version}) } else { Write-Host (T "first_start") }
 Write-Host (T "remove_how" @{dir = $AppDir})
 if (-not $NoOpen) { Start-Process $Url }

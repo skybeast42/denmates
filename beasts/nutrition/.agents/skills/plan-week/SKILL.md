@@ -17,7 +17,7 @@ description: Plan the household's meals for some days or a week, with amounts, r
    dinners.
 4. Write `week.json` into the week's folder in exactly the shape of `ref/week.example.json` (copy that file and
    change it; its dishes, its names and its shop only show the shape, draft your own). `"language"` is `de`,
-   `en`, `fr` or `es`. Fill a field only with what the person said, and leave out the ones they said nothing
+   `en`, `fr`, `es` or `it`. Fill a field only with what the person said, and leave out the ones they said nothing
    about: guests at a meal (`guests`), someone who is away (`away`), a day on which nobody cooks (`off`), what
    is in the house (`at_home`), things to buy that belong to no dish (`also_buy`), the shop and the order of
    its aisles (`shop`), pack sizes (`packs`). `ref/inputs.md` says how each is written. Do not change the tools

@@ -36,6 +36,7 @@ h1 svg{display:block;width:36px;height:36px}
 nav{display:flex;flex-wrap:wrap;gap:2px;margin:0 -10px}
 nav a{display:flex;align-items:center;min-height:44px;padding:0 10px;border-radius:10px;color:var(--ink-2);font-size:.92rem;font-weight:600;text-decoration:none}
 nav a:hover{background:var(--inset);color:var(--ink)}
+@media (max-width:430px){nav{margin:0 -6px}nav a{padding:0 6px}}   /* the five languages in one row on a phone */
 
 section{padding:32px 0 48px;border-top:1px solid var(--line)}
 h2{margin:0 0 14px;color:var(--ink-2);font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
@@ -69,8 +70,9 @@ p a{overflow-wrap:anywhere}
 <h1><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="14" fill="#b4572e"/><path d="M12 34 32 15l20 19v15a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z" fill="#fffdf9"/><path d="M25 52V40a7 7 0 0 1 14 0v12z" fill="#2b2622"/><circle cx="29" cy="41" r="1.6" fill="#fffdf9"/><circle cx="35" cy="41" r="1.6" fill="#fffdf9"/></svg>Denmates</h1>
 <nav>
 <a href="#de" lang="de">Deutsch</a>
-<a href="#en" lang="en">English</a>
 <a href="#fr" lang="fr">Français</a>
+<a href="#it" lang="it">Italiano</a>
+<a href="#en" lang="en">English</a>
 <a href="#es" lang="es">Español</a>
 </nav>
 </header>
@@ -117,47 +119,6 @@ p a{overflow-wrap:anywhere}
 <p class="small">Datenschutz: Diese Seite setzt keine Cookies, betreibt keine Webanalyse und sammelt selbst nichts. Damit sie bei dir ankommt, läuft jeder Abruf (deine IP-Adresse, die Zeit, die Datei) durch das Netz von Cloudflare, Inc. (USA) und erreicht den Webserver von SkyBeast in der Schweiz; beide können ihn in ihren technischen Protokollen festhalten, für Betrieb und Sicherheit. Cloudflare gibt an, nach dem Swiss-U.S. Data Privacy Framework zertifiziert zu sein und sonst Standardvertragsklauseln zu verwenden.</p>
 </section>
 
-<section id="en" lang="en">
-<h2>English</h2>
-<p class="lead">In Denmates, AI helpers called Mates live on your own computer. You write to them in your browser, and what a Mate knows and makes lies as files in a folder of yours.</p>
-<p class="about">This is version @@VERSION@@, an early version for trying out. Denmates is free and open source, under the AGPL. It comes as is, without warranty.</p>
-<h3>Download</h3>
-<ul class="get">
-<li><a href="@@FILE_WINDOWS@@"><b>Windows</b> <span class="file">@@FILE_WINDOWS@@</span> <span class="size">@@SIZE_WINDOWS@@&nbsp;MB</span></a></li>
-<li><a href="@@FILE_MACOS@@"><b>macOS</b> <span class="file">@@FILE_MACOS@@</span> <span class="size">@@SIZE_MACOS@@&nbsp;MB</span></a></li>
-<li><a href="@@FILE_LINUX@@"><b>Linux</b> <span class="file">@@FILE_LINUX@@</span> <span class="size">@@SIZE_LINUX@@&nbsp;MB</span></a></li>
-</ul>
-<h3>Install</h3>
-<p>Unpack the file. You get a folder named "den".</p>
-<h4>Windows</h4>
-<ol>
-<li>Right-click the zip file and choose "Extract All".</li>
-<li>Open the new folder "den". Double click <code>install-windows.bat</code>.</li>
-<li>Windows shows a blue window "Windows protected your PC"? Click "More info" there, then "Run anyway".</li>
-</ol>
-<h4>macOS</h4>
-<ol>
-<li>Open the folder "den". Double click <code>install-macos.command</code>.</li>
-<li>macOS does not open the file? Do not move it to the Trash when macOS offers that. Open System Settings, then "Privacy &amp; Security". Further down is a line about <code>install-macos.command</code>. Click "Open Anyway" there.</li>
-</ol>
-<h4>Linux</h4>
-<ol>
-<li>Open the folder "den" in a terminal.</li>
-<li>Type: <code>bash install-linux.sh</code></li>
-</ol>
-<p>The installer asks for your language. Then it loads Denmates into Docker, starts it and opens its page. This takes a few minutes. At the first start Denmates fetches the AI programs from the internet. The page says when they are ready.</p>
-<h3>Docker</h3>
-<p>Denmates needs Docker, the program it runs in. The installer checks whether Docker is there. If it is missing, the installer asks you. If you say yes, on Windows and macOS it fetches Docker Desktop from Docker and installs it. On Linux it then installs Docker with Docker's own script. Otherwise it shows you where to get Docker.</p>
-<p class="docker">Docker Desktop is Docker's program, under Docker's terms. You accept them in its own window. It is free for personal use and for companies with fewer than 250 employees and less than 10 million US dollars in annual revenue. Larger companies and government bodies need a paid plan from Docker: <a href="https://docs.docker.com/subscription/desktop-license/" rel="noreferrer">https://docs.docker.com/subscription/desktop-license/</a></p>
-<p class="docker">If Docker Desktop asks you to sign in or sign up, skip that. Denmates needs no Docker account.</p>
-<p class="more">The checksums are in the file <a href="SHA256SUMS">SHA256SUMS</a>.</p>
-<p class="more">The parts made by others in Denmates and their licences are named in <a href="THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
-<p class="more">The source code of the parts made by others in the Docker image is in the file <a href="@@FILE_SOURCES@@">@@FILE_SOURCES@@</a> (@@SIZE_SOURCES@@&nbsp;MB).</p>
-<p class="more">The file <code>README.txt</code> in the folder "den" says how to update and remove Denmates.</p>
-<p class="small">Denmates is offered by SkyBeast GmbH. <a href="https://skybeast.ch/impressum">Legal notice</a> · <a href="https://skybeast.ch/datenschutz">Privacy</a></p>
-<p class="small">Privacy: this page sets no cookies, runs no analytics and collects nothing itself. To deliver it, each request (your IP address, the time, the file) passes through the network of Cloudflare, Inc. (USA) and reaches SkyBeast's web server in Switzerland; both may keep it in their technical logs for operation and security. Cloudflare states that it is certified under the Swiss-U.S. Data Privacy Framework and otherwise uses standard contractual clauses.</p>
-</section>
-
 <section id="fr" lang="fr">
 <h2>Français</h2>
 <p class="lead">Dans Denmates, des assistants IA vivent sur votre propre ordinateur&nbsp;: les Mates. Vous leur écrivez dans votre navigateur, et ce qu'un Mate sait et produit se trouve chez vous, en fichiers, dans un dossier.</p>
@@ -197,6 +158,88 @@ p a{overflow-wrap:anywhere}
 <p class="more">Le fichier <code>README.txt</code> du dossier «&nbsp;den&nbsp;» dit comment mettre à jour et supprimer Denmates.</p>
 <p class="small">Denmates est proposé par SkyBeast GmbH. <a href="https://skybeast.ch/impressum">Mentions légales</a> · <a href="https://skybeast.ch/datenschutz">Protection des données</a></p>
 <p class="small">Protection des données&nbsp;: cette page ne dépose aucun cookie, ne fait aucune mesure d'audience et ne collecte rien elle-même. Pour qu'elle vous parvienne, chaque requête (votre adresse IP, l'heure, le fichier) passe par le réseau de Cloudflare, Inc. (États-Unis) et arrive au serveur web de SkyBeast en Suisse&nbsp;; tous deux peuvent la conserver dans leurs journaux techniques, pour l'exploitation et la sécurité. Cloudflare déclare être certifié au titre du Swiss-U.S. Data Privacy Framework et utiliser, pour le reste, des clauses contractuelles types.</p>
+</section>
+
+<section id="it" lang="it">
+<h2>Italiano</h2>
+<p class="lead">In Denmates vivono aiutanti IA sul tuo computer: i Mates. Scrivi loro dal browser, e quello che un Mate sa e fa resta da te, in file, dentro una cartella.</p>
+<p class="about">Questa è la versione @@VERSION@@, una versione ancora giovane, da provare. Denmates è gratuito e open source, con licenza AGPL. Viene fornito così com'è, senza garanzia.</p>
+<h3>Scaricare</h3>
+<ul class="get">
+<li><a href="@@FILE_WINDOWS@@"><b>Windows</b> <span class="file">@@FILE_WINDOWS@@</span> <span class="size">@@SIZE_WINDOWS@@&nbsp;MB</span></a></li>
+<li><a href="@@FILE_MACOS@@"><b>macOS</b> <span class="file">@@FILE_MACOS@@</span> <span class="size">@@SIZE_MACOS@@&nbsp;MB</span></a></li>
+<li><a href="@@FILE_LINUX@@"><b>Linux</b> <span class="file">@@FILE_LINUX@@</span> <span class="size">@@SIZE_LINUX@@&nbsp;MB</span></a></li>
+</ul>
+<h3>Installare</h3>
+<p>Estrai il file. Ottieni la cartella «den».</p>
+<h4>Windows</h4>
+<ol>
+<li>Clic destro sul file zip, poi «Estrai tutto».</li>
+<li>Apri la nuova cartella «den». Doppio clic su <code>install-windows.bat</code>.</li>
+<li>Windows mostra una finestra blu e non avvia il file? Fai clic su «Ulteriori informazioni», poi su «Esegui comunque».</li>
+</ol>
+<h4>macOS</h4>
+<ol>
+<li>Apri la cartella «den». Doppio clic su <code>install-macos.command</code>.</li>
+<li>macOS non apre il file? Non spostarlo nel Cestino, se macOS te lo propone. Apri Impostazioni di Sistema, poi «Privacy e sicurezza». Più in basso c'è una riga su <code>install-macos.command</code>. Fai clic su «Apri comunque».</li>
+</ol>
+<h4>Linux</h4>
+<ol>
+<li>Apri la cartella «den» in un terminale.</li>
+<li>Scrivi: <code>bash install-linux.sh</code></li>
+</ol>
+<p>Il programma di installazione ti chiede la lingua. Poi carica Denmates in Docker, lo avvia e apre la sua pagina. Ci vuole qualche minuto. Al primo avvio Denmates prende i programmi IA da internet. La pagina dice quando sono pronti.</p>
+<h3>Docker</h3>
+<p>Denmates ha bisogno di Docker, il programma in cui gira. Il programma di installazione controlla se Docker c'è. Se manca, ti chiede se installarlo. Se dici di sì, su Windows e macOS scarica Docker Desktop da Docker e lo installa. Su Linux installa Docker con lo script di Docker. Se dici di no, ti mostra dove trovare Docker.</p>
+<p class="docker">Docker Desktop è un programma di Docker. Valgono le condizioni di Docker: le accetti nella sua finestra. È gratuito per uso personale e per le aziende con meno di 250 dipendenti e meno di 10 milioni di dollari USA di fatturato annuo. Alle aziende più grandi e agli enti pubblici serve un abbonamento a pagamento di Docker: <a href="https://docs.docker.com/subscription/desktop-license/" rel="noreferrer">https://docs.docker.com/subscription/desktop-license/</a></p>
+<p class="docker">Se Docker Desktop ti chiede di accedere o di creare un account, salta quel passo. Denmates non ha bisogno di un account Docker.</p>
+<p class="more">Le somme di controllo sono nel file <a href="SHA256SUMS">SHA256SUMS</a>.</p>
+<p class="more">Le parti di Denmates fatte da altri e le loro licenze sono elencate in <a href="THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
+<p class="more">Il codice sorgente delle parti fatte da altri nell'immagine Docker è nel file <a href="@@FILE_SOURCES@@">@@FILE_SOURCES@@</a> (@@SIZE_SOURCES@@&nbsp;MB).</p>
+<p class="more">Il file <code>README.txt</code> nella cartella «den» dice come aggiornare e togliere Denmates.</p>
+<p class="small">Denmates è offerto da SkyBeast GmbH. <a href="https://skybeast.ch/impressum">Note legali</a> · <a href="https://skybeast.ch/datenschutz">Privacy</a></p>
+<p class="small">Privacy: questa pagina non usa cookie, non fa analisi delle visite e di suo non raccoglie niente. Perché la pagina arrivi da te, ogni richiesta (il tuo indirizzo IP, l'ora, il file) passa dalla rete di Cloudflare, Inc. (USA) e raggiunge il server web di SkyBeast in Svizzera; entrambi possono conservarla nei loro registri tecnici, per il funzionamento e la sicurezza. Cloudflare dichiara di essere certificata secondo lo Swiss-U.S. Data Privacy Framework e di usare, per il resto, clausole contrattuali tipo.</p>
+</section>
+
+<section id="en" lang="en">
+<h2>English</h2>
+<p class="lead">In Denmates, AI helpers called Mates live on your own computer. You write to them in your browser, and what a Mate knows and makes lies as files in a folder of yours.</p>
+<p class="about">This is version @@VERSION@@, an early version for trying out. Denmates is free and open source, under the AGPL. It comes as is, without warranty.</p>
+<h3>Download</h3>
+<ul class="get">
+<li><a href="@@FILE_WINDOWS@@"><b>Windows</b> <span class="file">@@FILE_WINDOWS@@</span> <span class="size">@@SIZE_WINDOWS@@&nbsp;MB</span></a></li>
+<li><a href="@@FILE_MACOS@@"><b>macOS</b> <span class="file">@@FILE_MACOS@@</span> <span class="size">@@SIZE_MACOS@@&nbsp;MB</span></a></li>
+<li><a href="@@FILE_LINUX@@"><b>Linux</b> <span class="file">@@FILE_LINUX@@</span> <span class="size">@@SIZE_LINUX@@&nbsp;MB</span></a></li>
+</ul>
+<h3>Install</h3>
+<p>Unpack the file. You get a folder named "den".</p>
+<h4>Windows</h4>
+<ol>
+<li>Right-click the zip file and choose "Extract All".</li>
+<li>Open the new folder "den". Double click <code>install-windows.bat</code>.</li>
+<li>Windows shows a blue window "Windows protected your PC"? Click "More info" there, then "Run anyway".</li>
+</ol>
+<h4>macOS</h4>
+<ol>
+<li>Open the folder "den". Double click <code>install-macos.command</code>.</li>
+<li>macOS does not open the file? Do not move it to the Trash when macOS offers that. Open System Settings, then "Privacy &amp; Security". Further down is a line about <code>install-macos.command</code>. Click "Open Anyway" there.</li>
+</ol>
+<h4>Linux</h4>
+<ol>
+<li>Open the folder "den" in a terminal.</li>
+<li>Type: <code>bash install-linux.sh</code></li>
+</ol>
+<p>The installer asks for your language. Then it loads Denmates into Docker, starts it and opens its page. This takes a few minutes. At the first start Denmates fetches the AI programs from the internet. The page says when they are ready.</p>
+<h3>Docker</h3>
+<p>Denmates needs Docker, the program it runs in. The installer checks whether Docker is there. If it is missing, the installer asks you. If you say yes, on Windows and macOS it fetches Docker Desktop from Docker and installs it. On Linux it then installs Docker with Docker's own script. Otherwise it shows you where to get Docker.</p>
+<p class="docker">Docker Desktop is Docker's program, under Docker's terms. You accept them in its own window. It is free for personal use and for companies with fewer than 250 employees and less than 10 million US dollars in annual revenue. Larger companies and government bodies need a paid plan from Docker: <a href="https://docs.docker.com/subscription/desktop-license/" rel="noreferrer">https://docs.docker.com/subscription/desktop-license/</a></p>
+<p class="docker">If Docker Desktop asks you to sign in or sign up, skip that. Denmates needs no Docker account.</p>
+<p class="more">The checksums are in the file <a href="SHA256SUMS">SHA256SUMS</a>.</p>
+<p class="more">The parts made by others in Denmates and their licences are named in <a href="THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
+<p class="more">The source code of the parts made by others in the Docker image is in the file <a href="@@FILE_SOURCES@@">@@FILE_SOURCES@@</a> (@@SIZE_SOURCES@@&nbsp;MB).</p>
+<p class="more">The file <code>README.txt</code> in the folder "den" says how to update and remove Denmates.</p>
+<p class="small">Denmates is offered by SkyBeast GmbH. <a href="https://skybeast.ch/impressum">Legal notice</a> · <a href="https://skybeast.ch/datenschutz">Privacy</a></p>
+<p class="small">Privacy: this page sets no cookies, runs no analytics and collects nothing itself. To deliver it, each request (your IP address, the time, the file) passes through the network of Cloudflare, Inc. (USA) and reaches SkyBeast's web server in Switzerland; both may keep it in their technical logs for operation and security. Cloudflare states that it is certified under the Swiss-U.S. Data Privacy Framework and otherwise uses standard contractual clauses.</p>
 </section>
 
 <section id="es" lang="es">

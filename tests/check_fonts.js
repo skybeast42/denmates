@@ -3,9 +3,9 @@
 // 1. Every font rule of the page names one file under /fonts/. The file is in the folder fonts/ beside the page,
 //    no font file there is left unused, each family's licence text (SIL Open Font License 1.1) lies beside it,
 //    and no address in the page leads to another host.
-// 2. Every character of every text in the table D, in all four languages, as written and in capitals, is in every
-//    one of these files, so also in each font that draws it. So are the letters and marks of German, English,
-//    French and Spanish, the digits and the signs the page writes itself.
+// 2. Every character of every text in the table D, in all five languages, as written and in capitals, is in every
+//    one of these files, so also in each font that draws it. So are the letters and marks of German, French,
+//    Italian, English and Spanish, the digits and the signs the page writes itself.
 // 3. The files together stay under 400 kB.
 // Needs nothing but node: it reads the list of characters (cmap) out of each woff2 file itself.
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
@@ -97,7 +97,7 @@ const want = (text, where) => { for (const ch of text) if (ch >= " " && !need.ha
 for (const l of Object.keys(D)) for (const [k, v] of Object.entries(D[l])) { const plain = v.replace(/<[^>]+>/g, ""); want(plain, l + " " + k); want(plain.toUpperCase(), l + " " + k + " in capitals"); }
 let ascii = ""; for (let c = 0x20; c < 0x7F; c++) ascii += String.fromCharCode(c);
 want(ascii, "plain letters, digits and marks");
-want("ÄÖÜäöüß ÀÂÆÇÈÉÊËÎÏÔŒÙÛÜŸàâæçèéêëîïôœùûüÿ ÁÉÍÑÓÚÜáéíñóúü¿¡ «»„“”‘’‚‹›…·", "the letters and marks of the four languages");
+want("ÄÖÜäöüß ÀÂÆÇÈÉÊËÎÏÔŒÙÛÜŸàâæçèéêëîïôœùûüÿ ÌÒìò ÁÉÍÑÓÚÜáéíñóúü¿¡ «»„“”‘’‚‹›…·", "the letters and marks of the five languages");
 want("€£¥$¢°×÷±−• ", "signs the page or a browser writes (money, minus, the hard space)");
 let total = 0;
 for (const f of files) {

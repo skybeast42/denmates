@@ -43,7 +43,7 @@ WEIGHTS = {"protein_g": (8.0, 0.02), "kcal": (4.0, 4.0), "carbs_g": (1.0, 1.0), 
 PULL = 0.5  # how strongly each ingredient is pulled towards its usual amount
 PROTEIN_HIGH = 4.0  # protein counts as "high" only above this many times the target
 MACROS = ("kcal", "protein_g", "carbs_g", "fat_g")
-AISLES = pages.AISLES  # the shop's aisles in the usual walking order, named in four languages
+AISLES = pages.AISLES  # the shop's aisles in the usual walking order, named in five languages
 
 # Amounts a person can cook and buy. A recipe names whole pieces; a piece of HALVES_FROM grams or more (a potato,
 # a zucchini) may be cut in half, a lighter one (an egg, a carrot) may not. Where whole pieces would change the
@@ -55,14 +55,14 @@ VEG_MAX = 3  # one vegetable (kind "veg") in more dinners of a week than this is
 # aisle meat_fish and its only rows of kind "protein" are these:
 MEATLESS = {"egg_whole", "tofu_firm"}
 PANTRY = {"salt", "black_pepper"}  # a step may name these without the dish listing them
-ENOUGH = {"enough", "plenty", "yes", "genug", "reichlich", "ja", "assez", "oui", "suficiente", "bastante", "si", "sí"}
+ENOUGH = {"enough", "plenty", "yes", "genug", "reichlich", "ja", "assez", "oui", "suficiente", "bastante", "si", "sí", "abbastanza", "basta", "sì"}
 # words of an English catalog name that say nothing about which food it is
 EN_SKIP = {"whole", "sweet", "green", "ground", "bell", "black", "greek", "cheese", "sauce", "powder", "juice",
            "breast", "thigh", "with", "from"}
-DAYS = (("montag", "monday", "lundi", "lunes"), ("dienstag", "tuesday", "mardi", "martes"),
-        ("mittwoch", "wednesday", "mercredi", "miércoles", "miercoles"), ("donnerstag", "thursday", "jeudi", "jueves"),
-        ("freitag", "friday", "vendredi", "viernes"), ("samstag", "sonnabend", "saturday", "samedi", "sábado", "sabado"),
-        ("sonntag", "sunday", "dimanche", "domingo"))
+DAYS = (("montag", "monday", "lundi", "lunes", "lunedì", "lunedi"), ("dienstag", "tuesday", "mardi", "martes", "martedì", "martedi"),
+        ("mittwoch", "wednesday", "mercredi", "miércoles", "miercoles", "mercoledì", "mercoledi"), ("donnerstag", "thursday", "jeudi", "jueves", "giovedì", "giovedi"),
+        ("freitag", "friday", "vendredi", "viernes", "venerdì", "venerdi"), ("samstag", "sonnabend", "saturday", "samedi", "sábado", "sabado", "sabato"),
+        ("sonntag", "sunday", "dimanche", "domingo", "domenica"))
 
 
 def stop(msg):
@@ -374,7 +374,7 @@ def main():
         it["words"] = words_of(it)
     check_week(week, cat)
     notes = []  # what the Mate should know about its inputs; they go into check.md
-    lang = pages.lang_of(week.get("language", "de"))  # de, en, fr or es
+    lang = pages.lang_of(week.get("language", "de"))  # de, en, fr, es or it
     name = lambda it: it["name_de"] if lang == "de" else it["name_en"]  # the catalog names things in two languages
     day = {k: float(v) for k, v in {**REFERENCE, **(week.get("targets_per_day") or {})}.items() if k in REFERENCE}
     share_of_day = float(week.get("meal_share", 0.35))  # the part of the day this meal covers

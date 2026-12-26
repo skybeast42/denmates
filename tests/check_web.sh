@@ -10,7 +10,7 @@
 #   and the company's legal notice and privacy page. Every other link points to a file lying beside the page,
 #   which is there, or to a place in the page, which is there.
 #   No gap of the template is left open (a gap is a name between two pairs of at signs).
-#   The four languages stand in the order de, en, fr, es, each as <section id="de" ...>, with a row of links to
+#   The five languages stand in the order de, fr, it, en, es, each as <section id="de" ...>, with a row of links to
 #   them on top. Each has the same parts in the same order: the same number of download links, of steps per
 #   system and of paragraphs, and the same links.
 #   The archives the page names are the three in the folder, of one version, the source code beside them is of
@@ -30,7 +30,7 @@ legal_page="https://skybeast.ch/impressum"
 privacy_page="https://skybeast.ch/datenschutz"
 company="SkyBeast"
 mail="info@skybeast.ch"
-langs="de en fr es"
+langs="de fr it en es"
 p=0
 ok()   { echo "ok: $*"; }
 bad()  { echo "PROBLEM: $*"; p=$((p + 1)); }
@@ -165,7 +165,7 @@ else
   if [ "$sums_ok" = 1 ]; then ok "SHA256SUMS lists the $(grep -c . "$sums") packed files, and sha256sum -c passes for each"; fi
 fi
 
-# ---- the four languages: the same parts in the same order
+# ---- the five languages: the same parts in the same order
 # section <id>: what stands between <section id="<id>" ...> and its </section>
 section() {
   local s="$flat"
@@ -189,13 +189,13 @@ steps() {
 }
 lang_ok=1
 order="$(printf '%s\n' "$flat" | grep -o -E '<section id="[^"]*"' | sed -E 's/.*id="([^"]*)"$/\1/' | tr '\n' ' ')"
-if [ "${order% }" != "$langs" ] || [ "$(printf '%s\n' "$flat" | grep -o -i -E '<section([[:space:]>]|$)' | wc -l)" != 4 ]; then
-  bad "the page should hold four parts, <section id=\"..\"> for $langs in this order. It holds: ${order% }"; lang_ok=0
+if [ "${order% }" != "$langs" ] || [ "$(printf '%s\n' "$flat" | grep -o -i -E '<section([[:space:]>]|$)' | wc -l)" != 5 ]; then
+  bad "the page should hold five parts, <section id=\"..\"> for $langs in this order. It holds: ${order% }"; lang_ok=0
 fi
 before="${flat%%"<section"*}"
 top="$(printf '%s\n' "$before" | links)"
-if [ "${top% }" != "#de #en #fr #es" ]; then
-  bad "the row of links on top should lead to #de #en #fr #es in this order. It leads to: ${top% }"; lang_ok=0
+if [ "${top% }" != "#de #fr #it #en #es" ]; then
+  bad "the row of links on top should lead to #de #fr #it #en #es in this order. It leads to: ${top% }"; lang_ok=0
 fi
 first=""
 for l in $langs; do

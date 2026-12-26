@@ -21,6 +21,8 @@ TEXT = {
            "Ce n'est pas un code PIN de 4 à 6 chiffres. Rien n'a été changé.", "Les deux ne sont pas les mêmes. Rien n'a été changé.", "C'est fait. {name} se connecte avec le nouveau code PIN, sur chaque appareil."),
     "es": ("En esta caja no hay familia, así que tampoco hay PIN.", "Un PIN nuevo para {name}, de 4 a 6 cifras: ", "Otra vez: ",
            "Eso no es un PIN de 4 a 6 cifras. No se ha cambiado nada.", "Los dos no son iguales. No se ha cambiado nada.", "Listo. {name} entra con el PIN nuevo, en cada dispositivo."),
+    "it": ("In questa scatola non c'è una famiglia, quindi non c'è nemmeno un PIN.", "Un nuovo PIN per {name}, da 4 a 6 cifre: ", "Ancora una volta: ",
+           "Questo non è un PIN da 4 a 6 cifre. Non è cambiato niente.", "I due PIN non sono uguali. Non è cambiato niente.", "Fatto. {name} accede con il nuovo PIN, su ogni dispositivo."),
 }
 
 

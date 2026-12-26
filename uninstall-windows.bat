@@ -3,7 +3,7 @@ rem Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 rem Remove Denmates from this computer: double click this file.
 rem It runs the PowerShell part in the folder "install" beside it, which says what it removes and what it leaves.
 rem The folder of your Mates (DENMATES) is never deleted.
-rem The one text here comes in the computer's language (in all four when Windows does not tell its language).
+rem The one text here comes in the computer's language (in all five when Windows does not tell its language).
 rem Plain ASCII, as in install-windows.bat: without special letters.
 set "DENHERE=%~dp0"
 if not exist "%DENHERE%install\uninstall-windows.ps1" goto :incomplete
@@ -19,14 +19,16 @@ if not defined DENLANG goto :say_all
 set "DENSAY=en"
 if /i "%DENLANG:~0,2%"=="de" set "DENSAY=de"
 if /i "%DENLANG:~0,2%"=="fr" set "DENSAY=fr"
+if /i "%DENLANG:~0,2%"=="it" set "DENSAY=it"
 if /i "%DENLANG:~0,2%"=="es" set "DENSAY=es"
 call :say_%DENSAY%
 goto :done
 
 :say_all
-call :say_en
 call :say_de
 call :say_fr
+call :say_it
+call :say_en
 call :say_es
 
 :done
@@ -45,6 +47,11 @@ goto :eof
 
 :say_fr
 echo  Il manque une partie du dossier "install". Lancez uninstall-windows.bat dans le dossier extrait du fichier zip.
+echo.
+goto :eof
+
+:say_it
+echo  Manca una parte della cartella "install" accanto a questo file. Avvia uninstall-windows.bat nella cartella estratta.
 echo.
 goto :eof
 

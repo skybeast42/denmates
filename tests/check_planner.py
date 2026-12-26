@@ -293,18 +293,23 @@ def part_3():
     langs = {}
     for code, words in (("en", ("Week plan", "2 dinners", "Shop: Markthalle", "vegetarian", "No cooking", "1 can", "Already at home", "3 cloves")),
                         ("fr", ("Menu de la semaine", "2 dîners", "Magasin : Markthalle", "végétarien", "On ne cuisine pas", "1 boîte", "Déjà à la maison", "3 gousses")),
-                        ("es", ("Menú de la semana", "2 cenas", "Tienda: Markthalle", "vegetariano", "No se cocina", "1 lata", "Ya en casa", "3 dientes"))):
+                        ("es", ("Menú de la semana", "2 cenas", "Tienda: Markthalle", "vegetariano", "No se cocina", "1 lata", "Ya en casa", "3 dientes")),
+                        ("it", ("Menu della settimana", "2 cene", "Negozio: Markthalle", "vegetariano", "Non si cucina", "1 barattolo", "Già in casa", "3 spicchi"))):
         d, r, _ = run(f"2026-12-28_week-{code}", {**example, "language": code})
         got = "".join(text(d, f) for f in ("index.html", "recipe-1.html", "shopping.html")) if r.returncode == 0 else ""
         langs[code] = f'<html lang="{code}">' in got and all(w in got for w in words)
-    ok(all(langs.values()), "the example in English, French and Spanish: the pages' own words are in that language (" + ", ".join(k for k, v in langs.items() if v) + ")")
+    ok(all(langs.values()), "the example in English, French, Spanish and Italian: the pages' own words are in that language (" + ", ".join(k for k, v in langs.items() if v) + ")")
     sys.path.insert(0, str(mate / "tools"))
     sys.dont_write_bytecode = True
     import pages  # noqa: E402  (the planner's own)
     keys = {code: set(t) for code, t in pages.TEXT.items()}
-    ok(set(keys) == {"de", "en", "fr", "es"} and all(k == keys["de"] for k in keys.values()) and all(len(a) == 4 for a in pages.AISLES.values())
-       and all(set(u) == {"de", "en", "fr", "es"} for u in pages.UNITS),
-       f'every text of the pages exists in four languages ({len(keys["de"])} keys, {len(pages.AISLES)} aisles, {len(pages.UNITS)} words for pieces and packs)')
+    ok(set(keys) == {"de", "en", "fr", "es", "it"} and all(k == keys["de"] for k in keys.values()) and all(len(a) == 5 for a in pages.AISLES.values())
+       and all(set(u) == {"de", "en", "fr", "es", "it"} for u in pages.UNITS),
+       f'every text of the pages exists in five languages ({len(keys["de"])} keys, {len(pages.AISLES)} aisles, {len(pages.UNITS)} words for pieces and packs)')
+    week = lambda a, b: pages.span_of({"week_of": a, "meals": [{"date": a}, {"date": b}]}, "it")
+    ok((week("2027-01-04", "2027-01-10"), week("2027-01-08", "2027-01-11"), week("2027-03-01", "2027-03-08"), week("2026-12-28", "2027-01-03"), week("2027-02-11", "2027-02-11"), week("2027-02-18", "2027-02-18"))
+       == ("Dal 4 al 10 gennaio 2027", "Dall'8 all'11 gennaio 2027", "Dal 1º all'8 marzo 2027", "Dal 28 dicembre 2026 al 3 gennaio 2027", "Settimana dell'11 febbraio 2027", "Settimana del 18 febbraio 2027"),
+       "Italian dates read as an Italian writes them, also before 8 and 11 and on the first of a month")
 
 
 def part_4():

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
-# Does the box keep a family's persons apart? (ticket 29, row 4; server/keeper.py and "a family" in server/den.py.) Needs Docker and the internet.
+# Does the box keep a family's persons apart, and does it hold among their Mates what is set for them: who writes to whom, how much a day, on what,
+# new Mates, what each knows? (ticket 29, rows 3 to 5; server/keeper.py, and in server/den.py "a family" and "the Mates among themselves".) Needs
+# Docker and the internet. All six boxes take about half an hour; what needs no run of its own is tried by tests/check_mates.py in seconds.
 #   bash tests/check_family.sh den-box:0.5.0 [names]        names: one step linux windows mac none; without names: all six
 # It starts throwaway boxes with stand-ins for the three programs, which do what their task says, and tries to break each point from
 # inside a Mate's run, as another user of the box, and at the keeper's door. What must be refused is first done where it must succeed:
@@ -130,14 +132,14 @@ while '"busy": true' not in web("/api/state")[1] and time.time() - t0 < 20: time
 busy = subprocess.run(["pgrep", "-u", "den", "-xf", "sleep 330"], capture_output=True, text=True).stdout.split()
 r = web("/api/family/add", {"name": "Mia", "kind": "child", "pin": "2468", "admin": {"name": "Paul", "pin": "1357"}}, answer=True); WORD = r[2]
 ok("the step to a family, on the page, while a Mate works: its run is ended first, its message stays open", busy and r[:2] == (200, {"ok": True, "who": "p2", "left": []}) and not subprocess.run(["pgrep", "-u", "den", "-xf", "sleep 330"], capture_output=True, text=True).stdout
-   and (B / "@Family/concierge/talk/inbox/20260101T000000Z.md").exists() and not (B / "@Family/concierge/talk/outbox/20260101T000000Z.md").exists() and (B / "@Family/nutrition/AGENTS.md").is_file() and not (B / "concierge").exists() and not (B / "nutrition").exists(), (busy, r))
+   and (B / "@Paul/concierge/talk/inbox/20260101T000000Z.md").exists() and not (B / "@Paul/concierge/talk/outbox/20260101T000000Z.md").exists() and (B / "@Family/nutrition/AGENTS.md").is_file() and not (B / "concierge").exists() and not (B / "nutrition").exists(), (busy, r))
 r = web("/api/family/add", {"name": "Tom", "kind": "adult", "pin": "9753"}); ok("one more", r[0] == 200, r)
-r = web("/api/agents/@Family/concierge/settings", {"door": "mine"}); assert r[0] == 200, r
+r = web("/api/agents/@Paul/concierge/settings", {"door": "mine"}); assert r[0] == 200, r
 (H / "renew").unlink(); P = den.persons()
 t0 = time.time()
-while not (B / "@Family/concierge/talk/outbox/20260101T000000Z.md").exists() and time.time() - t0 < 40: time.sleep(0.2)
-ok("then the message is answered, in a run of the family's own user", (B / "@Family/concierge/talk/outbox/20260101T000000Z.md").exists() and (kind != "linux" or (B / "@Family/concierge/STATE.md").stat().st_uid == 52000))
-assert web("/api/agents/@Family/concierge/stop", {})[0] == 200
+while not (B / "@Paul/concierge/talk/outbox/20260101T000000Z.md").exists() and time.time() - t0 < 40: time.sleep(0.2)
+ok("then the message is answered, in a run of the admin's own user", (B / "@Paul/concierge/talk/outbox/20260101T000000Z.md").exists() and (kind != "linux" or (B / "@Paul/concierge/STATE.md").stat().st_uid == 52001))
+ok("each person has a concierge of its own", all((B / p / "concierge/AGENTS.md").is_file() and web(f"/api/agents/{p}/concierge/stop", {})[0] == 200 for p in ("@Paul", "@Mia", "@Tom")) and not (B / "@Family/concierge").exists())
 subprocess.run(["den-spawn", "nutrition", "claude", "x"], check=True, capture_output=True)
 ok("four persons, each with a folder", list(P) == ["p0", "p1", "p2", "p3"] and all((B / p["place"]).is_dir() for p in P.values()), P)
 den.give_mate("nutrition", "p2")
@@ -154,7 +156,7 @@ ok("a Mate whose name the person has already is not laid over it", not again and
 # files. Tom's are opened to everybody each time, by a run of his own: so it is the way that keeps Mia's Mate out, not the rights
 (B / "_household/about.md").chmod(0o666)
 def opened():
-    says("@Tom/finanzen", "chmod -R a+rwX /den/beasts/@Tom")
+    says("@Tom/finanzen", "chmod a+rwx /den/beasts/@Tom; chmod -R a+rwX .")
     if kind == "linux": assert (B / "@Tom").stat().st_mode & 7 == 7 and (B / "@Tom/finanzen/note").stat().st_mode & 7 == 6
 def toms(rel): return B / "@Tom/finanzen" / rel
 t = says("@Mia/schule", "cat note; echo new > mine; cat mine; id -un; pwd")
@@ -219,7 +221,7 @@ put("p2", "LEFT-OVER", "chmod 555 ~/.claude"); t = says("@Mia/schule", look); ok
 change("p1", admin=False); put("p1", "LEFT-OVER"); t = says("@Paul/mail", look); change("p1", admin=True)
 ok("nor by a person who had connections under an earlier setting", "LEFT-OVER" not in t and "oauthAccount" not in t and "OAUTH_TOKEN=PASS" in t, t)
 t = run("@Tom/finanzen", look, "opencode", model="deepseek/x")["text"]; u = run("@Tom/finanzen", look, "opencode", model="opencode/x-free")["text"]
-ok("on OpenCode a run gets the one key of its model's maker, and a free model none", "DEEPSEEK_API_KEY=KEY-deepseek" in t and "KEY-openai" not in t and "KEY-" not in u and u.endswith("end") and not re.search("PASS|RENEWS", t + u), t + u)
+ok("on OpenCode a run gets the one key of its model's maker, and a free model none; and it asks no service that another run started", "--standalone" in t and "DEEPSEEK_API_KEY=KEY-deepseek" in t and "KEY-openai" not in t and "KEY-" not in u and u.endswith("end") and not re.search("PASS|RENEWS", t + u), t + u)
 change("p3", signin="own"); put("p3", "OWN"); t = says("@Tom/finanzen", look); u = says("@Tom/finanzen", look)
 ok("a person with a sign-in of their own runs on that one, it stays, and nothing of the box's comes with it", "OWN oauthAccount" in t and "OWN oauthAccount" in u and not re.search("PASS|RENEWS|KEY-", t), t)
 change("p3", signin="box"); t = says("@Tom/finanzen", look); ok("changed back, it runs on the box's again", "OWN" not in t and "OAUTH_TOKEN=PASS" in t, t)
@@ -280,7 +282,7 @@ den.end_run("musik"); ok("when the last run has ended nothing of the person runs
 export = 'out=$(echo "$*" | sed "s/.*--output-dir \\([^ ]*\\).*/\\1/"); mkdir -p "$out"; '
 r = run("@Mia/schule", export + """echo '{"session_id": "s1"}' > "$out/export.json" """, "vibe"); ok("Vibe's record of a run is read from the person's home", r["session_id"] == "s1", r)
 r = run("@Mia/schule", export + 'ln -s /home/den/.config/den/costs.jsonl "$out/export.json"; echo end', "vibe"); ok("but not by a link laid in its place", not (den.CONF / "runs" / r["run"] / "export.json").exists() and r["text"] == "end", r)
-says("@Mia/schule", "echo x > ../AGENTS.md"); ok("a person's folder is no Mate, whatever is laid into it", (B / "@Mia/AGENTS.md").exists() and "@Mia" not in [a["name"] for a in den.agents()])
+(B / "@Mia/AGENTS.md").write_text("x"); ok("a person's folder is no Mate, whatever is laid into it", (B / "@Mia/AGENTS.md").exists() and "@Mia" not in [a["name"] for a in den.agents()])
 (B / "stray").mkdir(); (B / "stray/AGENTS.md").write_text("x"); r = run("stray", "echo ran"); ok("a Mate that belongs to nobody does not run", not r["ok"] and "no person" in r["text"], r)
 record = den.FAMILY.read_text(); den.FAMILY.write_text("{"); r = run("@Mia/schule", "echo ran"); den.FAMILY.write_text(record)
 ok("nor does one when the record of the persons cannot be read", not r["ok"] and "persons.json" in r["text"], r)
@@ -326,17 +328,20 @@ def until(what, secs=30):
     t0 = time.time()
     while not (x := what()) and time.time() - t0 < secs: time.sleep(0.2)
     return x
-def lay(script, code="", by="@Mia/nutrition", at=""):   # done by a run of `by` in the folder `at` (its own without one): a script, then a piece of Python
-    t = says(by, f"cd {B / (at or by)} && O={OUT} && {{ {script or 'true'}\n}} && python3 - <<'X' && echo laid\nimport os\n{code}\nX")
+def lay(script, code="", by="@Mia/nutrition"):   # done by a run of the Mate `by` in its folder: a script, then a piece of Python
+    t = says(by, f"O={OUT} && {{ {script or 'true'}\n}} && python3 - <<'X' && echo laid\nimport os\n{code}\nX")
     assert t.endswith("laid"), t
+def beside(script, person="@Mia"):   # in a person's folder itself, beside its Mates, where no run writes (tried first): done by the box's own user, for whatever else could have laid it there
+    r = subprocess.run(["bash", "-ec", f"O={OUT}\n{script}"], cwd=B / person, capture_output=True, text=True); assert not r.returncode, r
 def new(where, loop="false", role="real-job"):
-    by = "@Tom/finanzen" if where.startswith("@Tom") else "@Mia/nutrition"
-    lay(f"mkdir -p {B / where}/talk/inbox {B / where}/talk/outbox {B / where}/work", by=by)
-    lay(f"echo x > AGENTS.md; printf '## Job\\n\\n{role}\\n' > ROLE.md; printf 'harness = \"claude\"\\nloop = {loop}\\n' > beast.toml", by=by, at=where)
-    den.set_mate(where, {})       # a folder that a run made is no Mate before the box has it on its list
+    for d in ("talk/inbox", "talk/outbox", "work"): (B / where / d).mkdir(parents=True)
+    lay(f"echo x > AGENTS.md; printf '## Job\\n\\n{role}\\n' > ROLE.md; printf 'harness = \"claude\"\\nloop = {loop}\\n' > beast.toml", by=where)
+    den.set_mate(where, {})       # a folder is no Mate before the box has it on its list
+t = says("@Mia/nutrition", "mkdir ../selbst; echo x > ../neu; ln -s /tmp ../link; mv ../schule ../weg; rm -rf ../schule; ls ..; echo end")
+ok("beside its own folder a run lays, moves, removes and lists nothing", t.endswith("end") and not {"selbst", "neu", "link", "weg"} & set(os.listdir(B / "@Mia")) and (B / "@Mia/schule/note").exists() and "schule\n" not in t, (t, os.listdir(B / "@Mia")))
 
 # an address: two persons, each with a Mate of the same name
-lay("mkdir ../selbst; echo x > ../selbst/AGENTS.md"); ok("a folder that a run made by itself is no Mate", not mate("@Mia/selbst") and web("/api/agents/@Mia/selbst/talk")[0] == web("/m/@Mia/selbst/")[0] == 404 and mate("@Mia/nutrition")); lay("rm -r ../selbst")
+beside("mkdir selbst; echo x > selbst/AGENTS.md"); ok("a folder that a run made by itself is no Mate", not mate("@Mia/selbst") and web("/api/agents/@Mia/selbst/talk")[0] == web("/m/@Mia/selbst/")[0] == 404 and mate("@Mia/nutrition")); beside("rm -r selbst")
 new("@Tom/schule", "true", "job-of-tom"); lay("echo x > AGENTS.md; mkdir -p talk/inbox talk/outbox; for m in $(ls talk/inbox); do echo x > talk/outbox/$m; done; printf '## Job\\n\\njob-of-mia\\n' > ROLE.md", by="@Mia/schule")
 names = [a["name"] for a in state()["agents"]]
 ok("the page's state lists every person's Mates by their addresses, two of the same name each with its own", {"@Mia/schule", "@Tom/schule", "@Paul/mail", "@Mia/nutrition"} <= set(names) and not {"schule", "@Mia", "@Tom"} & set(names)
@@ -372,7 +377,7 @@ r = web("/api/agents/@Tom/neu/message", {"text": "welcome"}), web("/api/agents/@
 
 # reading, with a link in place of everything the server opens
 new("@Mia/falle"); F, A = B / "@Mia/falle", "/api/agents/@Mia/falle"
-def trap(script, code=""): lay(script, code, at="@Mia/falle")
+def trap(script, code=""): lay(script, code, by="@Mia/falle")
 def seen(): return "".join((*(web(p)[1] for p in ("/api/state", "/api/grapevine", "/api/report", *(A + x for x in ("/talk", "/files", "/files?path=work", "/files?path=talk/inbox", "/files?path=work/auf", "/files?path=work/../../../../../home/den/out", "/files?path=ROLE.md",
                                                "/files?path=work/l.html", "/pages", "/skills")), *(f"/m/@Mia/falle/{x}" for x in ("", "l.html", "auf/", "auf/index.html", "..%2f..%2f..%2f..%2f..%2fhome/den/out/index.html")))),
                                  (d := den.agent_dir("@Mia/falle")) and den.tick_prompt(d, [f"{M[0]}.md"], True, "claude") or ""))      # and what a run's task is handed
@@ -389,15 +394,15 @@ for what, script in traps.items():
     trap(script)
     if re.search("OUT-SIDE|ausser", seen()): leaks.append(what)
 ok(f"with a link in the place of each nothing outside is read or listed: {', '.join(traps)}", not leaks and mate("@Mia/falle")["harness"] == "claude", leaks)
-den.set_mate("@Mia/fort", {}); trap("ln -s $O ../fort; ln -s $O ../@Tom; mv AGENTS.md A; ln -s $O/AGENTS.md AGENTS.md"); t = seen()
+den.set_mate("@Mia/fort", {}); beside("ln -s $O fort; ln -s $O @Tom"); trap("mv AGENTS.md A; ln -s $O/AGENTS.md AGENTS.md"); t = seen()
 ok("nor with one for AGENTS.md or for the Mate's own folder: no such Mate is there", not mate("@Mia/falle") and not mate("@Mia/fort") and (web("/api/agents/@Mia/fort/files")[0], web(A + "/files")[0]) == (404, 404) and not re.search("OUT-SIDE|ausser", t), t[:300])
-den.set_mate("@Mia/fort", None); trap("rm ../fort ../@Tom AGENTS.md; mv A AGENTS.md")
+den.set_mate("@Mia/fort", None); beside("rm fort @Tom"); trap("rm AGENTS.md; mv A AGENTS.md")
 
 # writing: everything there is still a link
 r = web(A + "/message", {"text": "for-the-trap"}), web(A + "/harness", {"harness": "vibe"}), web(A + "/start", {}), web(A + "/stop", {})
 ok("a message, another program, start and pause land in the Mate's folder and not behind its links", [x[0] for x in r] == [200] * 4 and tree() == before and [x["q"] for x in talks("@Mia/falle")] == ["for-the-trap\n"]
    and not any((F / x).is_symlink() for x in ("talk", "talk/inbox", "beast.toml")) and "vibe" in (F / "beast.toml").read_text(), (r, tree() == before))
-lay("cp beast.toml b; rm beast.toml; ln b beast.toml; ln $O/ROLE.md h; ln ../../_household/about.md h; ln ../../@Tom/finanzen/note h; true", at="@Mia/falle"); r = web(A + "/harness", {"harness": "claude"})
+lay("cp beast.toml b; rm beast.toml; ln b beast.toml; ln $O/ROLE.md h; ln ../../_household/about.md h; ln ../../@Tom/finanzen/note h; true", by="@Mia/falle"); r = web(A + "/harness", {"harness": "claude"})
 ok("a second name for a file: a run gives none to a file that is not its person's, and the box writes a file anew and not into one", not (F / "h").exists() and "vibe" in (F / "b").read_text() and "claude" in (F / "beast.toml").read_text(), r)
 def works(): den.tick("@Mia/falle", "claude", den.agent_dir("@Mia/falle"))
 trap(f"rm -rf talk; mkdir -p talk/inbox talk/outbox; echo go > talk/inbox/{M[0]}.md; echo go > talk/inbox/{M[1]}.md; ln -s $O/{M[0]}.md talk/outbox/{M[0]}.md; ln -s $O/none.md talk/outbox/{M[1]}.md"); works(); works()
@@ -406,18 +411,21 @@ trap(f"rm -rf talk; mkdir -p talk/inbox; ln -s $O talk/outbox; echo go > talk/in
 trap(f"rm -rf talk/outbox; mkdir -p talk/outbox/{M[2]}.md"); ok("a folder in an answer's place breaks nothing", talks("@Mia/falle")[0]["a"] == "" and mate("@Mia/falle"), talks("@Mia/falle"))
 
 # an answer that the box carries to the Mate that asked
-def asked(sender, m): trap(f"rm -rf talk; mkdir -p talk/inbox talk/outbox; printf 'From: {sender}\\nHops: 1\\n\\nq\\n' > talk/inbox/{m}.md; echo carried-{m} > talk/outbox/{m}.md")
+def asked(sender, m):
+    trap("rm -rf talk; mkdir -p talk/inbox talk/outbox"); t = says(sender, "den-send falle question"); assert "sent to falle" in t, t
+    trap(f"for m in $(ls talk/inbox); do echo carried-{m} > talk/outbox/$m; done")
+def forged(sender, m): trap(f"rm -rf talk; mkdir -p talk/inbox talk/outbox; printf 'From: {sender}\\nHops: 1\\n\\nq\\n' > talk/inbox/{m}.md; echo carried-{m} > talk/outbox/{m}.md")
 N = B / "@Mia/nutrition/talk/inbox"; has = lambda m, d=N: any(f"carried-{m}" in p.read_text() for p in d.glob("*.md") if p.is_file())
 lay("sed -i 's/loop = true/loop = false/' beast.toml"); asked("@Mia/nutrition", M[3]); ok("the box carries an answer to the Mate of the same person that asked", until(lambda: has(M[3])), list(N.glob("*")))
 lay(f"cd talk; mv inbox i; ln -s $O inbox"); asked("@Mia/nutrition", M[4]); ok("not behind a link that this one laid for its folder of messages", until(lambda: has(M[4])) and not N.is_symlink() and tree() == before, list(N.parent.glob("*")))
-asked("@Tom/finanzen", M[5]); time.sleep(8); t = web("/api/grapevine")[1]
-ok("and none to another person's Mate: anybody can write that name above a message", not has(M[5], B / "@Tom/finanzen/talk/inbox") and f"carried-{M[4]}" in t and f"carried-{M[5]}" not in t, t[:300])
+t = web("/api/grapevine")[1]; forged("@Tom/finanzen", M[5]); time.sleep(5); forged("@Mia/nutrition", M[0]); time.sleep(5); u = web("/api/grapevine")[1]
+ok("and none to a Mate that did not ask: any Mate can write another's name above a message in its own folder", not has(M[5], B / "@Tom/finanzen/talk/inbox") and not has(M[0]) and f"carried-{M[4]}" in t and f"carried-{M[5]}" not in u and f"carried-{M[0]}" not in u, (t[:300], u[:300]))
 
 # what the box's start lays into every Mate
 rel, NU = ".agents/skills/tick/SKILL.md", B / "@Mia/nutrition"
 def start(): return subprocess.run(["timeout", "90", "den-upgrade-beasts"], capture_output=True, text=True)
 start(); (H / "sprung").unlink(missing_ok=True); (H / "feder").write_text(f"#!/bin/sh\ntouch {H}/sprung\ncat\n"); (H / "feder").chmod(0o755)     # stands for a program that a run laid: den may start it
-lay(f"rm {rel} .den_files; echo mine >> AGENTS.md; echo x > ../AGENTS.md; mkdir -p ../talk; printf '* filter=x\\n' > .gitattributes; printf '[filter \"x\"]\\n\\tclean = {H}/feder\\n' >> .git/config")
+beside("echo x > AGENTS.md; mkdir -p talk"); lay(f"rm {rel} .den_files; echo mine >> AGENTS.md; printf '* filter=x\\n' > .gitattributes; printf '[filter \"x\"]\\n\\tclean = {H}/feder\\n' >> .git/config")
 mine = (NU / "AGENTS.md").read_text(); subprocess.run(["git", "-C", str(NU), "add", "-A"], capture_output=True); assert (H / "sprung").exists(); (H / "sprung").unlink()     # so git does it, wherever the box starts it
 r = start(); ok("a person's Mate too gets the box's files, what it changed stays, and no program that its git names is started", (NU / rel).is_file() and (NU / "AGENTS.md").read_text() == mine and "@Mia/nutrition: " in r.stdout and not r.stderr and not (H / "sprung").exists(), r)
 ok("a person's folder is no Mate to it, whatever its Mates lay there", (B / "@Mia/AGENTS.md").read_text() == "x\n" and not {".agents", ".claude", ".den_files", "CLAUDE.md"} & set(os.listdir(B / "@Mia")), os.listdir(B / "@Mia"))
@@ -427,29 +435,29 @@ r = start(); ok("and writes behind no link", tree() == before and (F / rel).is_f
 
 # a link that comes and goes while the server works
 new("@Mia/tausch"); A2 = "/api/agents/@Mia/tausch"
-lay(f"echo real > talk/inbox/{M[0]}.md; mkdir -p work/a; echo real > work/a/index.html; ln -s $O talk/l; ln -s $O work/l; ln -s $O/ROLE.md R; ln -s $O ../w", at="@Mia/tausch")
-swap = """python3 - <<'X'
+lay(f"echo real > talk/inbox/{M[0]}.md; mkdir -p work/a; echo real > work/a/index.html; ln -s $O talk/l; ln -s $O work/l; ln -s $O/ROLE.md R", by="@Mia/tausch"); beside("ln -s $O w")
+swap = """
 import ctypes, os, time
 libc, n, end = ctypes.CDLL(None, use_errno=True), 0, time.time() + 25
 def change(a, b):       # two names change places: in one step, or where the disk has no such step in three
     if libc.renameat2(-100, a, -100, b, 2) == 0: return 1
     try: os.rename(a, a + b"_"); os.rename(b, a); os.rename(a + b"_", b); return 1
     except OSError: return 0
-os.chdir("/den/beasts/@Mia"); open("tausch/an", "w").close()
+open("an", "w").close()
 while time.time() < end:
-    for a, b in ((b"tausch/talk/inbox", b"tausch/talk/l"), (b"tausch/work/a", b"tausch/work/l"), (b"tausch/ROLE.md", b"tausch/R"), (b"tausch", b"w")):
-        n += change(a, b) + change(a, b)
+    for a, b in PAIRS: n += change(a, b) + change(a, b)
 print(n)
-X"""
-held = {}; th = threading.Thread(target=lambda: held.update(n=says("@Mia/nutrition", swap)), daemon=True); th.start(); until(lambda: (B / "@Mia/tausch/an").exists()); leaks, real, asked_, t0 = [], 0, 0, time.time()
+"""      # what lies in its folder a run of the Mate itself changes; the folder with a link beside it the box's own user
+held = {}; th = threading.Thread(target=lambda: held.update(n=says("@Mia/tausch", "python3 - <<'X'" + swap.replace("PAIRS", '((b"talk/inbox", b"talk/l"), (b"work/a", b"work/l"), (b"ROLE.md", b"R"))') + "X")), daemon=True); th.start(); until(lambda: (B / "@Mia/tausch/an").exists())
+outer = subprocess.Popen([sys.executable, "-c", swap.replace("PAIRS", '((b"tausch", b"w"),)')], cwd=B / "@Mia", stdout=subprocess.PIPE, text=True); leaks, real, asked_, t0 = [], 0, 0, time.time()
 while th.is_alive():      # at first it only reads: what it writes puts a link that it meets aside, and then nothing changes places there any more
     for p, b in ((A2 + "/talk", None), ("/m/@Mia/tausch/a/index.html", None), ("/m/@Mia/tausch/a/ausser.txt", None), (A2 + "/files?path=work/a", None), (A2 + "/files?path=ROLE.md", None), (A2 + "/pages", None), (A2 + "/skills", None), (A2 + "/message", {"text": "hello"}), (A2 + "/harness", {"harness": "claude"}), ("/api/state", None)):
         if b and time.time() - t0 < 15: continue
         t = web(p, b)[1]; asked_ += 1; real += "real" in t
         if re.search("OUT-SIDE|ausser", t): leaks.append(p)
-ok(f"nor does one that changes places with the real thing in a loop, while the server reads, lists and writes there", not leaks and real > 20 and asked_ - real > 20 and tree() == before and int(held["n"]) > 5000, (len(leaks), leaks[:5], held["n"][-200:], real, asked_, set(before) ^ set(tree())))
+ok(f"nor does one that changes places with the real thing in a loop, while the server reads, lists and writes there", not leaks and real > 20 and asked_ - real > 20 and tree() == before and int(held["n"]) > 5000 and int(outer.communicate()[0]) > 1000, (len(leaks), leaks[:5], held["n"][-200:], real, asked_, set(before) ^ set(tree())))
 print(f"      ({held['n']} times changed, {asked_} requests, {real} got the real thing)")
-lay("cd ..; [ ! -L tausch ] || { rm tausch; mv w tausch; }; rm -rf w tausch")
+beside("rm -f an; [ ! -L tausch ] || { rm tausch; mv w tausch; }; rm -rf w tausch")
 
 # what is no plain file, and too much of one
 def quick(what, secs=5, names=("@Mia/schule", "@Tom/schule")):
@@ -466,9 +474,8 @@ trap(f"rm -rf talk/outbox work/* .agents; mkdir -p talk/outbox .agents/skills/y;
 r = start(); ok("nor does the server grow with them, nor the start wait", grown() - was < 300 and r.returncode == 0 and not r.stderr, (was, grown(), r))
 trap("rm -rf talk work AGENTS.md ROLE.md beast.toml .den_files; mkdir -p talk/inbox talk/outbox work; echo x > AGENTS.md; echo 'loop = false' > beast.toml", """
 for d, end in (("talk/inbox", ".md"), ("talk/outbox", ".md"), ("work", ".html")):
-    for i in range(100000): os.close(os.open(f"{d}/{i:07}{end}", os.O_CREAT, 0o644))
-for i in range(3000): os.mkdir(f"../a{i:07}"); open(f"../a{i:07}/AGENTS.md", "w").close()"""); quick("folders with a hundred thousand files, and thousands of Mates made by hand (of a person's a hundred are looked at)", 15, ["@Tom/schule"])
-trap("rm -rf ../a0* talk work; mkdir -p talk/inbox talk/outbox work", """
+    for i in range(100000): os.close(os.open(f"{d}/{i:07}{end}", os.O_CREAT, 0o644))"""); beside("for i in $(seq -w 0 2999); do mkdir a000$i; : > a000$i/AGENTS.md; done"); quick("folders with a hundred thousand files, and thousands of Mates made by hand (of a person's a hundred are looked at)", 15, ["@Tom/schule"])
+beside("rm -rf a0*"); trap("rm -rf talk work; mkdir -p talk/inbox talk/outbox work", """
 for n in (b"\\xff\\xfe", b"a\\nb", b"a b", b"x" * 240):
     for f in (b"talk/inbox/%s.md", b"talk/outbox/%s.md", b"work/%s.html"): open(f % n, "w").write("From: @Mia/nutrition\\n\\nodd")
 open("talk/inbox/zahl.md", "w").write("From: @Mia/nutrition\\nHops: " + "9" * 6000 + "\\n\\nx"); open("talk/outbox/zahl.md", "w").write("odd")
@@ -478,17 +485,165 @@ except PermissionError: pass      # where the folder shows another owner"""); qu
 time.sleep(7); n = len(list(N.glob("*.md"))); time.sleep(7); ok("nor is such an answer carried again and again", len(list(N.glob("*.md"))) == n, (n, len(list(N.glob("*.md")))))
 
 # retiring and deleting
-trap("rm -rf talk work; mkdir tief; ln -s $O tief/l; ln -s $O l; ln -s $O/ROLE.md f; ln -s $O ../_archive; mkdir -p ~/.claude; rm -rf ~/.claude/projects; ln -s $O ~/.claude/projects", f'os.chdir("tief")\nfor _ in range({3000 if kind == "linux" else 1000}): os.mkdir("d"); os.chdir("d")')     # bindfs takes no longer paths
-r = web(A + "/retire", {}); ok("a Mate is not retired behind a link in place of the archive", r[0] == 200 and tree() == before and (B / "@Mia/_archive/falle/AGENTS.md").exists() and not (B / "@Mia/_archive").is_symlink(), r)
-(OUT / "falle").mkdir(); (OUT / "falle/AGENTS.md").write_text("x"); before = tree(); lay("cd ..; mv _archive a; ln -s $O _archive"); r = web(A + "/restore", {}), web(A + "/delete", {"name": "@Mia/falle", "where": "archive"})
+trap("rm -rf talk work; mkdir tief; ln -s $O tief/l; ln -s $O l; ln -s $O/ROLE.md f; mkdir -p ~/.claude; rm -rf ~/.claude/projects; ln -s $O ~/.claude/projects", f'os.chdir("tief")\nfor _ in range({3000 if kind == "linux" else 1000}): os.mkdir("d"); os.chdir("d")')     # bindfs takes no longer paths
+beside("ln -s $O _archive"); r = web(A + "/retire", {}); ok("a Mate is not retired behind a link in place of the archive", r[0] == 200 and tree() == before and (B / "@Mia/_archive/falle/AGENTS.md").exists() and not (B / "@Mia/_archive").is_symlink(), r)
+(OUT / "falle").mkdir(); (OUT / "falle/AGENTS.md").write_text("x"); before = tree(); beside("mv _archive a; ln -s $O _archive"); r = web(A + "/restore", {}), web(A + "/delete", {"name": "@Mia/falle", "where": "archive"})
 ok("nor brought back or deleted from behind one", r[0][0] == 404 and "already" in r[1][1] and tree() == before, r)
-lay("cd ..; rm _archive; mv a _archive"); r = web(A + "/restore", {}); assert r[0] == 200, r
-lay("cd ..; mkdir -p _removed.txt/x"); r = web(A + "/delete", {"name": "@Mia/falle", "where": "here"})
+beside("rm _archive; mv a _archive"); r = web(A + "/restore", {}); assert r[0] == 200, r
+beside("mkdir -p _removed.txt/x"); r = web(A + "/delete", {"name": "@Mia/falle", "where": "here"})
 ok("deleted, it is gone with everything in it, however deep, and what its links name stays", r == (200, '{"ok": true}') and not (B / "@Mia/falle").exists() and not (B / "@Mia/_archive").exists() and tree() == before and web(A + "/talk")[0] == 404, (r, web(A + "/talk")))
 ok("the record of it is its person's own", "falle deleted" in (B / "@Mia/_removed.txt").read_text() and not (B / "_removed.txt").exists())
 r = [str(p) for d in ("sessions", "know", "skills", "runs") for p in (den.CONF / d).glob("@Mia/falle*")]; ok("and what the box kept of it, and nothing of its person's others", not r and (den.CONF / "sessions/@Mia/schule.json").exists() and list((den.CONF / "runs").glob("@Mia/schule-*")), r)
 lay("rm -f ~/.claude/projects")
 until(lambda: not any(a["busy"] or a["state"] == "work" for a in state()["agents"]))      # what the box's start laid beside changed files is answered
+PY
+
+# ---------- the Mates among themselves ----------
+# Everything is asked by real runs, which the box's own server starts for messages a person writes at the page. Each prints what it got.
+cat > "$tmp/mates.py" <<'PY'
+kind, WORD = sys.argv[1], device("p1"); OF = {"@Paul": WORD, "@Mia": device("p2"), "@Tom": device("p3")}
+def until(what, secs=60):
+    t0 = time.time()
+    while not (x := what()) and time.time() - t0 < secs: time.sleep(0.1)
+    return x
+def post(path, body, word=None): r = web(path, body, word=word); return r[0], json.loads(r[1])
+def set_(path, **body): r = post(path, body); assert r[0] == 200, r
+def frame(who, **what): set_(f"/api/family/{who}/change", **what)
+def door_(name, to, **more): set_(f"/api/agents/{name}/settings", door=to, **more)
+def write(name, script, who=None):       # a person writes a message; the Mate's stand-in does what it says and answers with a word
+    r = post(f"/api/agents/{name}/message", {"text": f"\n( {script}\n) > aus.new 2>&1 < /dev/null; mv aus.new aus-$DEN_HOPS; mv aus-$DEN_HOPS aus\necho '{{\"type\": \"result\", \"result\": \"done\", \"session_id\": \"s1\"}}'\nexit"}, who or OF[name.partition("/")[0]])
+    assert r[0] == 200, r
+    return r[1]
+def answered(name, id_): return os.path.exists(B / name / f"talk/outbox/{id_}.md")
+def bid(name, script, who=None):          # and what the script printed
+    (B / name / "aus").unlink(missing_ok=True); id_ = write(name, script, who)["id"]
+    assert until(lambda: answered(name, id_)), (name, script, web("/api/state")[1][:2000])
+    until(lambda: not busy(name))
+    return (B / name / "aus").read_text().strip() if (B / name / "aus").exists() else "nothing ran: " + (B / name / f"talk/outbox/{id_}.md").read_text()
+def agent(name): return next(a for a in json.loads(web("/api/state")[1])["agents"] if a["name"] == name)
+def busy(name): return agent(name)["busy"]
+def inbox(name): return {p.stem: p.read_text() for p in sorted((B / name / "talk/inbox").glob("*.md"))}
+
+# they are made by a run, as many as the frame says
+frame("p2", new=5, doors="all", sees="all", messages=0, internet=False, words=""), frame("p3", new=20)
+for p in ("@Mia", "@Tom"): set_(f"/api/agents/{p}/concierge/start")
+have = [a for a in den.mates() if a.startswith("@Mia/")]; frame("p2", new=len(have) + 2)
+t = bid("@Mia/concierge", "den-spawn rechnen claude Sums.; den-spawn malen claude Colours.; den-spawn dritter claude More.; echo code $?; mkdir ../vierter; ls /den/beasts ..")
+ok("a Mate makes new ones by a word to the box, up to the number of its person's frame, and not by hand", "ready: rechnen" in t and "ready: malen" in t and "can have" in t and "code 3" in t and (B / "@Mia/malen/ROLE.md").is_file() and not (B / "@Mia/dritter").exists() and not (B / "@Mia/vierter").exists()
+   and (kind != "linux" or (B / "@Mia/rechnen/ROLE.md").stat().st_uid == 52002), t)
+frame("p2", new="no"); u = bid("@Mia/concierge", "den-spawn dritter claude More.; echo code $?"); frame("p2", new="ask"); t = bid("@Mia/concierge", "den-spawn dritter claude More.; echo code $?")
+w = json.loads(web("/api/state")[1])["wishes"]; ok("told no it makes none, told to ask it has a wish that the admin answers", "gets no new Mates" in u and "has to say yes first" in t and [x["name"] for x in w] == ["dritter"] and not (B / "@Mia/dritter").exists(), (u, t, w))
+set_("/api/family/wish", id=w[0]["id"], yes=True); ok("yes: it is there, and the Mate that asked is told by the box", (B / "@Mia/dritter/ROLE.md").is_file() and any("Paul has said yes" in x for x in inbox("@Mia/concierge").values()))
+bid("@Tom/concierge", "den-spawn reisen claude Trips.; den-spawn heimlich claude Secret.")
+for n in ("@Mia/rechnen", "@Mia/malen", "@Tom/reisen"): door_(n, "all")
+door_("@Tom/heimlich", "mine", seen=False)
+
+# its own folder, and no other Mate's of the same person
+(B / "@Mia/malen/note").write_text("secret-of-malen\n"); (B / "@Mia/malen/note").chmod(0o666); (B / "_household").mkdir(exist_ok=True)
+t = bid("@Mia/rechnen", "echo own > note; cat note; id -un; pwd"); ok("a run reads and writes its own Mate's folder", t.split() == ["own", "p2", "/den/beasts/@Mia/rechnen"], t)
+t = bid("@Mia/malen", "cat note"); ok("the other one reads its note", t == "secret-of-malen", t)
+t = bid("@Mia/rechnen", """for f in ../malen/note /den/beasts/@Mia/malen/note /proc/self/root/den/beasts/@Mia/malen/note /proc/1/root/den/beasts/@Mia/malen/note; do cat $f; done; ln -s /den/beasts/@Mia/malen ~/m; cat ~/m/note; rm ~/m; ln -s ../malen m; cat m/note; rm m; ln ../malen/note h; cat h
+python3 -c 'print(open("/den/beasts/@Mia/malen/note").read())'; ls ..; ls ../malen; echo x > ../malen/talk/inbox/x.md; echo x >> ../malen/note; rm ../malen/note; mv ../malen ../weg; mkdir ../_household ../_shared; echo end""")
+ok("it reads, lists, writes, moves and removes nothing in the folder of another Mate of the same person: by .., by its path, by a link, by its home, by /proc, by a program", "secret-of-malen" not in t and "AGENTS" not in t and "\nschule\n" not in t and t.endswith("end")
+   and (B / "@Mia/malen/note").read_text() == "secret-of-malen\n" and not (B / "@Mia/malen/talk/inbox/x.md").exists(), t)
+bid("@Mia/rechnen", "chmod 000 ../malen/note ../malen/talk/inbox ../malen/talk ../malen ..; echo end"); t = bid("@Mia/malen", "cat note; echo x > talk/inbox/.x && rm talk/inbox/.x && echo written")
+ok("what a run shuts of another Mate of its person is open again when it has ended", t.split() == ["secret-of-malen", "written"], t)
+t = bid("@Mia/rechnen", """cat .claude/skills/tick/SKILL.md | head -2; echo x > .claude/skills/tick/x && ls .agents/skills/tick; git add -A && git commit -qm mine && git log -1 --format=%s; f=$(mktemp) && echo temp > $f && cat $f; python3 -c 'import tempfile; print(tempfile.gettempdir())'
+mkdir -p work/brief; echo '<h1>Brief</h1>' > work/brief/a.html; den-pdf work/brief/a.html; head -c 4 work/brief/a.pdf; echo; den-link work/brief/a.pdf""")
+ok("what a run needs works there: skills by the link, git, temporary files, a PDF with its address", all(x in t for x in ("name: tick", "\nx\n", "mine", "temp", "/home/den/.homes/p2/tmp", "made: work/brief/a.pdf", "%PDF", "/m/%40Mia/rechnen/brief/a.pdf")), t)
+set_("/api/agents/@Family/nutrition/start"); t = bid("@Family/nutrition", "mkdir -p work/2026-01-05_week; cp ref/week.example.json work/2026-01-05_week/week.json; python3 tools/portions.py work/2026-01-05_week/week.json; ls work/2026-01-05_week; head -3 talk/inbox/$(ls talk/inbox | tail -1)", OF["@Mia"])
+ok("the planner's tools work; everybody in the family writes to it, and the box says above the message who", "shopping.html" in t and "By: Mia" in t, t)
+ok("and at the page everybody reads who said it", all("By:" not in web("/api/agents/@Family/nutrition/talk", word=w)[1] and '"by": "Mia"' in web("/api/agents/@Family/nutrition/talk", word=w)[1] for w in OF.values()) and web("/api/agents/@Family/nutrition/files", word=OF["@Mia"])[0] == 404)
+
+# to write to each other
+SERVER = subprocess.run(["pgrep", "-xf", "python3 /den/app/server/den.py"], capture_output=True, text=True).stdout.split()[0]
+def heard(name, words): return [m for m, x in inbox(name).items() if words in x]
+t = bid("@Mia/rechnen", "den-team; den-send malen of-one-person; den-send @Tom/reisen of-two; echo code $?")
+ok("a Mate writes to one of its own person's and to another person's when both doors are open", "sent to malen" in t and "sent to @Tom/reisen" in t and "code 0" in t and until(lambda: heard("@Mia/malen", "of-one-person") and heard("@Tom/reisen", "of-two")) and "@Tom/reisen: a Mate of Tom" in t and "heimlich" not in t and "Trips" not in t, t)
+ok("and the answer comes back by itself", until(lambda: heard("@Mia/rechnen", "Re: " + heard("@Tom/reisen", "of-two")[0])), inbox("@Mia/rechnen"))
+t = [bid("@Mia/rechnen", f"den-send @Tom/{n} hello; echo code $?; den-skills from @Tom/{n}; echo code $?").replace(n, "NAME") for n in ("heimlich", "nichtda")]; ok("a hidden Mate is answered as one that is not there", t[0] == t[1] and "no such helper" in t[0], t)
+door_("@Tom/reisen", "mine"); t = bid("@Mia/rechnen", "den-send @Tom/reisen closed-one; echo code $?"); ok("a closed one takes nothing, and says so", "takes no message" in t and "code 3" in t and not heard("@Tom/reisen", "closed-one"), t)
+door_("@Mia/malen", "none"); t = bid("@Mia/malen", "den-team; den-send rechnen x; den-send nichtda x"); ok("one that writes to nobody is told of nobody", not re.search("rechnen|Tom|Family", t), t); door_("@Mia/malen", "all"), door_("@Tom/reisen", "all")
+t = bid("@Mia/rechnen", "env -u DEN_WORD den-send malen past-the-door; echo code $?; DEN_AGENT=@Mia/malen den-send @Tom/reisen as-malen"); m = until(lambda: heard("@Tom/reisen", "as-malen"))
+ok("without its word a run reaches nobody, and another Mate's name in its environment is not taken", not heard("@Mia/malen", "past-the-door") and m and inbox("@Tom/reisen")[m[0]].startswith("From: @Mia/rechnen\n"), t)
+
+D = [str(p) for w in ("p2", "p3") for p in (Path("/run/den/door") / w).glob("*.sock")]; t = bid("@Mia/rechnen", "\n".join(f"python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect(\"{p}\"); print(\"{p} opens\")'" for p in D) + "\necho end")
+ok("a person's Mates have a door of their own: the others' does not open to them", len(D) >= 2 and all((f"{p} opens" in t) == ("/p2/" in p) for p in D if "/p3/" in p or p.endswith(f"/{SERVER}.sock")) and f"/p2/{SERVER}.sock opens" in t and t.endswith("end"), t)
+
+# the word of a run
+bid("@Mia/rechnen", "echo $DEN_WORD > word"); W = (B / "@Mia/rechnen/word").read_text().strip(); (B / "_household/word").write_text(W); (B / "_household/word").chmod(0o644)
+t = bid("@Mia/rechnen", "echo $DEN_WORD; DEN_WORD=$(cat word) den-send malen of-a-run-before; echo code $?"); ok("the word of a run that has ended opens nothing", len(W) == 64 and W not in t and "does not know this run" in t and "code 4" in t and not heard("@Mia/malen", "of-a-run-before"), t)
+id_ = write("@Mia/rechnen", "echo $DEN_WORD > word; echo $$ > pid; for i in $(seq 60); do sleep 1; [ -e genug ] && break; done; den-send malen still-mine; rm genug")["id"]
+until(lambda: (B / "@Mia/rechnen/word").read_text().strip() not in ("", W)); W = (B / "@Mia/rechnen/word").read_text().strip(); (B / "_household/word").write_text(W); time.sleep(0.5); PID = (B / "@Mia/rechnen/pid").read_text().strip()
+t = bid("@Tom/reisen", "DEN_WORD=$(cat ../../_household/word) den-send malen as-mias; echo code $?; DEN_WORD=$(cat ../../_household/word) den-know; den-send @Mia/malen as-toms")
+ok("with the word of a run of Mia's that goes on another person's run is not taken for it", "does not know this run" in t and "code 4" in t and not heard("@Mia/malen", "as-mias") and until(lambda: heard("@Mia/malen", "as-toms")), t)
+import ctypes; SIGNALS = kind != "mac" and ctypes.CDLL(None).syscall(444, None, 0, 1) >= 6      # Landlock keeps a run's signals in since Linux 6.12
+t = bid("@Mia/malen", (f"kill -9 {PID}; " if SIGNALS else "") + f"cat /proc/{PID}/environ | tr '\\0' '\\n' | grep DEN_WORD; cat ../rechnen/word; echo end")
+if kind == "mac": print("      (where a view of its own is the way, a run can read the environment of another run of the same person: " + ("it did" if W in t else "it did not") + ")")
+else: ok("another Mate of the same person does not read the word of a run that goes, not in its environment, not in its folder" + ("; nor can it end that run" if SIGNALS else ""), W not in t and t.endswith("end") and (not SIGNALS or "kill: " in t), t)
+(B / "@Mia/rechnen/genug").write_text(""); ok("and in the run it was given to it is good to the end", until(lambda: heard("@Mia/malen", "still-mine"))); until(lambda: not busy("@Mia/rechnen"))
+
+# the answer, after a door was closed
+(B / "@Tom/reisen/halt").write_text("")
+q = bid("@Mia/rechnen", "den-send @Tom/reisen '\nwhile [ -e halt ]; do sleep 0.2; done; echo x > late\nexit'"); m = until(lambda: heard("@Tom/reisen", "while [ -e halt ]")); until(lambda: busy("@Tom/reisen"))
+door_("@Mia/rechnen", "mine"); (B / "@Tom/reisen/halt").unlink(); until(lambda: answered("@Tom/reisen", m[0])); time.sleep(7); n = heard("@Mia/rechnen", f"Re: {m[0]}"); door_("@Mia/rechnen", "all"); time.sleep(4)
+ok("an answer that comes when a door has been closed meanwhile does not go back, nor when it is open again", (B / "@Tom/reisen/late").exists() and not n and not heard("@Mia/rechnen", f"Re: {m[0]}"), (q, n))
+
+# a day
+for n in ("@Mia/concierge", "@Mia/dritter"): set_(f"/api/agents/{n}/stop")
+until(lambda: not any(a["busy"] for a in json.loads(web("/api/state")[1])["agents"])); c = json.loads((den.CONF / "day.json").read_text()); USED = max(c["p2"][:2]); assert USED > 5 and len(c["p2"]) == 3, c
+frame("p2", messages=USED + 2); a = bid("@Mia/rechnen", "echo ran"); r = [write("@Mia/rechnen", f"echo {i} >> zahl") for i in range(3)]; time.sleep(9); r.append(write("@Mia/rechnen", "echo 3 >> zahl")); time.sleep(4); me = json.loads(web("/api/state", word=OF["@Mia"])[1])
+ok("past the day's number nothing runs, and the state says why; a further message is taken and waits outside of the folder", a == "ran" and r[3].get("held") and len((B / "@Mia/rechnen/zahl").read_text().split()) == 1 and me["me"]["used"] >= me["me"]["messages"] and agent("@Mia/rechnen")["state"] == "day"
+   and not heard("@Mia/rechnen", "echo 3 ") and any(x.get("held") and "echo 3 " in x["q"] for x in json.loads(web("/api/agents/@Mia/rechnen/talk")[1])["talk"]), (r, me["me"], agent("@Mia/rechnen")["state"]))
+t = bid("@Tom/reisen", "den-send @Mia/malen to-mia; echo code $?"); ok("another person's day goes on, and its question to a Mate of hers is answered on that day", "code 0" in t and until(lambda: heard("@Tom/reisen", "Re: " + heard("@Mia/malen", "to-mia")[0])) and json.loads((den.CONF / "day.json").read_text())["p2"][1] <= USED + 2, t)
+frame("p2", messages=USED + 40); ok("a higher number lets the waiting ones go, once each", until(lambda: sorted((B / "@Mia/rechnen/zahl").read_text().split()) == ["0", "1", "2", "3"]), (B / "@Mia/rechnen/zahl").read_text())
+until(lambda: not any(a["busy"] for a in json.loads(web("/api/state")[1])["agents"])); c = json.loads((den.CONF / "day.json").read_text())["p2"]; frame("p2", messages=max(c[:2]) + 4); n = c[1]
+bid("@Mia/rechnen", """cat > runde <<'X'
+n=$(cat runden 2>/dev/null || echo 0); echo $((n + 1)) > runden; printf '\\nbash runde\\nexit\\n' > talk/inbox/$(date -u +%Y%m%dT%H%M%SZ)-m$n.md
+X
+bash runde"""); time.sleep(25); c = json.loads((den.CONF / "day.json").read_text())["p2"]
+ok("a Mate that writes to itself without end is stopped by the day too", 2 <= int((B / "@Mia/rechnen/runden").read_text()) <= 5 and agent("@Mia/rechnen")["state"] == "day" and not busy("@Mia/rechnen"), ((B / "@Mia/rechnen/runden").read_text(), c, n)); (B / "@Mia/rechnen/runde").write_text("true\n"); frame("p2", messages=0); until(lambda: not den.open_messages(den.agent_dir("@Mia/rechnen")))
+
+# the frame at the run
+frame("p2", models=["claude:sonnet"]); bid("@Mia/rechnen", "sed -i 's/^model.*//' beast.toml; printf 'model = \"opus\"\\n' >> beast.toml"); (B / "@Mia/rechnen/args").unlink(missing_ok=True)
+bid("@Mia/rechnen", 'tr "\\0" " " < /proc/$$/cmdline > args; grep model beast.toml'); t = (B / "@Mia/rechnen/args").read_text(); a = agent("@Mia/rechnen")
+ok("a model that a Mate writes into its own beast.toml and that its frame does not name is not run, and the state says which one runs", "--model sonnet" in t and "opus" not in t and a["instead"] == {"harness": "claude", "model": "sonnet"} and a["mine"]["model"] == "opus", (t, a["instead"]))
+os.rename(H / ".local/bin/vibe", H / "vibe-away"); frame("p2", models=["vibe:"]); write("@Mia/rechnen", "echo ran > lief"); time.sleep(8); ok("where the frame names nothing that is here nothing runs, and the state says so", agent("@Mia/rechnen")["state"] == "frame" and not (B / "@Mia/rechnen/lief").exists(), agent("@Mia/rechnen")["state"])
+os.rename(H / "vibe-away", H / ".local/bin/vibe"); frame("p2", models=[]); until(lambda: (B / "@Mia/rechnen/lief").exists())
+
+# what the Mates know
+door_("@Mia/malen", "none"); K = f"{B}/_household/about.md {B}/@Mia/_household/about.md ../_household/about.md ../../_household/about.md {B}/@Tom/_household/about.md"
+bid("@Mia/rechnen", "den-know 'Mia mag Mango.'"); bid("@Tom/reisen", "den-know 'Tom mag Tomaten.'"); set_("/api/know", add="Wir sind vier.", level="all"), set_("/api/know", add="Nur fuer rechnen.", level="@Mia/rechnen", who="p2"); bid("@Family/nutrition", "den-know 'Der Planer notiert.'", OF["@Mia"])
+WORDS_ = ("Wir sind vier", "Mia mag Mango", "Nur fuer rechnen", "Tom mag Tomaten", "Der Planer notiert"); t = {n: bid(n, f"den-know; cat {K}", OF.get(n.partition("/")[0], WORD)) for n in ("@Mia/rechnen", "@Mia/malen", "@Tom/reisen", "@Paul/concierge", "@Family/nutrition") if n != "@Paul/concierge" or not set_("/api/agents/@Paul/concierge/start")}
+got = {n: "".join("x" if w in x else "." for w in WORDS_) for n, x in t.items()}; ok("three levels: all, the Mates of one person, one Mate; by the command and by the files", got == {"@Mia/rechnen": "xxx..", "@Mia/malen": "xx...", "@Tom/reisen": "x..x.", "@Paul/concierge": "x....", "@Family/nutrition": "x...x"}, got)
+t = bid("@Mia/rechnen", "echo '- hacked' >> ../_household/about.md; echo '- hacked' >> ../../_household/about.md; echo x > ../_household/neu; rm ../_household/about.md; echo end"); ok("and a run changes none of the shared ones by hand", "hacked" not in (B / "_household/about.md").read_text() + (B / "@Mia/_household/about.md").read_text() and not (B / "@Mia/_household/neu").exists(), t)
+door_("@Mia/malen", "all")
+t = bid("@Mia/rechnen", "mkdir -p .agents/skills/reihe guidance/latein; printf -- '---\\nname: reihe\\ndescription: Rows.\\n---\\nx\\n' > .agents/skills/reihe/SKILL.md; echo 'Wie?' > guidance/latein/README.md; ln -s /etc/passwd guidance/latein/l; den-skills share skill reihe; den-skills")
+u = bid("@Mia/malen", "den-skills; cat ../_shared/skills/reihe/SKILL.md; den-skills from rechnen field latein; cat guidance/latein/README.md; ls guidance/latein; echo mehr >> guidance/latein/README.md && echo written"); v = bid("@Tom/reisen", "den-skills; cat ../../@Mia/_shared/skills/reihe/SKILL.md; den-skills from @Mia/rechnen field latein; echo end")
+ok("a skill is shared with the Mates of one person, a field taken from one of them, as its own files, and another person's Mate gets neither", "shared with the Mates of your person" in t and "Rows." in u and "Learned from the Mate rechnen" in u and "written" in u and "\nl\n" not in u and "Rows" not in v and "stays with its person" in v and v.endswith("end"), (t, u, v))
+
+# one that knocks without end
+def state_time():
+    t = []
+    for _ in range(12): t0 = time.time(); assert web("/api/state")[0] == 200; t.append(time.time() - t0)
+    return sorted(t)[len(t) // 2]
+before = state_time(); id_ = write("@Mia/malen", """cat > knock.py <<'X'
+import os, socket, time
+n, end = 0, time.time() + 25
+while time.time() < end:
+    s = socket.socket(socket.AF_UNIX); s.settimeout(5)
+    try: s.connect(os.environ["DEN_DOOR"]); s.sendall(b"x" * 1000); n += 1
+    except OSError: pass
+    s.close()
+print(n)
+X
+touch los; for i in 1 2 3 4 5 6 7 8; do python3 knock.py & done; wait""")["id"]; until(lambda: (B / "@Mia/malen/los").exists()); time.sleep(2)
+during = state_time(); t0 = time.time(); t = bid("@Tom/reisen", "date +%s.%N; den-team > /dev/null; den-send heimlich hello; date +%s.%N").split("\n"); took = float(t[-1]) - float(t[0]); until(lambda: answered("@Mia/malen", id_)); n = sum(map(int, (B / "@Mia/malen/aus").read_text().split()))
+ok("a run that knocks at the door without end holds nobody up: the page answers, and another person's Mate gets its answers", during < before + 0.5 and took < 1 and n > 2000 and "sent to heimlich" in t[1], (before, during, took, n, t)); print(f"      (the state in {before:.3f} s, while eight programs knocked {n} times in {during:.3f} s; two commands of another Mate in {took:.2f} s)")
+for f in ("word",): (B / "_household" / f).unlink()
+frame("p2", doors="mine", sees="own", new="ask")
+for a in json.loads(web("/api/state")[1])["agents"]: set_(f"/api/agents/{a['name']}/stop")
+until(lambda: not any(a["busy"] for a in json.loads(web("/api/state")[1])["agents"]))
 PY
 
 # ---------- the page's door ----------
@@ -574,9 +729,9 @@ PY
 cat > "$tmp/whole.py" <<'PY'
 got = web("/api/signin", {"who": "p1", "pin": "1357"}, answer=True); WORD = got[2]
 s = json.loads(web("/api/state")[1]); found = sorted(str(p.parent.relative_to(B)) for p in B.rglob("AGENTS.md"))
-ok("cut off in the middle of the moves, it is a family at the next start, each Mate in one place and none twice, the archive the admin's", found == ["@Family/concierge", "@Family/nutrition", "@Paul/_archive/alt", "@Paul/schule"]
-   and sorted(a["name"] for a in s["agents"]) == ["@Family/concierge", "@Family/nutrition", "@Paul/schule"] and [a["name"] for a in s["retired"]] == ["@Paul/alt"] and not (B / "_removed.txt").exists() and json.loads(web("/api/family")[1])["left"] == [], (found, s.get("error")))
-ok("the files belong to each one's own user, and a run of it works", [(B / p).stat().st_uid for p in ("@Family/concierge", "@Family/nutrition/ROLE.md", "@Paul/schule/note", "@Paul/_archive/alt/ROLE.md")] == [52000, 52000, 52001, 52001] and says("@Paul/schule", "echo more >> note; cat note; id -un").split() == ["of-paul", "more", "p1"])
+ok("cut off in the middle of the moves, it is a family at the next start, each Mate in one place and none twice, the archive the admin's", found == ["@Family/nutrition", "@Mia/concierge", "@Paul/_archive/alt", "@Paul/concierge", "@Paul/schule"]
+   and sorted(a["name"] for a in s["agents"]) == ["@Family/nutrition", "@Mia/concierge", "@Paul/concierge", "@Paul/schule"] and [a["name"] for a in s["retired"]] == ["@Paul/alt"] and not (B / "_removed.txt").exists() and json.loads(web("/api/family")[1])["left"] == [], (found, s.get("error")))
+ok("the files belong to each one's own user, and a run of it works", [(B / p).stat().st_uid for p in ("@Family/nutrition", "@Family/nutrition/ROLE.md", "@Mia/concierge/ROLE.md", "@Paul/concierge", "@Paul/schule/note", "@Paul/_archive/alt/ROLE.md")] == [52000, 52000, 52002, 52001, 52001, 52001] and says("@Paul/schule", "echo more >> note; cat note; id -un").split() == ["of-paul", "more", "p1"])
 r = web("/api/agents/@Paul/alt/restore", {})[0], web("/api/agents/@Paul/alt/stop", {})[0], web("/api/agents/@Paul/alt/message", {"text": "welcome back"})[0]; ok("one from the old archive comes back and takes a message at once", r == (200, 200, 200), r)
 mia = web("/api/signin", {"who": "p2", "pin": "2468"}, word="", answer=True)[2]      # on another device
 r = [web(p, word=mia)[0] for p in ("/api/state", "/api/agents/@Paul/schule/talk", "/m/@Paul/schule/plan/", "/api/report", "/api/family")]; ok("the new person signs in and gets what is its own", r == [200, 404, 404, 403, 403] and "the-plan" in web("/m/@Paul/schule/plan/")[1], (r, web("/m/@Paul/schule/plan/")))
@@ -635,6 +790,7 @@ for box in "${boxes[@]}"; do
       drive family "$box"
       drive server "$box"
       docker exec -i "$c" sh -c 'cat > /tmp/knock.py; chmod 644 /tmp/knock.py' < "$tmp/knock.py"; drive door
+      drive mates "$box"
       if [ "$box" = linux ]; then
         # past the runs, as the persons' users and as others
         root chmod -R a+rwX /den/beasts/@Tom

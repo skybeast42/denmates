@@ -31,12 +31,17 @@ touches the folder: it is no Mate's folder and no file of the box.
 What looks like a password or a key is refused. Health and money a Mate asks the person about first: that is a
 rule of the template (AGENTS.md), not something this command can see.
 
+In a family (ticket 29) there is a file of this form at each of three levels: in DENMATES what every Mate of the family
+knows, in a person's folder what only that person's Mates know, in a Mate's folder what only that Mate knows. There the
+command asks the box's server (bin/den-ask), which runs this file's code: a Mate notes for its person's Mates, and only a
+person at the page gives an entry to another level.
+
 What each Mate has of the file: the box keeps, per Mate, the entries that Mate was last handed or read itself
 (seen() below; a small file beside the box's other small files). A Mate that prints the file with this command,
 or notes an entry, has that. The server hands a Mate that goes on with its conversation only what changed
 since: the new entries, and the ones that no longer hold (news() below).
 """
-import contextlib, datetime, errno, fcntl, hashlib, json, os, re, subprocess, sys, time
+import contextlib, datetime, errno, fcntl, hashlib, json, os, re, subprocess, sys, threading, time
 from pathlib import Path
 
 # The names. Each stands here and nowhere else in the box's code: den-spawn, the server and the checks ask this
@@ -73,6 +78,23 @@ HEADER = {
            "# Una línea es una nota: la fecha, quién la apuntó y qué. Una línea sin nombre es tuya.\n"
            "# Puedes cambiar líneas, borrarlas y escribir las tuyas. Las líneas que empiezan por # explican.\n"
            "# Cuando un Mate lee este archivo, su contenido va al servicio de IA de ese Mate.\n"),
+    "it": ("# Che cosa sa la scatola di te e della tua famiglia. Ogni Mate legge questo file.\n"
+           "# Una riga è un appunto: la data, chi l'ha annotato e che cosa. Una riga senza nome è tua.\n"
+           "# Puoi cambiare le righe, toglierle e scriverne di tue. Le righe che cominciano con # spiegano.\n"
+           "# Quando un Mate legge questo file, il suo contenuto va al servizio IA di quel Mate.\n"),
+}
+# The same in a family, for a person's file. A Mate's own has none.
+HEADER_MINE = {
+    "en": ("# What only your own Mates know. No other person's Mate reads this file.\n"
+           "# One line is one entry: the date, who noted it, and what. A line without a name is yours.\n"),
+    "de": ("# Was nur deine eigenen Mates wissen. Kein Mate eines anderen liest diese Datei.\n"
+           "# Eine Zeile ist ein Eintrag: das Datum, wer ihn notiert hat, und was. Eine Zeile ohne Namen ist von dir.\n"),
+    "fr": ("# Ce que seuls vos propres Mates savent. Aucun Mate de quelqu'un d'autre ne lit ce fichier.\n"
+           "# Une ligne est une note : la date, qui l'a notée, et quoi. Une ligne sans nom est de vous.\n"),
+    "it": ("# Quello che sanno solo i tuoi Mates. Nessun Mate di un'altra persona legge questo file.\n"
+           "# Una riga è una nota: la data, chi l'ha scritta e che cosa. Una riga senza nome è tua.\n"),
+    "es": ("# Lo que solo saben tus propios Mates. Ningún Mate de otra persona lee este archivo.\n"
+           "# Una línea es una nota: la fecha, quién la apuntó y qué. Una línea sin nombre es tuya.\n"),
 }
 
 # What is refused because it looks like a key or a password. Cheap and by shape only: the known beginnings of
@@ -84,14 +106,17 @@ SECRETS = [re.compile(p) for p in (
     r"\bxox[abprs]-[A-Za-z0-9-]{10,}",
     r"\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}|\btskey-[A-Za-z0-9-]{10,}",
     r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.",
-    r"(?i)\b(?:pass ?word|passwort|kennwort|passcode|passphrase|mot de passe|contrase(?:ñ|n)a|api[- ]?key|api[- ]?schlüssel|"
-    r"clé api|clave api|token)\b\s*(?:(?:is|ist|est|es|lautet|war|was)\b|[=:])\s*\S",
-    r"\bPIN\b\s*(?:(?:is|ist|est|es|lautet)\b|[=:])?\s*\d{3,}",
+    r"(?i)\b(?:pass ?word|passwort|kennwort|passcode|passphrase|mot de passe|parola d.ordine|contrase(?:ñ|n)a|api[- ]?key|api[- ]?schlüssel|"
+    r"clé api|chiave api|clave api|token)\b\s*(?:(?:is|ist|est|es|è|lautet|war|was)\b|[=:])\s*\S",
+    r"\bPIN\b\s*(?:(?:is|ist|est|es|è|lautet)\b|[=:])?\s*\d{3,}",
 )]
 LONG_RUN = re.compile(r"[A-Za-z0-9_+/=-]{32,}")
 
 BULLET = re.compile(r"^\s*(?:[-*•]\s+)?")
 HEAD = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[ \t]+(" + MATE + r"))?:[ \t]*")
+HEAD_PERSON = re.compile(r"(\d{4}-\d{2}-\d{2})[ \t]+(@[^\W_][\w -]*):[ \t]*")   # in a family: a person gave it to every Mate, @Tom
+INSIDE_MAX = 200_000   # bytes of a file that a person's Mate can write itself: a larger one is not read and not changed
+INSIDE_LOCK = threading.RLock()
 
 
 class Refused(Exception):
@@ -102,7 +127,14 @@ class Refused(Exception):
 
 
 def folder(root=None):
-    return Path(root or BEASTS) / FOLDER
+    """The folder around the file. `root`: DENMATES; in a family also a person's folder there; or a Mate's own, by an Inside
+    (server/inside.py), since that Mate lays there what it likes: then no link is followed, and the Mate's own git keeps the history."""
+    return (root if hasattr(root, "inside") else Path(root or BEASTS)) / FOLDER
+
+
+def header(root=None):
+    d = folder(root).parent
+    return "" if hasattr(d, "inside") else (HEADER_MINE if d.name.startswith("@") else HEADER)[language()] + "\n"
 
 
 def path(root=None):
@@ -144,7 +176,7 @@ def parse(raw):
     if not s or s.startswith("#"):
         return None
     body = BULLET.sub("", s, 1)
-    m = HEAD.match(body)
+    m = HEAD.match(body) or (HEAD_PERSON.match(body) if (BEASTS / "_family" / "persons.json").exists() else None)
     when, who, text = (m.group(1), m.group(2) or "", body[m.end():]) if m else ("", "", body)
     text = text.strip()
     if not re.search(r"\w", text):
@@ -156,7 +188,7 @@ def _read(root=None):
     """The file's bytes; b"" when it is not there. A file an editor saved as UTF-16 is read as what it says (the
     next change by the box writes it as UTF-8; the history holds it as it was)."""
     try:
-        data = path(root).read_bytes()
+        data = path(root).read_bytes(*[INSIDE_MAX] if hasattr(root, "inside") else [])
     except (FileNotFoundError, NotADirectoryError):
         return b""
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -172,11 +204,11 @@ def entries(root=None):
     return [e for e in map(parse, _read(root).splitlines()) if e]
 
 
-def lines(root=None):
+def lines(root=None, named=None):
     """Every entry as a Mate is handed it: one line each, in the file's order, written the box's way however the
-    person wrote it (so a line is the same as long as its day, name and words are)."""
+    person wrote it (so a line is the same as long as its day, name and words are). `named`: what stands for the name."""
     cut = lambda text: text if len(text) <= LINE_MAX else text[:LINE_MAX].rstrip() + " ... (cut: the file has the rest)"
-    return [line_of(e["when"], e["who"], cut(e["text"])) for e in entries(root)]
+    return [line_of(e["when"], named(e["who"]) if named else e["who"], cut(e["text"])) for e in entries(root)]
 
 
 def fit(every, limit=HAND_MAX):
@@ -257,13 +289,13 @@ def stamp(root=None):
 
 
 def language():
-    """The person's language as one of the four the box writes in; English when it is another or unknown."""
+    """The person's language as one of the five the box writes in; English when it is another or unknown."""
     try:
         name = json.loads((CONF / "settings.json").read_text()).get("language") or ""
     except (OSError, ValueError, AttributeError):
         name = ""
     name = str(name or os.environ.get("DEN_LANGUAGE") or "").strip().lower()
-    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("en", ("en",))):
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("it", ("it",)), ("en", ("en",))):
         if name.startswith(starts):
             return code
     return "en"
@@ -276,6 +308,10 @@ def locked(root=None, wait=30.0):
     that cannot hold such a lock (some network and Windows disks) gets a file that only one can create; one left
     behind is taken over after STALE seconds."""
     d = folder(root)
+    if hasattr(d, "inside"):   # only the server writes there beside the Mate itself
+        with INSIDE_LOCK:
+            yield
+        return
     d.mkdir(parents=True, exist_ok=True)
     fd, held, end = os.open(d / LOCK, os.O_RDWR | os.O_CREAT, 0o666), None, time.monotonic() + wait
     try:
@@ -310,6 +346,8 @@ def locked(root=None, wait=30.0):
 def _write(root, data):
     """The file whole or not at all: into a temporary file beside it, then swapped in."""
     p = path(root)
+    if hasattr(p, "inside"):
+        return p.write_bytes(data)
     tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
     try:
         with open(tmp, "wb") as f:
@@ -333,6 +371,8 @@ def record(root, who, what):
     """The folder's history: commit the file as it stands now, if it differs from the last commit. Returns "" or,
     in a few words, why it could not be done. It never stops the writer: the entry is in the file either way."""
     d = folder(root)
+    if hasattr(d, "inside"):
+        return ""   # the Mate commits its own folder with its next run
     try:
         if not (d / ".git").exists():   # first, so that no command below can reach a repository further up
             r = _git(d, "init", "-q", "-b", "main")
@@ -355,7 +395,7 @@ def ensure(root=None):
             return ""
         with locked(root):
             if not _read(root).strip():
-                _write(root, (HEADER[language()] + "\n").encode())
+                _write(root, header(root).encode())
                 return record(root, "box", "the file is laid")
     except (OSError, Refused) as e:
         return str(e)[:200]
@@ -377,7 +417,7 @@ def _add(who, text, root, today):
             if e and same(e["text"], text):
                 return e, False, note
         if not data.strip():
-            data = (HEADER[language()] + "\n").encode()
+            data = header(root).encode()
         end = b"\r\n" if b"\r\n" in data else b"\n"   # a file saved by an editor of Windows keeps its line ends
         line = line_of((today or datetime.date.today()).isoformat(), who, text).encode()
         _write(root, data + (b"" if data.endswith((b"\n", b"\r")) else end) + line + end)
@@ -393,15 +433,15 @@ def add(who, text, root=None, today=None):
     return _add(who, checked(text), root, today)
 
 
-def add_own(text, root=None, today=None):
+def add_own(text, root=None, today=None, who=""):
     """The person notes one thing on the box's page. It is held to what a Mate's entry is held to (one line, the
     length, nothing that looks like a key), goes under the same lock, and stands in the file as the person's own
-    word: a line with the day and no name. In the folder's history it is the person's commit. Returns
-    (entry, new, note) like add()."""
-    return _add("", checked(text), root, today)
+    word: a line with the day and no name (in a family with one, `who`, where others read it: @Tom). In the folder's history
+    it is the person's commit. Returns (entry, new, note) like add()."""
+    return _add(who, checked(text), root, today)
 
 
-def _one(root, entry_id, text=None):
+def _one(root, entry_id, text=None, who=""):
     """Under the lock: the file read anew, the one line with this id replaced (text) or taken out (None)."""
     with locked(root):
         note = record(root, BY_HAND, "changed by hand")
@@ -419,7 +459,7 @@ def _one(root, entry_id, text=None):
             return old, note
         else:
             end = raw[len(raw.rstrip(b"\r\n")):]
-            line = line_of(datetime.date.today().isoformat(), "", text).encode()   # no name: the person's own word
+            line = line_of(datetime.date.today().isoformat(), who, text).encode()   # no name: the person's own word
             lines[i] = line + end
             what, new = f"~ {old['text']} -> {text}", parse(line)
         _write(root, b"".join(lines))
@@ -427,9 +467,9 @@ def _one(root, entry_id, text=None):
     return new, note
 
 
-def change(entry_id, text, root=None):
+def change(entry_id, text, root=None, who=""):
     """The person changes one entry: it becomes theirs, with today's date. Returns (entry, note)."""
-    return _one(root, str(entry_id or ""), checked(text))
+    return _one(root, str(entry_id or ""), checked(text), who)
 
 
 def remove(entry_id, root=None):
@@ -457,6 +497,8 @@ def main(args):
     if args in (["-h"], ["--help"]):
         print(__doc__.strip().split("\n\n")[0].replace("den-know", cmd))
         return 0
+    if os.environ.get("DEN_WORD"):   # a run in a family: the box's server does it
+        os.execv(Path(__file__).resolve().with_name("den-ask"), ["den-ask", "know", *args])
     if args == ["--where"]:
         print(path())
         return 0

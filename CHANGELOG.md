@@ -4,6 +4,27 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.5.0 (2026-12-26)
+
+A home for the whole family.
+
+- Denmates can hold a family: each person has an entrance of their own with a PIN, a concierge of their own and Mates of their own. One person, the admin, chooses for the others the models, whether they look things up on the internet, how many messages a day and what is allowed, and can read along. Every page of the others says so.
+- Who may write to whom: two Mates of different persons write to each other when both sides allow it. The picture shows it, in both looks: a tunnel, a tunnel with a door, or none.
+- The planner belongs to all: everybody tells it what they would like, and it knows who said what.
+- What the Mates know has three levels: all, only mine, only one Mate.
+- The box itself keeps the persons apart: every Mate runs as a user of its person and reaches that person's folder alone.
+- A child asks for a new Mate, the admin says yes or no.
+- A box for one person alone stays as it was. Setting up a family is in Settings.
+- Italian, in every place that spoke four languages. The order: Deutsch, Français, Italiano, English, Español.
+- The network page says first what one gains by Tailscale, with two pictures.
+- Denmates is under the AGPL, version 3 or later. At the foot of every page a line leads to the source of this very version.
+- Installed over an older version, the installer asks: keep what is there, or start anew? Kept, everything stays: the Mates, the sign-ins, the settings. Anew, Denmates is as on its first day, and the old folder stays on the computer with the date in its name.
+- On a Mac, a compose.override.yml of your own is no longer overwritten.
+- The box's start no longer looks for the system's programs in a folder the Mates can write to.
+- That no Mate on Claude sends mail now holds for more than Gmail: whatever a connection calls its tool, one with send, reply or forward in its name is closed, for messages as in Slack too.
+- Nor does a Mate on Claude invite anybody to an appointment, or answer an invitation. It enters appointments of your own; one with guests it proposes, and you enter it.
+- Nor does it share a file, from Google Drive for example, or ask others for access to one. It proposes that too.
+
 ## 0.4.1 (2026-12-26)
 
 - A Mate on Claude can no longer send mail. If your mailbox is connected to your Claude account, the Mate writes a

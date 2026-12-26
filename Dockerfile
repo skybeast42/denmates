@@ -67,8 +67,10 @@ COPY --chown=root:root beasts /den/app/beasts
 COPY --chown=root:root bin /den/app/bin
 COPY --chown=root:root image /den/app/image
 # No Mate sends mail in the person's name: it writes a draft, the person sends it (DEC 136). Claude Code reads this
-# file before every other setting, for every run in the box, and only root can change it.
-RUN install -D -o root -g root -m 644 /den/app/image/claude-managed-settings.json /etc/claude-code/managed-settings.json
+# file before every other setting, for every run in the box, and only root can change it. The second file it asks before
+# each call of a connection: no appointment with guests, no answer to an invitation, no file shared (DEC 161, 162).
+RUN install -D -o root -g root -m 644 /den/app/image/claude-managed-settings.json /etc/claude-code/managed-settings.json \
+ && install -o root -g root -m 644 /den/app/image/claude-connections.py /etc/claude-code/connections.py
 # the licence of Denmates, and the notices for every part of others that this image carries or the box fetches
 COPY --chown=root:root LICENSE LICENSE-MATES THIRD_PARTY.md /den/app/
 # the box's version, named in the report for whoever helps the person. build-image.sh hands over the version

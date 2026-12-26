@@ -5,6 +5,7 @@
 #   bash tests/page_run.sh /tmp/pages de wide Deutsch off 4
 #   bash tests/page_run.sh /tmp/pages en wide English https 4 --look=c
 #   bash tests/page_run.sh /tmp/pages fr narrow Français off 4 --width=390
+#   bash tests/page_run.sh /tmp/pages it narrow Italiano off 4 --width=390
 #   bash tests/page_run.sh /tmp/pages es narrow Español plain 13 --look=c --width=390
 # "wide" runs in a window of 1280x900; "narrow" is for a run made with --width=390, which needs no window size.
 # Required at the end of the line: ERRORS:[]

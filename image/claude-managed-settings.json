@@ -1,10 +1,31 @@
 {
   "permissions": {
     "deny": [
-      "mcp__*__send*",
-      "mcp__*__reply",
-      "mcp__*__forward",
+      "mcp__*__*send*",
+      "mcp__*__*Send*",
+      "mcp__*__*reply*",
+      "mcp__*__*Reply*",
+      "mcp__*__*forward*",
+      "mcp__*__*Forward*",
+      "mcp__*__*auto*repl*",
+      "mcp__*__*vacation*",
       "RemoteTrigger"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3",
+            "args": ["-I", "/etc/claude-code/connections.py"],
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   }
 }

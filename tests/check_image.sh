@@ -40,8 +40,19 @@ ok "the box's version: $(cat "$app/VERSION" 2>/dev/null)"
 rule=/etc/claude-code/managed-settings.json
 if ! cmp -s "$rule" "$app/image/claude-managed-settings.json"; then bad "$rule is missing, or is not the box's rule"
 elif [ "$(stat -c '%U %a' "$rule")" != "root 644" ]; then bad "$rule can be changed by others than root: $(stat -c '%U %a' "$rule")"
-elif ! python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["permissions"]["deny"]; sys.exit(0 if {"mcp__*__send*","mcp__*__reply","mcp__*__forward","RemoteTrigger"} <= set(d) else 1)' "$rule"; then bad "$rule does not forbid sending mail"
+elif ! python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["permissions"]["deny"]; sys.exit(0 if {"mcp__*__*send*","mcp__*__*reply*","mcp__*__*forward*","RemoteTrigger"} <= set(d) else 1)' "$rule"; then bad "$rule does not forbid sending mail"
 else ok "no Mate on Claude Code sends mail: $rule"
+fi
+# nor does it invite anybody or share a file (DEC 161, 162): the file is there, is root's, and says no and yes where it should
+asked=/etc/claude-code/connections.py
+ask() { printf '%s' "$1" | /usr/bin/python3 -I "$asked" 2>/dev/null; echo $?; }
+if ! cmp -s "$asked" "$app/image/claude-connections.py"; then bad "$asked is missing, or is not the box's"
+elif [ "$(stat -c '%U %a' "$asked")" != "root 644" ]; then bad "$asked can be changed by others than root: $(stat -c '%U %a' "$asked")"
+elif ! grep -q "$asked" "$rule"; then bad "$rule does not ask $asked"
+elif [ "$(ask '{"tool_name":"mcp__claude_ai_Google_Calendar__create_event","tool_input":{"summary":"a","attendees":[{"email":"a@example.org"}]}}')" != 2 ]; then bad "$asked lets a Mate invite somebody"
+elif [ "$(ask '{"tool_name":"mcp__claude_ai_Google_Calendar__create_event","tool_input":{"summary":"a"}}')" != 0 ]; then bad "$asked forbids an appointment without guests"
+elif [ "$(ask '{"tool_name":"mcp__claude_ai_Google_Drive__share_file","tool_input":{"fileId":"1","role":"reader"}}')" != 2 ]; then bad "$asked lets a Mate share a file"
+else ok "no Mate on Claude Code invites guests or shares a file: $asked"
 fi
 
 # the box's start runs as root before it hands over to the user den: it must take no program from the home of the

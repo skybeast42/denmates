@@ -465,10 +465,10 @@ check "a file saved as UTF-16 is read" [ "$(as cook den-know --all | grep -c -e 
 as cook den-know "After the other character set." >/dev/null
 check "and the next entry writes it as UTF-8 with all its lines" holds '[ "$(grep -c -e "^Opa Hans hört schlecht.$" -e "^- 2026-11-06 cook: Lena ist Vegetarierin.$" -e "cook: After the other character set.$" "$file")" = 3 ]'
 language() { printf '{"language": "%s"}\n' "$1" > "$conf/settings.json"; }
-for pair in "Deutsch:# Was die Box über dich" "Français:# Ce que la boîte sait de vous" "Español:# Lo que la caja sabe de ti" "Nederlands:# What the box knows about you"; do
+for pair in "Deutsch:# Was die Box über dich" "Français:# Ce que la boîte sait de vous" "Español:# Lo que la caja sabe de ti" "Italiano:# Che cosa sa la scatola di te" "Nederlands:# What the box knows about you"; do
   language "${pair%%:*}"; rm -f "$file"; as cook den-know "Eine Zeile." >/dev/null
   check "a new file explains itself in the person's language (${pair%%:*}), and says that a Mate's reading goes to its AI service" \
-    holds 'head -1 "$file" | grep -q -F -- "${pair#*:}" && [ "$(grep -c "^# " "$file")" = 4 ] && sed -n 4p "$file" | grep -q -i -e "KI-Dienst" -e "service IA" -e "servicio de IA" -e "AI service"'
+    holds 'head -1 "$file" | grep -q -F -- "${pair#*:}" && [ "$(grep -c "^# " "$file")" = 4 ] && sed -n 4p "$file" | grep -q -i -e "KI-Dienst" -e "service IA" -e "servicio de IA" -e "servizio IA" -e "AI service"'
 done
 check "no text of the file's own says beast" holds '! grep -i -q "beast" <(sed -n "/^HEADER = /,/^}/p" "$app/bin/den-know")'
 

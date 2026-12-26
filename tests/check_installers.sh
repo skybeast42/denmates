@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
-# The installers and uninstallers, checked: every sentence they say exists in English, German, French and
+# The installers and uninstallers, checked: every sentence they say exists in German, French, Italian, English and
 # Spanish, they speak the language that was chosen, and they take the box's image in place of building it.
 # Tried in a scratch folder: a pretend home, an unpacked folder from archives that pack.sh made there (with a
 # pretend image file) and a stand-in "docker" first in PATH. Nothing in the repository, in the real home folder
@@ -11,20 +11,20 @@
 #   1. the syntax of the four shell files (bash -n; shellcheck's remarks as notes when it is installed), and of
 #      pack.sh, build-image.sh, tests/testbox_deploy.sh and tests/check_archive.sh
 #   2. the text tables (inside each shell file, and install/texts-windows.txt): every key in en, de, fr and es,
-#      once; the same {gaps} in the four; no "beast", no long dash; every key a file asks for exists, and every
+#      once; the same {gaps} in the five; no "beast", no long dash; every key a file asks for exists, and every
 #      text is asked for; nothing is said beside the tables; the helper lines are the same in the four shell
 #      files; nothing in them that bash 3.2 lacks; a text with a quote, a % or a $ comes out as written;
-#      the two .ps1 files give every text the gaps it has; the four names the installers write into .env
-#      (Deutsch, English, Français, Español) are the names the page knows, and the .ps1 files know one of the
-#      four languages by the same spellings as the shell files
+#      the two .ps1 files give every text the gaps it has; the five names the installers write into .env
+#      (Deutsch, Français, Italiano, English, Español) are the names the page knows, and the .ps1 files know one of the
+#      five languages by the same spellings as the shell files
 #   3. Windows: the .bat and .ps1 files plain ASCII, the texts valid UTF-8 in Latin-1 letters, each .bat's one
-#      text in four blocks of the same length; pack.sh keeps the bytes (CRLF in the zip, for .bat and .ps1 only);
+#      text in five blocks of the same length; pack.sh keeps the bytes (CRLF in the zip, for .bat and .ps1 only);
 #      pack.sh --with-image makes the archives that carry their image, and tests/check_archive.sh finds each
 #      archive right. The Windows files are read without their line ends, which a checkout may have as CRLF.
 #   4. the Linux and macOS files run, in each language, also answered at a keyboard: every line they print is
 #      a text of their table in that language with every gap filled, and what they write is right (.env, the
 #      file that opens the page, the menu entry). The macOS files run with stand-ins for "defaults", "open"
-#      and "sysctl". However one of the four languages is spelled (de, German, deutsch, an old .env), .env
+#      and "sysctl". However one of the five languages is spelled (de, German, deutsch, an old .env), .env
 #      ends with the page's name for it, as UTF-8; any other language stays as given.
 #      A Mac without Docker Desktop, with stand-ins for "curl", "hdiutil", "spctl" and "sudo": on a yes the
 #      file for the Mac's chip is asked for at Docker's server, opened, checked, installed by Docker's own
@@ -44,6 +44,13 @@
 #      whatever id this Docker gives it; nothing is built anywhere; the uninstallers remove every image of
 #      the box and say what they leave, and where Docker does not answer, the box stays or the sign-ins
 #      cannot be deleted, they say that and nothing else.
+#   5a. keep what is there, or start anew: asked only where Mates are there and somebody sits at the keyboard; 1, Enter and
+#      anything but 2 keep everything; 2 (and --new) puts the folder aside whole under today's date, then the volume goes; a
+#      folder that cannot be renamed changes nothing. The Windows installer's lines for it are read, in their order.
+#   5b. this version over the real old ones, 0.2.0-e33e8f2 and 0.3.1: their small archives from dist/ (or from the
+#      folder DEN_OLD_ARCHIVES) and their own installers, then this version unpacked into the same folder; left out
+#      with a line that says so when the archives are not there. What a person set and added stays; when the new
+#      page does not answer, the program folder is the old one's again, file by file.
 #   6. the wait for the page counts seconds, not tries (tried with the real "sleep", about ten seconds), and
 #      so does the wait for a Docker Desktop that was just installed; the files that open the page wait for
 #      the page too; what the Windows files and the macOS installer do where it cannot be tried here, read
@@ -119,7 +126,7 @@ if best < len(want):
 table_problems() {
   table "$1" | LC_ALL=C awk -F'|' '
     /^[[:space:]]*$/ || /^#/ { next }
-    $0 !~ /^[a-z][a-z0-9_]*\|(en|de|fr|es)\|.*[^ ]$/ { print "not a text line (key|language|text): " $0; next }
+    $0 !~ /^[a-z][a-z0-9_]*\|(en|de|fr|it|es)\|.*[^ ]$/ { print "not a text line (key|language|text): " $0; next }
     {
       key = $1; lang = $2; s = $0; sub(/^[^|]*\|[^|]*\|/, "", s)
       if ((key, lang) in seen) print "twice: " key " in " lang
@@ -129,9 +136,9 @@ table_problems() {
       while (match(s, /\{[a-z_]+\}/)) { g = substr(s, RSTART, RLENGTH); gap[key, lang, g] = 1; gaps[key SUBSEP g] = 1; s = substr(s, RSTART + RLENGTH) }
     }
     END {
-      split("en de fr es", L, " ")
-      for (k in keys) for (i = 1; i <= 4; i++) if (!((k, L[i]) in seen)) print "the text " k " has no " L[i]
-      for (kg in gaps) { split(kg, p, SUBSEP); for (i = 1; i <= 4; i++) if (((p[1], L[i]) in seen) && !((p[1], L[i], p[2]) in gap)) print "the text " p[1] " lacks the gap " p[2] " in " L[i] }
+      split("en de fr it es", L, " ")
+      for (k in keys) for (i = 1; i <= 5; i++) if (!((k, L[i]) in seen)) print "the text " k " has no " L[i]
+      for (kg in gaps) { split(kg, p, SUBSEP); for (i = 1; i <= 5; i++) if (((p[1], L[i]) in seen) && !((p[1], L[i], p[2]) in gap)) print "the text " p[1] " lacks the gap " p[2] " in " L[i] }
     }' | sort
 }
 defined() { table "$1" | LC_ALL=C awk -F'|' '/^[a-z][a-z0-9_]*\|/ { print $1 }' | sort -u; }
@@ -210,7 +217,7 @@ if [ -n "${DEN_BASH32:-}" ]; then echo "note  bash 3.2: $("$DEN_BASH32" --versio
 echo "== 2. the texts"
 for f in $SHELLS $WTEXTS; do
   table_problems "$here/$f" > "$problems"
-  none "$f: every text in en, de, fr and es, once, with the same gaps, no beast, no long dash ($(defined "$here/$f" | wc -l) texts)"
+  none "$f: every text in de, fr, it, en and es, once, with the same gaps, no beast, no long dash ($(defined "$here/$f" | wc -l) texts)"
 done
 for f in $SHELLS; do
   { comm -23 <(used_sh "$here/$f") <(defined "$here/$f") | sed 's/^/asked for, not in the table: /'
@@ -251,27 +258,34 @@ for f in install/install-windows.ps1 install/uninstall-windows.ps1; do
   none "$f: no sentence beside the text file"
   python3 "$run/gaps.py" "$here/$WTEXTS" "$win/$f" > "$problems"
   none "$f: every text is given the gaps it has"
-  for l in en de fr es; do grep -cE "^ +$l = \"" "$win/$f"; done | tr '\n' ' ' > "$run/count"
-  check "$f: the one sentence for a missing text file in the four languages" holds '[ "$(cat "$run/count")" = "1 1 1 1 " ]'
+  for l in de fr it en es; do grep -cE "^ +$l = \"" "$win/$f"; done | tr '\n' ' ' > "$run/count"
+  check "$f: the one sentence for a missing text file in the five languages" holds '[ "$(cat "$run/count")" = "1 1 1 1 1 " ]'
 done
 # the language's name in .env: the page shows German only for "Deutsch", and so on. What the installers write
-# for one of the four is the page's own name; the .ps1 files know the four by the same spellings as the shell files
+# for one of the five is the page's own name; the .ps1 files know the five by the same spellings as the shell files
 page="$here/server/static/index.html"
-for pair in de:Deutsch en:English fr:Français es:Español; do
+for pair in de:Deutsch fr:Français it:Italiano en:English es:Español; do
   c="${pair%%:*}"; name="${pair#*:}"
   check "the page knows $c as $name" grep -q -E "\\[\"$name\", *\"$c\"\\]" "$page"
   for f in install-linux.sh install-macos.command; do check "$f writes $name for $c" grep -q -F " $c) echo $name ;;" "$here/$f"; done
 done
 ps="$win/install/install-windows.ps1"
-check "install-windows.ps1 writes the same four names (the two special letters by their numbers: E7 is c with cedilla, F1 is n with tilde)" holds \
-  'has "$ps" "\$Fr = \"Fran\" + [char]0xE7 + \"ais\"; \$Es = \"Espa\" + [char]0xF1 + \"ol\"" && has "$ps" "if (\$c -eq \"de\") { return \"Deutsch\" }" && has "$ps" "if (\$c -eq \"en\") { return \"English\" }" && has "$ps" "if (\$c -eq \"fr\") { return \$Fr }" && has "$ps" "if (\$c -eq \"es\") { return \$Es }"'
+check "install-windows.ps1 writes the same five names (the two special letters by their numbers: E7 is c with cedilla, F1 is n with tilde)" holds \
+  'has "$ps" "\$Fr = \"Fran\" + [char]0xE7 + \"ais\"; \$Es = \"Espa\" + [char]0xF1 + \"ol\"" && has "$ps" "if (\$c -eq \"de\") { return \"Deutsch\" }" && has "$ps" "if (\$c -eq \"en\") { return \"English\" }" && has "$ps" "if (\$c -eq \"fr\") { return \$Fr }" && has "$ps" "if (\$c -eq \"it\") { return \"Italiano\" }" && has "$ps" "if (\$c -eq \"es\") { return \$Es }"'
 check "install-windows.ps1 puts the name right before it writes .env, and writes .env as UTF-8 without a byte order mark" holds \
   '[ "$(grep -n -F "\$Language = LangName \$Language" "$ps" | cut -d: -f1)" -lt "$(grep -n -F "WriteAllText(\$EnvFile, " "$ps" | cut -d: -f1)" ] && grep -F "WriteAllText(\$EnvFile, " "$ps" | grep -q -F ", \$Utf8)" && has "$ps" "\$EnvFile  = Join-Path \$AppDir \".env\"" && has "$ps" "\$Utf8   = New-Object System.Text.UTF8Encoding \$false"'
 sed -n 's/^    \(.*\)) echo \([a-z][a-z]\) ;;$/\2 \1/p' "$here/install-linux.sh" > "$run/names.sh"
 for f in install/install-windows.ps1 install/uninstall-windows.ps1; do
   sed -n "s/^    if (\$n -match '^(\(.*\))\$') { return \"\([a-z][a-z]\)\" }\$/\2 \1/p" "$win/$f" | sed 's/\.\*/*/g' > "$run/names.ps"
-  check "$f knows the four languages by the same spellings as the shell files" holds '[ "$(wc -l < "$run/names.sh")" = 4 ] && cmp -s "$run/names.sh" "$run/names.ps"'
+  check "$f knows the five languages by the same spellings as the shell files" holds '[ "$(wc -l < "$run/names.sh")" = 5 ] && cmp -s "$run/names.sh" "$run/names.ps"'
 done
+
+anew="$(grep -n -F '$Anew = [bool]$New' "$ps" | cut -d: -f1)"
+line_of() { grep -n -F -- "$1" "$ps" | head -1 | cut -d: -f1; }
+check "install-windows.ps1 asks keep or anew as the shell files do: only without -Yes and where the folder holds something; only 2 starts anew" holds \
+  '[ -n "$anew" ] && has "$ps" "if ((-not \$Anew) -and (-not \$Yes) -and (@(Get-ChildItem -LiteralPath \$have -Force -ErrorAction SilentlyContinue).Count -gt 0)) {" && has "$ps" "if (\"\$a\".Trim() -eq \"2\") { \$Anew = \$true }"'
+check "install-windows.ps1 starts anew in the same order: the box stops, the folder is renamed, then the box and its volume go, then the new start" holds \
+  '[ "$(line_of "docker stop den-box >nul")" -lt "$(line_of "Rename-Item -LiteralPath \$whole")" ] && [ "$(line_of "Rename-Item -LiteralPath \$whole")" -lt "$(line_of "docker rm -f den-box")" ] && [ "$(line_of "docker rm -f den-box")" -lt "$(line_of "docker volume rm den-box-home")" ] && [ "$(line_of "docker volume rm den-box-home")" -lt "$(line_of "docker compose -p den-box up -d")" ]'
 
 echo "== 3. Windows: the bytes"
 for f in $WINDOWS; do
@@ -281,13 +295,13 @@ check "$WTEXTS: valid UTF-8" iconv -f UTF-8 -t UTF-8 "$here/$WTEXTS"
 check "$WTEXTS: only Latin-1 letters (every console font has them)" iconv -f UTF-8 -t ISO-8859-1 "$here/$WTEXTS"
 check "$WTEXTS: no byte order mark, no carriage return" holds '[ "$(head -c 3 "$here/$WTEXTS" | od -An -tx1 | tr -d " ")" != efbbbf ] && ! grep -q "$(printf "\r")" "$here/$WTEXTS"'
 for f in install-windows.bat uninstall-windows.bat; do
-  awk '/^:say_(en|de|fr|es)$/ { cur = substr($0, 6); has[cur] = 1; next }
+  awk '/^:say_(en|de|fr|it|es)$/ { cur = substr($0, 6); has[cur] = 1; next }
        /^goto :eof$/ { cur = ""; next }
-       /^echo +[^ ]/ { if (cur == "") print "a sentence outside the four blocks: " $0; else cnt[cur]++
+       /^echo +[^ ]/ { if (cur == "") print "a sentence outside the five blocks: " $0; else cnt[cur]++
                        if ($0 ~ /[%&|<>^!]/) print "a sign that cmd does not print as written: " $0 }
-       END { split("en de fr es", L, " ")
-             for (i = 1; i <= 4; i++) if (!cnt[L[i]]) print "no sentence in the block say_" L[i]; else if (cnt[L[i]] != cnt["en"]) print "the block say_" L[i] " has " cnt[L[i]] " lines, say_en has " cnt["en"] }' "$win/$f" > "$problems"
-  none "$f: its one text in four blocks of the same length, no other sentence, no sign cmd reads as its own"
+       END { split("en de fr it es", L, " ")
+             for (i = 1; i <= 5; i++) if (!cnt[L[i]]) print "no sentence in the block say_" L[i]; else if (cnt[L[i]] != cnt["en"]) print "the block say_" L[i] " has " cnt[L[i]] " lines, say_en has " cnt["en"] }' "$win/$f" > "$problems"
+  none "$f: its one text in five blocks of the same length, no other sentence, no sign cmd reads as its own"
 done
 # pack.sh in a scratch copy of this folder, with a pretend image: a small file that the stand-in "docker" below
 # knows how to "load", named in dist/den-box-<version>.image as build-image.sh would name a real one
@@ -344,7 +358,7 @@ tools="$run/tools"; mactools="$run/mactools"; standin="$run/standin"; nodocker="
 installs="$run/installs"; nomv="$run/nomv"; nozone="$run/nozone"; counted="$run/counted"; getdocker="$run/getdocker"
 tmpd="$run/tmp"   # the temporary folder of every run: what an installer leaves there is seen
 mkdir -p "$tools" "$mactools" "$standin" "$nodocker" "$apt" "$installs" "$nomv" "$nozone" "$counted" "$getdocker" "$tmpd"
-for c in bash sh sed cat cp rm mkdir chmod head seq dirname readlink grep mv ls tr env cut sort uname mktemp rmdir; do
+for c in bash sh sed cat cp rm mkdir chmod head seq dirname readlink grep mv ls tr env cut sort uname mktemp rmdir date; do
   ln -s "$(command -v "$c")" "$tools/$c"; ln -s "$(command -v "$c")" "$mactools/$c"
 done
 # a file's checksum: sha256sum on Linux; a Mac has shasum only
@@ -680,7 +694,7 @@ typed() {   # typed "<line>|<line>|..." <file> [option ...]: one run at a keyboa
 patterns() { # patterns <file> <language>: each text of the table as a pattern for one whole line
   table "$1" | LC_ALL=C awk -F'|' -v l="$2" '$2 == l { s = $0; sub(/^[^|]*\|[^|]*\|/, "", s); print s }' \
     | LC_ALL=C sed -e 's/[][\\.^$*+?(){}|]/\\&/g' -e 's/\\{[a-z_]*\\}/.*/g' \
-        -e 's/^.*$/^(== |  - )?&( \\(Deutsch, English, Français, Español, \\.\\.\\.\\))?( \\[[^]]*\\] .*)?$/'
+        -e 's/^.*$/^(== |  - )?&( \\(Deutsch, Français, Italiano, English, Español, \\.\\.\\.\\))?( \\[[^]]*\\] .*)?$/'
   # a line without a sentence: empty, a line to type, the stand-in's own, the name docker prints for a volume
   printf '%s\n' '^$' '^    .+$' '^\[stand-in\] .*$' '^den-box-home$'
 }
@@ -755,11 +769,11 @@ linux_runs() {   # linux_runs <code> <language's name> <the computer's setting> 
   typed "|" $I --no-open --port "$port"
   ends 0 "$c: install at a keyboard, Enter for the language the computer has"
   speaks $I "$c" "$c: the question, the answer and the last line are $name"
-  check "$c: the question was asked, with $name to take" has "$out" "$(text "$here/$I" language_ask "$c") (Deutsch, English, Français, Español, ...) [$name]"
+  check "$c: the question was asked, with $name to take" has "$out" "$(text "$here/$I" language_ask "$c") (Deutsch, Français, Italiano, English, Español, ...) [$name]"
   check "$c: Enter closes" has "$out" "$(text "$here/$I" press_enter "$c")"
   new_home; computer=nl_NL.UTF-8
   typed "$name|" $I --no-open --port "$port"
-  ends 0 "$c: install at a keyboard on a computer in a fifth language, $name typed"
+  ends 0 "$c: install at a keyboard on a computer in a language outside the five, $name typed"
   sed -n "/^$(text "$here/$I" language_ask en)/q;p" "$out" > "$run/before.txt"; sed "1,$(wc -l < "$run/before.txt")d" "$out" | sed 1d > "$run/after.txt"
   speaks $I en "$c: before the answer it speaks English" "$run/before.txt"
   speaks $I "$c" "$c: after the answer it speaks $name" "$run/after.txt"
@@ -865,7 +879,7 @@ mac_runs() {     # mac_runs <bash> <code> <language's name> <the Mac's setting> 
   typed "|" $I --no-open --port "$port"
   ends 0 "$w $c: install at a keyboard, Enter for the language the Mac has"
   speaks $I "$c" "$w $c: the question, the answer and the last line are $name"
-  check "$w $c: the question was asked, with $name to take" has "$out" "$(text "$here/$I" language_ask "$c") (Deutsch, English, Français, Español, ...) [$name]"
+  check "$w $c: the question was asked, with $name to take" has "$out" "$(text "$here/$I" language_ask "$c") (Deutsch, Français, Italiano, English, Español, ...) [$name]"
   typed "n|" $U
   ends 0 "$w $c: uninstall at a keyboard, n typed"
   speaks $U "$c" "$w $c: nothing is removed, said in $name"
@@ -924,7 +938,7 @@ mac_runs() {     # mac_runs <bash> <code> <language's name> <the Mac's setting> 
   from="$folder"
 }
 
-name_runs() {    # name_runs <bash> <installer>: however one of the four languages is spelled, .env gets the page's name
+name_runs() {    # name_runs <bash> <installer>: however one of the five languages is spelled, .env gets the page's name
   local sh="$1" I="$2" w given want c
   w="$("$sh" -c 'echo "bash ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"') $I"
   echo "-- the language's name in .env, $w"
@@ -942,10 +956,13 @@ German Deutsch de
 deutsch Deutsch de
 fr Français fr
 french Français fr
+it Italiano it
+Italiano Italiano it
+italienisch Italiano it
 es Español es
 Spanish Español es
 en English en
-Italiano Italiano en
+Nederlands Nederlands en
 Esperanto Esperanto en
 NAMES
   check "$w: .env is UTF-8 and starts with its first name, no byte order mark" holds 'iconv -f UTF-8 -t UTF-8 "$app/.env" >/dev/null && [ "$(head -c 11 "$app/.env")" = "DEN_FOLDER=" ]'
@@ -961,9 +978,10 @@ de Deutsch de
 German Deutsch de
 FRENCH Français fr
 espanol Español es
-Italiano Italiano en
+italian Italiano it
+Nederlands Nederlands en
 NAMES
-  # typed at the question, on a computer in a fifth language
+  # typed at the question, on a computer in a language outside the five
   new_home; computer=nl_NL.UTF-8
   typed "german|" "$I" --no-open --port "$port"
   check "$w, german typed at the question: .env says Deutsch" holds '[ "$code" = 0 ] && line_is "$app/.env" "DEN_LANGUAGE=Deutsch"'
@@ -1093,19 +1111,21 @@ docker_runs() {  # docker_runs <bash> <code> <language's name> <the Mac's settin
 linux_runs en English  en_US.UTF-8 y
 linux_runs de Deutsch  de_DE.UTF-8 j
 linux_runs fr Français fr_FR.UTF-8 o
+linux_runs it Italiano it_IT.UTF-8 s
 linux_runs es Español  es_ES.UTF-8 s
-echo "-- Linux, a language outside the four"
+echo "-- Linux, a language outside the five"
 new_home; computer=de_DE.UTF-8; path="$standin:$tools"; mode=ok
-play install-linux.sh --yes --no-open --language Italiano --port "$port"
-ends 0 "install --language Italiano on a computer in German"
+play install-linux.sh --yes --no-open --language Nederlands --port "$port"
+ends 0 "install --language Nederlands on a computer in German"
 speaks install-linux.sh en "every line of it is English"
-check ".env keeps Italiano for the box" line_is "$app/.env" "DEN_LANGUAGE=Italiano"
+check ".env keeps Nederlands for the box" line_is "$app/.env" "DEN_LANGUAGE=Nederlands"
 play uninstall-linux.sh
 speaks uninstall-linux.sh en "the uninstaller speaks English too"
 for sh in bash ${DEN_BASH32:-}; do
   mac_runs "$sh" en English  en-US y
   mac_runs "$sh" de Deutsch  de-CH j
   mac_runs "$sh" fr Français fr-FR o
+  mac_runs "$sh" it Italiano it-CH s
   mac_runs "$sh" es Español  es-ES s
 done
 name_runs bash install-linux.sh
@@ -1124,6 +1144,7 @@ before() {  # before "<asked>" "<asked>": both were asked, the first one first
   a="$(grep -n -x -F -- "docker $1" "$state/calls" | head -1 | cut -d: -f1)"; b="$(grep -n -x -F -- "docker $2" "$state/calls" | head -1 | cut -d: -f1)"
   [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
+said_at() { local at; at="$(grep -n -x -F -- "$(filled "$here/$I" "$1" "$c" "${@:2}")" "$out" | head -1 | cut -d: -f1)"; echo "${at:-0}"; }   # the line of the run that is this text ($I, $c); 0 when it is not said
 answers() { "$py" -c 'import sys, urllib.request; urllib.request.urlopen("http://127.0.0.1:%s/" % sys.argv[1], timeout=5)' "$port" 2>/dev/null; }
 old_install() {   # old_install <version> <language>: in the pretend home that version is installed and its box runs,
   # as an installer before 0.2.0 left it: the folders it built from (a folder "image" among them), the file that
@@ -1329,6 +1350,8 @@ image_runs() {   # image_runs <bash> <linux|macos> <code> <language's name>
   new_home; from="$folder"; old_install 0.1.9 "$name"; echo "# my own" > "$app/compose.override.yml"
   play $I --yes --no-open
   ends 0 "$w: an update from a version before";  speaks $I "$c" "$w: an update, said in $name"
+  check "$w: it says that Mates and settings stay before it loads anything, and at the end that they are there, in place of the words about a first start" holds \
+    '[ "$(said_at update_keeps)" -gt 0 ] && [ "$(said_at update_keeps)" -lt "$(said_at image_loading file "$file")" ] && [ "$(said_at update_done version "$v")" -gt "$(said_at running url "http://localhost:$port")" ] && [ "$(said_at first_start)" = 0 ]'
   check "$w: the new image is loaded, then the box is started from it" holds 'before "load -i $folder/$file" "compose -p den-box up -d" && [ "$(cat "$state/box")" = "den-box:$v" ]'
   check "$w: the images before are removed, and only after the start" holds \
     'before "compose -p den-box up -d" "image rm den-box:0.1.9" && before "compose -p den-box up -d" "image rm den-box:dev" && [ "$(cat "$state/images")" = "den-box:$v $d_amd" ]'
@@ -1455,6 +1478,117 @@ image_runs() {   # image_runs <bash> <linux|macos> <code> <language's name>
     '[ "$code" = 0 ] && [ "$(cat "$state/images")" = "den-box-of-another:1 sha256:x" ]'
 }
 
+# The real old archives, as people have them, and this version over them. The old installer runs with its own
+# file IMAGE; its image is "in Docker already", so that no large file is needed.
+old_archives="${DEN_OLD_ARCHIVES:-$here/dist}"
+if [ ! -d "$old_archives" ]; then   # in a git worktree dist/ lies in the first checkout
+  old_archives="$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo /-/-)")/apps/den/dist"
+fi
+anew_runs() {   # anew_runs <bash> <linux|macos> <code> <language's name>: keep what is there, or start anew
+  local sh="$1" sys="$2" c="$3" name="$4" I=install-linux.sh tp="$standin:$tools" w a
+  if [ "$sys" = macos ]; then I=install-macos.command; tp="$standin:$mactools"; fi
+  w="$sys, $("$sh" -c 'echo "bash ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"'), $c, keep or anew"
+  echo "-- $w"
+  shell="$sh"; path="$tp"; mode=ok; computer=C; apple=""; chip=1; display=""; opens=""; from="$folder"
+  arch=""; store=""; mute=""; pull=""; groups=""; noinspect=""
+  mine() { [ "$(cat "$1/concierge/memory.md" 2>/dev/null)" = "my own" ]; }
+  is_kept() { mine "$home/DENMATES" && [ -z "$(ls -d "$home"/DENMATES-* 2>/dev/null)" ] && [ -e "$state/volume" ] && never "volume rm|rm -f"; }
+
+  # nothing is there yet: nothing is asked about it
+  new_home; typed "$name||" $I --no-open --port "$port"
+  ends 0 "$w: a first install";  check "$w: a first install asks nothing about Mates" holds '! has "$out" "$(filled "$here/$I" choice_keep "$c")"'
+  # 1, Enter and anything but 2 keep what is there; so does a run without a keyboard, which is not asked
+  for a in 1 "" x; do
+    new_home; old_install 0.2.0 "$name"; typed "$a||" $I --no-open
+    ends 0 "$w: \"$a\" typed";  speaks $I "$c" "$w: the question, and \"$a\" typed, said in $name"
+    check "$w: \"$a\" typed: it was asked, everything is kept, and it says so" holds \
+      'has "$out" "$(filled "$here/$I" there_already "$c" folder "$home/DENMATES")" && is_kept && has "$out" "$(filled "$here/$I" update_done "$c" version "$v")" && line_is "$app/.env" "MY_OWN=two words"'
+  done
+  new_home; old_install 0.2.0 "$name"; play $I --yes --no-open
+  ends 0 "$w: --yes";  check "$w: --yes is not asked and keeps everything" holds '! has "$out" "$(filled "$here/$I" choice_ask "$c")" && is_kept'
+  # 2 starts anew: the folder is put aside whole, the volume goes after the folder and before the start
+  new_home; old_install 0.2.0 "$name"; typed "2|||" $I --no-open
+  ends 0 "$w: 2 typed";  speaks $I "$c" "$w: 2 typed, said in $name"
+  check "$w: 2 typed: the old folder lies whole beside the new one, and the new one is empty" holds \
+    'mine "$home/DENMATES-$(date +%Y-%m-%d)" && [ -d "$home/DENMATES" ] && [ -z "$(ls -A "$home/DENMATES")" ] && has "$out" "$(filled "$here/$I" put_aside "$c" folder "$home/DENMATES-$(date +%Y-%m-%d)")"'
+  check "$w: 2 typed: the box and its volume went before the new start" holds 'before "stop den-box" "rm -f den-box" && before "rm -f den-box" "volume rm den-box-home" && before "volume rm den-box-home" "compose -p den-box up -d"'
+  check "$w: 2 typed: it says that it starts anew, and nowhere that something stays" holds \
+    'has "$out" "$(filled "$here/$I" starts_anew "$c")" && has "$out" "$(filled "$here/$I" first_start "$c")" && ! has "$out" "$(filled "$here/$I" update_keeps "$c")" && ! has "$out" "$(filled "$here/$I" update_done "$c" version "$v")"'
+  check "$w: 2 typed: the language was asked again and Enter kept it; the port and the person's own lines are as before" holds \
+    'has "$out" "$(filled "$here/$I" language_ask "$c")" && line_is "$app/.env" "DEN_LANGUAGE=$name" && line_is "$app/.env" "DEN_PORT=$port" && line_is "$app/.env" "MY_OWN=two words" && line_is "$app/.env" "DEN_FOLDER=$home/DENMATES"'
+  # the same version runs already: 2 starts anew too, a second time on one day under a name of its own
+  mkdir -p "$home/DENMATES/concierge"; echo "my own" > "$home/DENMATES/concierge/memory.md"; : > "$state/calls"
+  play $I --yes --new --no-open
+  ends 0 "$w: --yes --new over the same version"
+  check "$w: --yes --new: a second folder is put aside beside the first" holds \
+    'mine "$home/DENMATES-$(date +%Y-%m-%d)" && mine "$home/DENMATES-$(date +%Y-%m-%d)-2" && [ -z "$(ls -A "$home/DENMATES")" ] && asked "volume rm den-box-home"'
+  # the folder cannot be renamed: nothing is changed, and the box is started again
+  new_home; old_install 0.2.0 "$name"; cp -p "$app/.env" "$run/env.was"; chmod a-w "$home"
+  play $I --yes --new --no-open; chmod u+w "$home"
+  ends 1 "$w: a folder that cannot be renamed";  speaks $I "$c" "$w: a folder that cannot be renamed, said in $name"
+  check "$w: a folder that cannot be renamed: all is as it was, and the box is started again" holds \
+    'is_kept && cmp -s "$app/.env" "$run/env.was" && [ "$(cat "$app/VERSION")" = 0.2.0 ] && asked "start den-box" && has "$out" "$(filled "$here/$I" not_aside "$c" folder "$home/DENMATES")"'
+  # the volume cannot be deleted: it says so, with the line to type
+  new_home; old_install 0.2.0 "$name"; mode=keepvolume; play $I --yes --new --no-open; mode=ok
+  ends 0 "$w: a volume that stays";  speaks $I "$c" "$w: a volume that stays, said in $name"
+  check "$w: a volume that stays: it says so" has "$out" "$(filled "$here/$I" signins_stay "$c")"
+  if [ "$sys" = linux ]; then   # Mates that still live in ~/DEN
+    new_home; old_install 0.2.0 "$name"; mv "$home/DENMATES" "$home/DEN"; sed -i "s|^DEN_FOLDER=.*|DEN_FOLDER=$home/DEN|" "$app/.env"
+    play $I --yes --new --no-open
+    ends 0 "$w: anew from ~/DEN"
+    check "$w: anew from ~/DEN: that folder is put aside, and the new one is DENMATES" holds 'mine "$home/DEN-$(date +%Y-%m-%d)" && [ ! -e "$home/DEN" ] && line_is "$app/.env" "DEN_FOLDER=$home/DENMATES"'
+  fi
+}
+over_old() {   # over_old <bash> <linux|macos> <old version>
+  local sh="$1" sys="$2" was="$3" I=install-linux.sh c=de w down new d_was mates override opener=den-open.sh ic=.local/share/applications/den.desktop
+  shell="$sh"; path="$standin:$tools"; mode=ok; computer=C; apple="en-US"; chip=1; display=""; opens=""; arch=""; store=""; mute=""; pull=""; noinspect=""
+  if [ "$sys" = macos ]; then I=install-macos.command; path="$standin:$mactools"; opener=den-open.command; ic=Desktop/Denmates.command; fi
+  w="$sys, $("$sh" -c 'echo "bash ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"'), $was"
+  echo "-- this version over the real $was: $sys"
+  the_old() {   # the old version installed from its own archive in ~/Downloads, in use, with what a person adds
+    new_home; down="$home/Downloads"; mkdir -p "$down"; tar -xzf "$old_archives/den-$was.tar.gz" -C "$down"
+    d_was="$(sed -n 's/^DEN_IMAGE_AMD64_DIGEST=//p' "$down/den/IMAGE")"; echo "den-box:$was $d_was" > "$state/images"
+    mates="$home/Meine Mates"; from="$down/den"
+    play $I --yes --no-open --language Deutsch --port "$port" --folder "$mates"
+    ends 0 "$w: the old installer, from its own archive"
+    mkdir -p "$mates/concierge"; echo "my own" > "$mates/concierge/memory.md"
+    printf 'DEN_HOSTS=den.home.example\n# a line of my own\n' >> "$app/.env"
+    if [ -n "$override" ]; then printf '%s\n' "$override" > "$app/compose.override.yml"; fi
+    rm -rf "$run/app.was"; cp -a "$app" "$run/app.was"; cp "$home/$ic" "$run/icon.was"; : > "$state/calls"
+    # The new archive is unpacked where the old one was. tar lays it over the folder "den" that is there; a Mac's
+    # double click makes a folder "den 2" beside it.
+    cp "$packed/dist/den-$v-linux-amd64.tar.gz" "$down/denmates-$sys.tar.gz"; new="$down/den"
+    if [ "$sys" = macos ]; then new="$down/den 2"; mkdir "$new"; tar -xzf "$down/denmates-$sys.tar.gz" -C "$new" --strip-components=1
+    else tar -xzf "$down/denmates-$sys.tar.gz" -C "$down"; fi
+    from="$new"
+  }
+  override=""; the_old
+  play $I --yes --no-open
+  ends 0 "$w: this version over it";  speaks $I $c "$w: this version over it, said in the language of before"
+  check "$w: Mates and settings stay: said before the image is loaded, and again at the end" holds \
+    '[ "$(said_at update_keeps)" -gt 0 ] && [ "$(said_at update_keeps)" -lt "$(said_at image_loading file "$file")" ] && [ "$(said_at update_done version "$v")" -gt 0 ] && [ "$(said_at first_start)" = 0 ]'
+  check "$w: .env is as it was: the folder, the port, the language, the time zone and the person's own lines" holds 'cmp -s <(sort "$app/.env") <(sort "$run/app.was/.env") && line_is "$app/.env" "DEN_FOLDER=$home/Meine Mates" && line_is "$app/.env" "DEN_HOSTS=den.home.example"'
+  check "$w: the box runs from the new image, its page answers on the port of before, and the volume stays" holds '[ "$(cat "$state/box")" = "den-box:$v" ] && answers && never "volume rm" && [ -e "$state/volume" ]'
+  check "$w: the old image goes, and only after the start" holds 'before "compose -p den-box up -d" "image rm den-box:$was" && [ "$(cat "$state/images")" = "den-box:$v $d_amd" ]'
+  check "$w: the Mates' folder is where it was, with what is in it, and no other is made" holds '[ "$(cat "$mates/concierge/memory.md")" = "my own" ] && [ ! -e "$home/DENMATES" ]'
+  check "$w: the program folder has this version's files and none kept for going back" holds 'for f in compose.yml VERSION IMAGE README.txt "$I"; do cmp -s "$app/$f" "$folder/$f" || return 1; done; [ ! -e "$app/before" ]'
+  check "$w: the icon is there and opens the page at the port of before" holds '[ -f "$home/$ic" ] && line_is "$app/$opener" "waits $port 120"'
+  if [ "$sys" = macos ]; then
+    check "$w: what a Mac needs beside compose.yml is there now, where there was none" holds '[ ! -e "$run/app.was/compose.override.yml" ] && cmp -s "$app/compose.override.yml" "$folder/compose.mac.yml"'
+    override="# my own"; the_old
+    play $I --yes --no-open
+    check "$w: a compose.override.yml of the person's own stays as it was" holds '[ "$code" = 0 ] && [ "$(cat "$app/compose.override.yml")" = "# my own" ]'
+    override=""
+  fi
+  the_old; mute="den-box:$v"
+  play $I --yes --no-open
+  ends 1 "$w: this version over it, and the new page does not answer";  speaks $I $c "$w: the version before runs again, said in the language of before"
+  check "$w: every file of the program folder is the old one's again, .env and compose.yml among them, and so is the icon" holds \
+    'rm "$app/update-failed.txt" && diff -r "$app" "$run/app.was" && cmp -s "$home/$ic" "$run/icon.was"'
+  check "$w: the old version runs from its own image and answers, and the new image is gone" holds '[ "$(cat "$state/box")" = "den-box:$was" ] && answers && [ "$(cat "$state/images")" = "den-box:$was $d_was" ]'
+  mute=""
+}
+
 # a Mac without Docker Desktop (the runs of part 4 that need the helpers above)
 if [ -e /usr/local/bin/docker ] || [ -e /opt/homebrew/bin/docker ] || [ -e /Applications/Docker.app/Contents/Resources/bin/docker ]; then
   echo "note  a real docker lies where the macOS files look for it: the runs that fetch Docker Desktop are left out"
@@ -1463,18 +1597,46 @@ else
     docker_runs "$sh" en English  en-US y
     docker_runs "$sh" de Deutsch  de-CH j
     docker_runs "$sh" fr Français fr-FR o
+    docker_runs "$sh" it Italiano it-CH s
     docker_runs "$sh" es Español  es-ES s
   done
 fi
 
 echo "== 5. the image"
-for l in "en English" "de Deutsch" "fr Français" "es Español"; do
+for l in "en English" "de Deutsch" "fr Français" "it Italiano" "es Español"; do
   image_runs bash linux ${l% *} "${l#* }"
+  anew_runs bash linux ${l% *} "${l#* }"
 done
 for sh in bash ${DEN_BASH32:-}; do
-  for l in "en English" "de Deutsch" "fr Français" "es Español"; do
+  for l in "en English" "de Deutsch" "fr Français" "it Italiano" "es Español"; do
     image_runs "$sh" macos ${l% *} "${l#* }"
+    anew_runs "$sh" macos ${l% *} "${l#* }"
   done
+done
+# compose.override.yml on a Mac, from this version to the next: ours follows, also on the way back; one that the
+# person changed is the person's
+shell=bash; path="$standin:$mactools"; mode=ok; computer=C; apple="en-US"; chip=1; arch=""; store=""; mute=""
+echo "# the next version's" >> "$next/compose.mac.yml"
+for what in ours changed back; do
+  new_home; from="$folder"
+  play install-macos.command --yes --no-open --language English --port "$port"
+  if [ "$what" = changed ]; then echo "# a line of my own" >> "$app/compose.override.yml"; fi
+  cp "$app/compose.override.yml" "$run/override.was"
+  if [ "$what" = back ]; then mute="den-box:$nextv"; fi
+  from="$next"; play install-macos.command --yes --no-open
+  case "$what" in
+    ours)    check "macos, the next version: our compose.override.yml is the next version's" holds '[ "$code" = 0 ] && cmp -s "$app/compose.override.yml" "$next/compose.mac.yml"' ;;
+    changed) check "macos, the next version: a compose.override.yml that the person changed stays as it was" holds '[ "$code" = 0 ] && cmp -s "$app/compose.override.yml" "$run/override.was"' ;;
+    back)    check "macos, the next version does not answer: our compose.override.yml is this version's again" holds '[ "$code" = 1 ] && cmp -s "$app/compose.override.yml" "$run/override.was" && cmp -s "$app/compose.override.yml" "$app/compose.mac.yml"' ;;
+  esac
+  mute=""
+done
+
+echo "== 5b. over the real old versions"
+for was in 0.2.0-e33e8f2 0.3.1; do
+  if [ ! -f "$old_archives/den-$was.tar.gz" ]; then echo "note  $old_archives/den-$was.tar.gz is not here: this version over the real $was is not tried"; continue; fi
+  over_old bash linux "$was"
+  for sh in bash ${DEN_BASH32:-}; do over_old "$sh" macos "$was"; done
 done
 stop_all
 # a word of its own, not a part of a path: the scratch folder may have "build" in its name
@@ -1486,10 +1648,10 @@ for f in install-windows.bat install/install-windows.ps1; do
   check "$f builds nothing and needs no Dockerfile" holds '! grep -v -e "^ *#" -e "^rem " -e "--no-build" -e "foreach (\$f in \"Dockerfile\"" "$win/$f" | grep -q -E -e "--build|docker build|buildx|Dockerfile"'
 done
 for f in $SHELLS $WTEXTS; do
-  check "$f: no text speaks of building, of a base image or of a build cache" holds '! table "$here/$f" | grep -q -i -E "build|bauen|gebaut|constru|base image|cache"'
+  check "$f: no text speaks of building, of a base image or of a build cache" holds '! table "$here/$f" | grep -q -i -E "build|bauen|gebaut|constru|costrui|compil|base image|cache"'
 done
 # the three installers do the same with the image, under the same names for what they say
-for k in step_image not_for_chip image_there image_loading image_fetching image_damaged image_missing image_not_loaded disk_full up_to_date update_back update_why; do
+for k in step_image not_for_chip image_there image_loading image_fetching image_damaged image_missing image_not_loaded disk_full up_to_date update_keeps update_done update_back update_why; do
   check "the three installers have the text $k" holds 'defined "$here/install-linux.sh" | grep -q -x "$k" && defined "$here/install-macos.command" | grep -q -x "$k" && defined "$here/$WTEXTS" | grep -q -x "$k"'
 done
 own='^(DEN_FOLDER|DEN_PORT|DEN_LANGUAGE|DEN_TZ|DEN_PLATFORM)='
@@ -1788,7 +1950,7 @@ none "uninstall-windows.ps1 looks for Docker Desktop's program in the same two f
 for f in $SHELLS $WINDOWS $WTEXTS; do
   check "$f: neither --accept-license nor winget, and no slow_chip" holds '! grep -q -i -e "accept-license" -e "winget" -e "slow_chip" "$here/$f"'
 done
-check "nothing in a file for the person speaks of a slower run on an ARM computer" holds '! grep -q -i -E "slower|langsamer|plus lent|más lento" "$here/install-linux.sh" "$here/install-macos.command" "$here/$WTEXTS" "$here/README.txt"'
+check "nothing in a file for the person speaks of a slower run on an ARM computer" holds '! grep -q -i -E "slower|langsamer|plus lent|più lent|más lento" "$here/install-linux.sh" "$here/install-macos.command" "$here/$WTEXTS" "$here/README.txt"'
 # the two installers that fetch Docker Desktop say the same about it, and README.txt says it in the same words
 for k in docker_missing docker_terms docker_free docker_paid docker_install_ask docker_fetching docker_opens docker_no_account docker_not_ready docker_auto_failed; do
   check "the installers for macOS and Windows have the text $k" holds 'defined "$mac" | grep -q -x "$k" && defined "$here/$WTEXTS" | grep -q -x "$k"'
@@ -1796,7 +1958,7 @@ done
 tr '\n' ' ' < "$here/README.txt" | sed 's/  */ /g' > "$run/readme.flat"
 # the download page, one line for each language's part: what stands between <section id="de" and its </section>
 tr '\n' ' ' < "$here/web/index.html" | awk '{ n = split($0, part, "<section id=\""); for (i = 2; i <= n; i++) { s = part[i]; sub(/<\/section>.*$/, "", s); print s } }' > "$run/web.parts"
-for l in en de fr es; do
+for l in en de fr it es; do
   for k in docker_terms docker_free docker_paid docker_install_ask docker_no_account; do
     check "$k in $l: the same words on macOS and on Windows" holds '[ -n "$(text "$mac" "$k" "$l")" ] && [ "$(text "$mac" "$k" "$l")" = "$(text "$here/$WTEXTS" "$k" "$l")" ]'
   done
@@ -1813,7 +1975,7 @@ for l in en de fr es; do
     '[ -n "$words" ] && [ "$(grep -c -F -- "<p class=\"docker\">$words</p>" "$run/web.parts")" = 1 ] && grep -F -- "<p class=\"docker\">$words</p>" "$run/web.parts" | grep -q "^$l\" lang=\"$l\">"'
 done
 check "what the installers say of Docker's terms: free for personal use and small companies, a paid plan for larger companies and government bodies, with Docker's page; no schools, no open source" holds \
-  '[ "$(table "$mac" | grep -c "^docker_paid|.*https://docs\.docker\.com/subscription/desktop-license/\$")" = 4 ] && [ "$(table "$mac" | grep "^docker_free|" | grep -c "250.*10 ")" = 4 ] && ! table "$mac" | grep "^docker_\(terms\|free\|paid\)|" | grep -q -i -E "school|schul|écol|escuel|educa|bildung|open source|quelloffen|código abierto"'
+  '[ "$(table "$mac" | grep -c "^docker_paid|.*https://docs\.docker\.com/subscription/desktop-license/\$")" = 5 ] && [ "$(table "$mac" | grep "^docker_free|" | grep -c "250.*10 ")" = 5 ] && ! table "$mac" | grep "^docker_\(terms\|free\|paid\)|" | grep -q -i -E "school|schul|écol|scuol|istruzion|escuel|educa|bildung|open source|quelloffen|código abierto"'
 check "install-windows.ps1 names the shortcut only when it was saved" holds \
   'line_is "$ps" "        \$made = Test-Path -LiteralPath \$LinkFile" && line_is "$ps" "if (\$made) { Write-Host (T \"shortcut_added\") } else { Write-Host (T \"shortcut_none\" @{url = \$Url}) }"'
 check "install-windows.ps1 says that Docker Desktop is starting only when it found its program" holds \
@@ -1842,7 +2004,7 @@ check "install-windows.ps1 removes at its end no name that is a file of its own 
   '[ "$(echo $gone | wc -w)" -ge 4 ] && [ "$(echo $ours | wc -w)" -ge 6 ] && [ -z "$(clash "$gone" "$ours")" ]'
 check "install-windows.ps1 removes the folder image before it keeps or copies a file" holds \
   '[ "$(grep -n -x -F "    \$built = Join-Path \$AppDir \"image\"" "$ps" | cut -d: -f1)" -lt "$(grep -n -x -F "\$Before = \"\"" "$ps" | cut -d: -f1)" ] && has "$ps" "    if (Test-Path -LiteralPath \$built -PathType Container) { Remove-Item -LiteralPath \$built -Recurse -Force"'
-# README.txt: what Windows and macOS show a person who opens a file from the internet, in the four languages
+# README.txt: what Windows and macOS show a person who opens a file from the internet, in the five languages
 readme="$here/README.txt"
 while IFS='|' read -r l window more anyway trash same; do
   check "README.txt, $l: Windows' blue window and its two buttons ($anyway)" holds 'has "$readme" "$window" && has "$readme" "$more" && has "$readme" "$anyway"'
@@ -1851,6 +2013,7 @@ done <<'README'
 de|Der Computer wurde durch|„Weitere Informationen“|„Trotzdem ausführen“|Lege sie nicht in den Papierkorb|öffne sie so wie den Installer
 en|"Windows protected your PC"|"More info"|"Run anyway"|Do not move it to the Trash|open it the same way as the installer
 fr|« Windows a protégé votre|« Informations complémentaires »|« Exécuter quand même »|Ne le mettez pas à la corbeille|ouvrez-le comme l'installateur
+it|una finestra blu|«Ulteriori informazioni»|«Esegui comunque»|Non spostarlo nel Cestino|aprilo come il programma di installazione
 es|«Windows protegió su PC»|«Más información»|«Ejecutar de todas formas»|No lo muevas a la papelera|ábrelo igual que el instalador
 README
 while IFS='|' read -r l fetches linux; do
@@ -1859,6 +2022,7 @@ done <<'README'
 de|Sagst du Ja, holt er unter Windows und macOS Docker Desktop von Docker und installiert es|Unter Linux installiert er dann Docker mit Dockers eigenem Skript
 en|If you say yes, on Windows and macOS it fetches Docker Desktop from Docker and installs it|On Linux it then installs Docker with Docker's own script
 fr|Si vous dites oui, sous Windows et macOS, il télécharge Docker Desktop chez Docker et l'installe|Sous Linux, il installe alors Docker avec le script de Docker
+it|su Windows e macOS scarica Docker Desktop da Docker e lo installa|Su Linux installa Docker con lo script di Docker
 es|Si dices que sí, en Windows y macOS descarga Docker Desktop de Docker y lo instala|En Linux instala entonces Docker con el script de Docker
 README
 for f in $SHELLS; do

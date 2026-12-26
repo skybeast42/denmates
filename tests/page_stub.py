@@ -3,7 +3,7 @@
 
 python3 tests/page_stub.py server/static/index.html out.html Deutsch off [helpers] [--look=c] [--width=390] [--first] [--installing] [--overcap] [--freewait]
 
-  language   Deutsch, English, Français, Español, or any other name (the page then stays English)
+  language   Deutsch, Français, Italiano, English, Español, or any other name (the page then stays English)
   network    off, https, step (the one more link for https), busy (https being set up), plain (on, https off),
              signin (waiting for the sign-in), missing (no Tailscale in the box)
   helpers    how many, 0 to 13 (default 4)
@@ -16,6 +16,7 @@ python3 tests/page_stub.py server/static/index.html out.html Deutsch off [helper
   --installing  the AI programs are not installed yet
   --overcap     today's costs through an API key have reached the daily limit: the Mate on a key is stopped by it
   --freewait    every free model pauses for the next 40 minutes: the Mates on the free model wait
+  --family=admin|grown|child|door|new, --family-old   a family (ticket 29, part 3) with an exercise of its own: tests/page_family.py
 
 The copy answers every request of the page itself: a small pretend box in the browser. It decides each Mate's
 state by the same rule as the box (mate_state in server/den.py; here rule() in BOX_JS). The page's typefaces
@@ -50,6 +51,9 @@ Check: google-chrome --headless=new --disable-gpu --no-sandbox --hide-scrollbars
   of the box said where the person pressed; the retired listed on the start page with bring back and delete for
   good, gone from the list of Mates, the picture and the switcher; the request to delete naming the Mate once
   more and where it lies; the help's part). The pretend box answers these requests as mate_away in server/den.py.
+  Ticket 30: what Tailscale is good for on the network page (the gain and two pictures before the steps, side by side
+  or on a phone one below the other, each look its own; one folded line behind the address where Tailscale is on;
+  not shown where the box has none).
   Ticket 25: what a Mate can do and knows (one card in a Mate's view under its files: its skills and its fields,
   each marked as from the box, its own or for all; the skills of the box folded away, in the box's order and in
   the person's words; a line read from a skill's file shown as text only; the fold kept as the person left it; a
@@ -128,7 +132,7 @@ width = next((int(a.split("=")[1]) for a in flags if a.startswith("--width=")), 
 first = "--first" in flags
 src, out, lang, net = args[0], args[1], args[2], args[3]
 count = int(args[4]) if len(args) > 4 else 4
-code = {"deutsch": "de", "english": "en", "français": "fr", "español": "es"}.get(lang.lower(), "en")
+code = {"deutsch": "de", "english": "en", "français": "fr", "español": "es", "italiano": "it"}.get(lang.lower(), "en")
 
 nets = {
  "off": {"available": True, "state": "off"},
@@ -141,37 +145,37 @@ nets = {
 }
 
 # Helpers as a box could hold them. The job line is whatever the helper's own ROLE.md says, here in the page's language.
-# name, theme the box sends (None: the page picks by rule), state, job in de / en / fr / es
+# name, theme the box sends (None: the page picks by rule), state, job in de / en / fr / es / it
 # The Mate on "vibe" runs on an API key (the Mistral key is set) and has a model of its own ("mine"). The Mate
 # "auto" has a question for the person: its canned conversation ends with an answer that holds one (below, "ask").
 POOL = [
- ("concierge", None, {"open": 1}, ("First helper.",) * 4),   # its canned conversation ends with a message that has no answer yet
+ ("concierge", None, {"open": 1}, ("First helper.",) * 5),   # its canned conversation ends with a message that has no answer yet
  ("nutrition", None, {"busy": True, "open": 1, "harness": "vibe", "mine": {"model": "mistral-large-4-0", "lost": False, "small": False},
-                      "session": {"context_tokens": 23400, "window": 128000, "limit": 60000, "runs": 4}}, ("Meals.",) * 4),
+                      "session": {"context_tokens": 23400, "window": 128000, "limit": 60000, "runs": 4}}, ("Meals.",) * 5),
  ("hausaufgaben", "study", {"last": {"ok": False, "at": "2026-12-24T09:10:00+00:00"}},
-  ("Hilft den Kindern bei den Hausaufgaben.", "Helps the children with homework.", "Aide les enfants à faire leurs devoirs.", "Ayuda a los niños con los deberes.")),
+  ("Hilft den Kindern bei den Hausaufgaben.", "Helps the children with homework.", "Aide les enfants à faire leurs devoirs.", "Ayuda a los niños con los deberes.", "Aiuta i bambini con i compiti.")),
  ("garten", "garden", {"loop": False, "open": 1},
-  ("Führt den Kalender für den Gemüsegarten.", "Keeps the calendar for the vegetable garden.", "Tient le calendrier du potager.", "Lleva el calendario del huerto.")),
+  ("Führt den Kalender für den Gemüsegarten.", "Keeps the calendar for the vegetable garden.", "Tient le calendrier du potager.", "Lleva el calendario del huerto.", "Tiene il calendario dell'orto.")),
  ("reisen", None, {"open": 2},
-  ("Plant Reisen und Ausflüge.", "Plans trips and outings.", "Prépare les voyages et les sorties.", "Planifica viajes y excursiones.")),
+  ("Plant Reisen und Ausflüge.", "Plans trips and outings.", "Prépare les voyages et les sorties.", "Planifica viajes y excursiones.", "Organizza viaggi e gite.")),
  ("finanzen", None, {"session": {"context_tokens": 51000, "window": 200000, "limit": 60000, "runs": 9}},
-  ("Behält Rechnungen und Fristen im Blick.", "Keeps an eye on bills and deadlines.", "Surveille les factures et les échéances.", "Vigila las facturas y los plazos.")),
+  ("Behält Rechnungen und Fristen im Blick.", "Keeps an eye on bills and deadlines.", "Surveille les factures et les échéances.", "Vigila las facturas y los plazos.", "Tiene d'occhio bollette e scadenze.")),
  ("haushalt", None, {"busy": True, "open": 1},
-  ("Verteilt die Aufgaben im Haushalt.", "Shares out the chores at home.", "Répartit les tâches de la maison.", "Reparte las tareas de casa.")),
+  ("Verteilt die Aufgaben im Haushalt.", "Shares out the chores at home.", "Répartit les tâches de la maison.", "Reparte las tareas de casa.", "Distribuisce le faccende di casa.")),
  ("lesen", None, {"loop": False},
-  ("Schlägt Bücher vor und merkt sich, was gefiel.", "Suggests books and remembers what you liked.", "Propose des livres et retient ce qui a plu.", "Propone libros y recuerda lo que gustó.")),
+  ("Schlägt Bücher vor und merkt sich, was gefiel.", "Suggests books and remembers what you liked.", "Propose des livres et retient ce qui a plu.", "Propone libros y recuerda lo que gustó.", "Propone libri e ricorda quali sono piaciuti.")),
  ("auto", None, {},
-  ("Erinnert an Werkstatt, TÜV und Reifen.", "Reminds you of the garage, the inspection and the tyres.", "Rappelle le garage, le contrôle technique et les pneus.", "Recuerda el taller, la ITV y los neumáticos.")),
+  ("Erinnert an Werkstatt, TÜV und Reifen.", "Reminds you of the garage, the inspection and the tyres.", "Rappelle le garage, le contrôle technique et les pneus.", "Recuerda el taller, la ITV y los neumáticos.", "Ricorda officina, revisione e gomme.")),
  ("musik", None, {"last": {"ok": True, "at": "2026-12-24T08:40:00+00:00"}},
-  ("Übt mit dir und stellt Listen zusammen.", "Practises with you and puts lists together.", "S'exerce avec vous et compose des listes.", "Practica contigo y prepara listas.")),
+  ("Übt mit dir und stellt Listen zusammen.", "Practises with you and puts lists together.", "S'exerce avec vous et compose des listes.", "Practica contigo y prepara listas.", "Si esercita con te e prepara le scalette.")),
  ("post", None, {"open": 3, "loop": False},
-  ("Sortiert Briefe und schreibt Antworten vor.", "Sorts letters and drafts answers.", "Trie le courrier et prépare les réponses.", "Ordena las cartas y prepara respuestas.")),
+  ("Sortiert Briefe und schreibt Antworten vor.", "Sorts letters and drafts answers.", "Trie le courrier et prépare les réponses.", "Ordena las cartas y prepara respuestas.", "Smista le lettere e prepara le risposte.")),
  ("fotos", None, {},
-  ("Ordnet die Fotos der Familie.", "Puts the family's photos in order.", "Range les photos de la famille.", "Ordena las fotos de la familia.")),
+  ("Ordnet die Fotos der Familie.", "Puts the family's photos in order.", "Range les photos de la famille.", "Ordena las fotos de la familia.", "Mette in ordine le foto di famiglia.")),
  ("sternwartefuerdiekinderzimmer", None, {},
-  ("Ein Helfer mit einem sehr langen Namen.", "A helper with a very long name.", "Un assistant au nom très long.", "Un ayudante con un nombre muy largo.")),
+  ("Ein Helfer mit einem sehr langen Namen.", "A helper with a very long name.", "Un assistant au nom très long.", "Un ayudante con un nombre muy largo.", "Un aiutante con un nome lunghissimo.")),
 ]
-col = ["de", "en", "fr", "es"].index(code)
+col = ["de", "en", "fr", "es", "it"].index(code)
 agents = []
 for name, theme, st, job in POOL[:count]:
     a = {"name": name, "job": job[col], "busy": False, "loop": True, "harness": "opencode", "open": 0, "last": None, "mine": None,
@@ -211,7 +215,8 @@ state = {
             "last": "2026-12-24T06:00:00+00:00", "running": False, "failed": None},
 }
 hello = {"de": ("Hallo", "Hallo! Wobei kann ich helfen?", "Was kannst du?"), "en": ("Hello", "Hello! What can I help with?", "What can you do?"),
-         "fr": ("Bonjour", "Bonjour ! En quoi puis-je aider ?", "Que savez-vous faire ?"), "es": ("Hola", "¡Hola! ¿En qué puedo ayudar?", "¿Qué sabes hacer?")}[code]
+         "fr": ("Bonjour", "Bonjour ! En quoi puis-je aider ?", "Que savez-vous faire ?"), "es": ("Hola", "¡Hola! ¿En qué puedo ayudar?", "¿Qué sabes hacer?"),
+         "it": ("Ciao", "Ciao! In che cosa posso aiutarti?", "Che cosa sai fare?")}[code]
 talk = {"concierge": [{"id": "t1", "q": hello[0], "a": hello[1], "from": None, "re": None},
                       {"id": "t2", "q": hello[2], "a": None, "from": None, "re": None}],
         "nutrition": [{"id": "t1", "q": "Drei Abendessen ab Montag. Mia mag keinen Fisch.", "a": "Gern. Montag: Nudeln mit Gemüse.\nDienstag: Hähnchen mit Reis.\nMittwoch: Linsensuppe.\n\nDie Einkaufsliste liegt bei meinen Dateien.", "from": None, "re": None},
@@ -270,7 +275,10 @@ notes = {"de": ["Zur Familie gehören Anna, Tom und die Kinder Mia (9) und Ben (
                 "Le chien s'appelle Bello."],
          "es": ["La familia: Anna, Tom y los niños Mia (9) y Ben (6).", "Mia no come pescado.", "Compramos los sábados, casi siempre en el mercado.",
                 "Anna trabaja hasta tarde los martes y los jueves. Esos días cocina Tom, y tiene que ser rápido: media hora en la cocina como mucho, mejor algo al horno, y nada que haya que picar mucho rato.",
-                "El perro se llama Bello."]}[code]
+                "El perro se llama Bello."],
+         "it": ["La famiglia: Anna, Tom e i bambini Mia (9) e Ben (6).", "Mia non mangia pesce.", "Facciamo la spesa il sabato, quasi sempre al mercato.",
+                "Anna lavora fino a tardi il martedì e il giovedì. In quei giorni cucina Tom, e deve essere una cosa veloce: mezz'ora ai fornelli al massimo, meglio qualcosa al forno, e niente che si debba tagliare a lungo.",
+                "Il cane si chiama Bello."]}[code]
 know = {"stamp": 1, "made": 0, "left_out": 0, "entries": [
     {"id": "k%d" % i, "when": day, "who": who, "text": text} for i, (day, who, text) in enumerate(zip(
         ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", ""], ["concierge", "nutrition", "", "garten", ""], notes))]}
@@ -377,7 +385,18 @@ vw = {"de": ("Was können wir morgen zu viert frühstücken? Es soll schnell geh
              "¿Cuánto sitio necesita un calabacín?", "Un buen **metro cuadrado** por planta. Con dos plantas tenéis para los cuatro.",
              "Ben tiene que hablar mañana del erizo. Apúntame todo lo que hace falta para una charla de segundo.",
              "El erizo es un mamífero, más o menos del tamaño de un pan. Tiene de 6.000 a 8.000 púas.\n\nMejor contarlo paso a paso.",
-             "Hay tres preguntas listas para la noche de concurso: una de animales, una de ríos y una de queso.", "¿A qué hora sale el último tren de Berna?")}[code]
+             "Hay tres preguntas listas para la noche de concurso: una de animales, una de ríos y una de queso.", "¿A qué hora sale el último tren de Berna?"),
+      "it": ("Che cosa possiamo mangiare domani a colazione in quattro? Deve essere una cosa veloce, e a Mia il pesce non piace.",
+             "Prepara il menu della festa in giardino: dodici persone, sabato, all'aperto.",
+             "Che cosa è maturo sabato? Sto preparando il menu della festa in giardino.",
+             "Sabato ci sono tutti i bambini, o qualcuno ha una verifica?",
+             "Ci sono tutti. La verifica di matematica è solo martedì.",
+             "**Valerianella** e **cavolo riccio**, con le ultime carote.\n\nPotete raccogliere in tre, i bambini ci sono.",
+             "Il menu è pronto:\n\n1. Zuppa di carote dell'orto\n2. Cavolo riccio al forno con patate\n3. Torta di mele\n\nLa lista della spesa è tra i miei file.",
+             "Quanto spazio serve a una zucchina?", "Un buon **metro quadrato** per pianta. Due piante bastano per voi quattro.",
+             "Domani Ben deve parlare del riccio. Scrivimi tutto quello che ci vuole per una ricerca di seconda elementare.",
+             "Il riccio è un mammifero, grande più o meno come una pagnotta. Ha da 6.000 a 8.000 aculei.\n\nMeglio raccontarlo a piccoli passi.",
+             "Tre domande per la serata quiz sono pronte: una sugli animali, una sui fiumi, una sul formaggio.", "A che ora parte l'ultimo treno da Berna?")}[code]
 
 
 def exch(id_, frm, to, ago, q, a=None, done=None, hops=1, chain="", ask=None, q_cut=False, a_cut=False):
@@ -394,8 +413,12 @@ vine = {"stamp": 1, "max_hops": 6, "more": False, "fresh": [], "exchanges": [
     exch("quiz/e2", "concierge", "quiz", 60 * 24 * 6, None, vw[11], 60 * 24 * 6 - 4),
     exch("concierge/e1", "reisebuero", "concierge", 60 * 24 * 9, vw[12])]}
 state["grapevine"] = {"stamp": "1", "fresh": [], "max_hops": 6}
+fam_mode = next((a.split("=")[1] for a in flags if a.startswith("--family=")), "")
+sys.dont_write_bytecode = True
+import page_family  # noqa: E402  (beside this file)
 box = {"vine": vine, "state": state, "talk": talk, "free": free, "want": lang, "code": code, "look": look, "first": first, "fonts": len(fonts),
-       "report": REPORT, "freewait": "--freewait" in flags, "know": know, "md": MD_ANSWER, "own": own, "shared": shared}
+       "report": REPORT, "freewait": "--freewait" in flags, "know": know, "md": MD_ANSWER, "own": own, "shared": shared,
+       "family": page_family.family(fam_mode, code, count if len(args) > 4 else 9, "--family-old" in flags, state, look) if fam_mode else None}
 
 BOX_JS = r"""
 <script>
@@ -467,6 +490,7 @@ BOX_JS = r"""
     });
     s.costs.counted = Object.keys(s.harnesses).filter(function (h) { return paid(h) || s.agents.some(function (a) { return a.paid && a.harness === h; }); });
   }
+  B.rule = rule;   // the pretend box of a family asks for it too
   var TREE = {"": [{name: ".agents", dir: true, size: null}, {name: "talk", dir: true, size: null}, {name: "work", dir: true, size: null},
                    {name: "AGENTS.md", dir: false, size: 2140}, {name: "ROLE.md", dir: false, size: 640}, {name: "STATE.md", dir: false, size: 912}],
               "work": [{name: ".keep", dir: false, size: 0}, {name: "2026-12-28_woche", dir: true, size: null}, {name: "plan.md", dir: false, size: 1834},
@@ -645,6 +669,7 @@ RUN_JS = r"""
   var over = function (a, b) { return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; };
   var rects = function (root, sel) { return [].slice.call(root.querySelectorAll(sel)).map(function (e) { return e.getBoundingClientRect(); }); };
   function guide(what) {
+    if (B.family) return;   // the field guide's lines are held against a box with one person
     var mine = Object.keys(D.en).filter(function (k) { return k.indexOf("c_") === 0; });
     n++;
     if (LOOK !== "c") {
@@ -744,9 +769,9 @@ RUN_JS = r"""
   function slipTalk() {
     var t0 = B.t0 / 1000 - 3600, W = function (id) { return B.vine.exchanges.filter(function (x) { return x.id === id; })[0]; };
     B.state.agents[0].open = 0;
-    B.talk.concierge = [{id: "s1", q: ({de: "Was sollen wir morgen frühstücken? Frag bitte Nutrition.", en: "What shall we have for breakfast tomorrow? Please ask Nutrition.", fr: "Que manger demain matin ? Demande à Nutrition.", es: "¿Qué desayunamos mañana? Pregunta a Nutrition."})[B.code],
-        a: ({de: "Ich habe Nutrition gefragt und melde mich, sobald die Antwort da ist.", en: "I have asked Nutrition and will write as soon as the answer is here.", fr: "J'ai demandé à Nutrition. Je vous écris dès que la réponse est là.", es: "He preguntado a Nutrition. Te escribo en cuanto llegue la respuesta."})[B.code], from: null, re: null, at: t0, done: t0 + 40},
-      {id: "s2", q: W("nutrition/e5").a, a: ({de: "Nutrition hat geantwortet. Der Plan steht, die Liste liegt bereit.", en: "Nutrition has answered. The plan is ready, and so is the list.", fr: "Nutrition a répondu. Le plan est prêt, la liste aussi.", es: "Nutrition ha respondido. El plan está listo y la lista también."})[B.code], from: "nutrition", re: "e9", at: t0 + 120, done: t0 + 150},
+    B.talk.concierge = [{id: "s1", q: ({de: "Was sollen wir morgen frühstücken? Frag bitte Nutrition.", en: "What shall we have for breakfast tomorrow? Please ask Nutrition.", fr: "Que manger demain matin ? Demande à Nutrition.", es: "¿Qué desayunamos mañana? Pregunta a Nutrition.", it: "Che cosa mangiamo domani a colazione? Chiedi a Nutrition."})[B.code],
+        a: ({de: "Ich habe Nutrition gefragt und melde mich, sobald die Antwort da ist.", en: "I have asked Nutrition and will write as soon as the answer is here.", fr: "J'ai demandé à Nutrition. Je vous écris dès que la réponse est là.", es: "He preguntado a Nutrition. Te escribo en cuanto llegue la respuesta.", it: "Ho chiesto a Nutrition. Ti scrivo appena arriva la risposta."})[B.code], from: null, re: null, at: t0, done: t0 + 40},
+      {id: "s2", q: W("nutrition/e5").a, a: ({de: "Nutrition hat geantwortet. Der Plan steht, die Liste liegt bereit.", en: "Nutrition has answered. The plan is ready, and so is the list.", fr: "Nutrition a répondu. Le plan est prêt, la liste aussi.", es: "Nutrition ha respondido. El plan está listo y la lista también.", it: "Nutrition ha risposto. Il piano è pronto, e anche la lista."})[B.code], from: "nutrition", re: "e9", at: t0 + 120, done: t0 + 150},
       {id: "s3", q: W("concierge/e3").q, a: W("garten/e4").a, from: "hausaufgaben", re: null, at: t0 + 300, done: t0 + 330}];
     B.sent = {concierge: [{id: "garten/e8", to: "garten", at: t0 + 400, q: W("garten/e6").q, cut: false, answered: false, hops: 2}, {id: "nutrition/e9", to: "nutrition", at: t0 + 20, q: W("nutrition/e9").q, cut: false, answered: true, hops: 1}]};
   }
@@ -754,7 +779,7 @@ RUN_JS = r"""
     try { if (window.parent !== window) window.parent.postMessage({denChecks: d.textContent}, "*"); } catch (e) {} }
   try {
     for (var i = 0; i < 60 && !S; i++) await wait(50);
-    ok(!!S, "the page read the box's state");
+    ok(!!S || !!B.family, "the page read the box's state");
     if (shot) {
       if (shot === "login") { go("einstellungen", null, false); await startLogin("claude"); await pollLogin(); }
       if (shot === "tslogin") { go("netzwerk", null, false); await startLogin("tailscale", {hostname: "den"}); await pollLogin(); await refresh(); }
@@ -845,9 +870,11 @@ RUN_JS = r"""
         if (q.get("ws") === "broken") B.state.websearch.problem = "broken";
         go("einstellungen", null, false); await refresh(); await wait(60);
       }
+      /*FAMILY_SHOTS*/
       if (q.get("see") && $(q.get("see"))) { await wait(80); $(q.get("see")).scrollIntoView({block: q.get("at") === "start" ? "start" : "center"}); }
       return finish();
     }
+    /*FAMILY_RUN*/
     var N = S.agents.length, names = S.agents.map(function (a) { return a.name; });
 
     // the typefaces, by the browser's own list of fonts: the look that is on asked for its files itself, every file
@@ -936,7 +963,7 @@ RUN_JS = r"""
       ok($('#nav-top [aria-current="page"]').dataset.go === v && $('#nav-bottom [aria-current="page"]').dataset.go === v, "the navigation marks " + v);
       await wait(20); fits("view " + v);
     }
-    ok($$("#help .qa > div").length === 11, "the help has eleven questions");
+    ok($$("#help .qa > div").length === 13, "the help has thirteen questions");
     // ticket 22: Mates work without end. The plain answer stands open; the part for the technically curious is
     // folded away under it, names the setting by the settings view's own words and gives no number.
     go("hilfe", null, true);
@@ -955,7 +982,7 @@ RUN_JS = r"""
     renderHelp(); ok(!!$("#tech") && $("#tech").open, "it stays open when the help is drawn again");
     click($("#tech > summary"), "the part for the technically curious, again"); await wait(40);
     ok(!!$("#tech") && !$("#tech").open && Math.abs(high($("#tech")) - high($("#tech > summary"))) < 2, "a second press folds it away");
-    var maker = /Hersteller|maker|éditeur|fabricante/, boxWord = /Box|box|boîte|caja/;
+    var maker = /Hersteller|maker|éditeur|produttore|fabricante/, boxWord = /Box|box|boîte|scatola|caja/;
     ok($("#help").textContent.indexOf(t("a9")) >= 0 && ["Chrome", "Edge", "Safari", "https", "Google", "Apple"].every(function (w) { return t("a9").indexOf(w) >= 0; }) && maker.test(t("a9")) && boxWord.test(t("a9")),
        "one of them says where speaking works (Chrome, Edge, Safari; this computer or the https address) and that the browser sends the sound to its maker, by name");
     // ticket 16, row 6: the sentence at the microphone's first use is short, and still says both things
@@ -985,7 +1012,7 @@ RUN_JS = r"""
     ok(view === "wissen" && shown() === "v-wissen" && called("GET /api/know"), "the card opens the view, alone, and the page asks the box for the notes");
     ok(!$('#nav-top [aria-current="page"]') && !$('#nav-bottom [aria-current="page"]') && document.title === t("know_h") + " · Denmates", "no entry of the navigation is marked, and the title names the view: " + document.title);
     ok($("#know-h").textContent === t("know_h") && $("#v-wissen .lead").textContent === t("know_lead") && seen($("#v-wissen .know-say")) && $("#v-wissen .know-say").textContent === t("know_service")
-       && /KI-Dienst|AI service|service IA|servicio de IA/.test(t("know_service")), "the view says what it shows, and in one sentence that a Mate's reading of the notes goes to its AI service");
+       && /KI-Dienst|AI service|service IA|servizio IA|servicio de IA/.test(t("know_service")), "the view says what it shows, and in one sentence that a Mate's reading of the notes goes to its AI service");
     ok(krows().length === kn && $("#know h2").textContent === t("know_count_n", {n: kn}), "one row per note, and their number: " + krows().length);
     var kwho = function (i) { return krows()[i].querySelector(".kmeta").textContent; }, knote = function (i) { return krows()[i].querySelector(".ktext").textContent; };
     ok(K.entries.every(function (e, i) { return knote(i) === e.text; }), "each row shows the note's words");
@@ -1484,7 +1511,7 @@ RUN_JS = r"""
            "the field, the microphone and Send stand in one row; the field is " + Math.round(tr.width) + " px wide");
         var idle = mic().innerHTML, made = __Rec.made.length; $("#say").value = "Schon getippt.";
         click(mic(), "the microphone");
-        ok(__Rec.made.length === made + 1 && rec().on && rec().lang === {de: "de-DE", en: "en-US", fr: "fr-FR", es: "es-ES"}[B.code] && rec().interimResults === true && rec().continuous === micLasting(),
+        ok(__Rec.made.length === made + 1 && rec().on && rec().lang === {de: "de-DE", en: "en-US", fr: "fr-FR", es: "es-ES", it: "it-IT"}[B.code] && rec().interimResults === true && rec().continuous === micLasting(),
            "a tap starts the browser's own recognition, in the box's language (" + rec().lang + "), with the words given while the person speaks");
         ok(pressed() && mic().getAttribute("aria-label") === t("mic_stop") && mic().classList.contains("on") && mic().innerHTML !== idle, "the button shows that it listens, not by colour alone: it is pressed in, has another drawing and another name");
         ok(!note().hidden && note().textContent === t("mic_on") + " " + t("mic_hint") + " " + t("mic_truth") && note().getAttribute("role") === "status" && seen(note()),
@@ -1825,8 +1852,8 @@ RUN_JS = r"""
     click($('#langdlg [data-lang="' + other + '"]'), other); await wait();
     ok(LANG === otherCode && $("#set-h").textContent !== before && !$("#langdlg"), "the page changes to " + other);
     ok($$("#harnesses > li").length === 3 && !/\{\w+\}/.test(words()), "the texts are all there in " + other);
-    showLangDialog(); $("#langother").value = "Italiano"; click($("#langdlg [data-act=langother]"), "another language"); await wait();
-    ok(S.settings.language === "Italiano" && LANG === "en", "another language keeps the English page");
+    showLangDialog(); $("#langother").value = "Nederlands"; click($("#langdlg [data-act=langother]"), "another language"); await wait();
+    ok(S.settings.language === "Nederlands" && LANG === "en", "another language keeps the English page");
     await setLang(B.want); await wait();
     ok(LANG === B.code && $("#set-h").textContent === before, "and back to " + B.want);
     if (S.harnesses.vibe.installed) { ok(openLogin === "vibe" && !!$("#h-vibe .lpanel") && $$(".lpanel").length === 1, "the open sign-in is still there in the new language");
@@ -1917,6 +1944,37 @@ RUN_JS = r"""
     // network: password, Tailscale
     go("netzwerk", null, true);
     var net = S.network;
+    // ticket 30: what Tailscale is good for. The gain and two pictures stand before the steps; where Tailscale is on they
+    // are one folded line behind them; where the box has none they are not shown.
+    var why = function () { return $("#net-why"); }, whyPics = function () { return $$("#net-why .pic > svg"); }, cols30 = $("#v-netzwerk .cols");
+    var gainFirst = function (when) {
+      var r = why().getBoundingClientRect(), ps = whyPics().map(function (e) { return e.getBoundingClientRect(); }), W = document.documentElement.clientWidth;
+      ok(seen(why()) && why().nextElementSibling === cols30 && !why().querySelector("details") && why().querySelector("h2").textContent === t("why_h"), when + ": the gain stands before the steps, open");
+      ok([t("why_1"), t("why_2"), t("why_3"), t("why_off_h"), t("why_off"), t("why_on_h"), t("why_on")].every(function (x) { return x.length > 5 && why().textContent.indexOf(x) >= 0; }), when + ": the words and what stands beside the pictures");
+      ok(ps.length === 2 && whyPics()[0].innerHTML !== whyPics()[1].innerHTML && ps.every(function (p) { return p.width >= 150 && p.width <= 420 && p.height >= 80 && p.height <= 240 && p.left >= r.left && p.right <= r.right; }), when + ": two small pictures that differ, inside the card");
+      ok(ps.length === 2 && (W > 520 ? Math.abs(ps[0].top - ps[1].top) < 2 && ps[1].left > ps[0].right : Math.abs(ps[0].left - ps[1].left) < 2 && ps[1].top > ps[0].bottom), when + ": side by side, on a phone one below the other");
+      fits(when + ": the gain");
+    };
+    var gainFolded = function (when) {
+      var d = why().querySelector("details");
+      ok(!!d && !d.open && cols30.nextElementSibling === why() && !why().querySelector("h2") && d.querySelector("summary").textContent === t("why_fold") && Math.abs(d.getBoundingClientRect().height - d.querySelector("summary").getBoundingClientRect().height) < 2 && why().getBoundingClientRect().height < 90, when + ": the gain is one folded line behind the address and the steps");
+    };
+    if (!net.available) ok(why().hidden && !seen(why()), "no Tailscale in the box: the page does not praise it");
+    else if (net.state === "on") {
+      gainFolded("Tailscale is on");
+      click($("#net-why summary"), "what Tailscale is good for"); await wait(40);
+      ok(whyPics().length === 2 && why().getBoundingClientRect().height > 240 && why().textContent.indexOf(t("why_1")) >= 0, "a press opens it"); fits("the gain, opened");
+      await refresh(); ok($("#net-why details").open, "it stays open when the box is asked again");
+      var pic30 = whyPics()[1].innerHTML; await setLook(otherLook); ok($("#net-why details").open && whyPics()[1].innerHTML !== pic30, "it stays open in the other look, which draws its own pictures"); fits("the gain in the other look");
+      await setLook(B.look); click($("#net-why summary"), "what Tailscale is good for, again"); await wait(40); ok(!$("#net-why details").open, "a second press folds it");
+    } else {
+      gainFirst("Tailscale is " + net.state);
+      var pics30 = whyPics().map(function (e) { return e.innerHTML; }); await setLook(otherLook); gainFirst("in the other look");
+      ok(whyPics().every(function (e, i) { return e.innerHTML !== pics30[i]; }), "each look has its own two pictures"); await setLook(B.look);
+      B.state.network = {available: true, state: "off", was_on: true}; await refresh(); gainFolded("a box that starts again and was in a network");
+      B.state.network = net; await refresh();
+    }
+    ok(!/nichts verl|nothing leaves|rien ne (sort|quitte)|nada sale/i.test(["why_1", "why_2", "why_3", "a30", "net_need"].map(function (k) { return t(k); }).join(" ")), "nowhere it says that nothing leaves the network");
     if (!net.available) ok($("#ts").textContent.trim().length > 10 && !$("#ts button"), "no Tailscale: the page says so");
     if (net.available && net.state === "off" && !S.settings.password) {
       // the password is a choice (DEC 39): connecting without one starts the sign-in
@@ -1935,7 +1993,7 @@ RUN_JS = r"""
       ok(!$("#pwerr").textContent.trim() && S.settings.password === false, "the password can be removed while Tailscale is on");
     }
     if ($('#ts [data-act="tsoff"]')) { click($('#ts [data-act="tsoff"]'), "disconnect"); await wait();
-      ok(called("POST /api/network/tailscale/off") && S.network.state === "off" && !!$("#tsname"), "disconnect leads back to the start"); }
+      ok(called("POST /api/network/tailscale/off") && S.network.state === "off" && !!$("#tsname"), "disconnect leads back to the start"); gainFirst("disconnected"); }
     if (S.network.available) {
       $("#tsname").value = "den-zuhause"; click($('#ts [data-act="tson"]'), "connect"); await wait(); await pollLogin(); await pollLogin();
       ok(called('POST /api/login/tailscale {"hostname":"den-zuhause"}') && !!$("#h-tailscale .lpanel a.link"), "connect shows Tailscale's sign-in link");
@@ -1965,7 +2023,7 @@ RUN_JS = r"""
     // still does, and so does the device's own setting: every rule that makes something move stands inside
     // "the device does not ask for less motion", and every one yields to the hook.
     var calm = document.documentElement.classList.contains("calm"), hook = q.get("ruhig") === "1";
-    ok(!$("#calm") && !$(".switch") && !$('[data-t="calm"]') && ["en", "de", "fr", "es"].every(function (l) { return !("calm" in D[l]) && !("calm_title" in D[l]); })
+    ok(!$("#calm") && !$(".switch") && !$('[data-t="calm"]') && ["en", "de", "fr", "es", "it"].every(function (l) { return !("calm" in D[l]) && !("calm_title" in D[l]); })
        && !/\b(Ruhig|Calm|Calme|Calma)\b/.test($("header").textContent), "the switch is gone from the page, in the bar on top and in the one at the side, with its texts");
     ok(calm === hook, "only the hook ?ruhig=1 holds the page still, not what an earlier visit kept: still " + calm + ", hook " + hook);
     try { ok(localStorage.getItem("den-calm") === null, "what an earlier visit chose is dropped"); } catch (e) {}
@@ -2017,7 +2075,7 @@ RUN_JS = r"""
          "it is on no card, not in the picture and not among the Mate's own buttons");
       ok(!!fold.closest(".card") && fold.closest(".card") === $("#hv-info").closest(".card") && fold.getBoundingClientRect().top >= $("#hv-info select[data-harness]").getBoundingClientRect().bottom - 1
          && fold.getBoundingClientRect().bottom <= $("#files").getBoundingClientRect().top + 1, "it stands on the Mate's card, under the program and the model and above the files");
-      ok(["de", "en", "fr", "es"].indexOf(B.code) < 0 || t("a11").indexOf(t("away_h")) > 0, "the help calls it by the same words: " + t("away_h"));
+      ok(["de", "en", "fr", "es", "it"].indexOf(B.code) < 0 || t("a11").indexOf(t("away_h")) > 0, "the help calls it by the same words: " + t("away_h"));
       fits("a Mate's view with the way out folded");
       fold.open = true; await wait(20);
       var bR = fold.querySelector('[data-act="retire"]'), bD = fold.querySelector('[data-act="askdelete"]');
@@ -2462,7 +2520,8 @@ RUN_JS = r"""
 """
 
 h = page.replace("url(/fonts/", "url(" + fontdir.as_uri() + "/")
-stub = BOX_JS.replace("__BOX__", json.dumps(box, ensure_ascii=False))
+stub = BOX_JS.replace("__BOX__", json.dumps(box, ensure_ascii=False)) + (page_family.BOX if fam_mode else "")
+RUN_JS = RUN_JS.replace("/*FAMILY_SHOTS*/", page_family.SHOTS if fam_mode else "").replace("/*FAMILY_RUN*/", page_family.RUN if fam_mode else "")
 anchor = "<script>\nconst $"
 assert h.count(anchor) == 1, "the page's main script was not found"
 h = h.replace(anchor, stub + anchor, 1).replace("</body>", RUN_JS + "</body>")

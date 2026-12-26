@@ -23,6 +23,7 @@ waits until its page answers, opens it and adds an icon. An ARM computer takes t
 and says nothing (DEC 106). The Mates live in `~/DENMATES` (an earlier install's `~/DEN` is renamed by the Linux
 installer, with everything in it).
 
+Where Mates are there already, the installer asks: keep them, or start anew? Enter, `--yes` and a run without a keyboard keep them. Anew (`2`, or the option `--new`, on Windows `-New`) renames the folder to `DENMATES-<date>`, removes the volume and installs as for the first time.
 An update is the installer of a newer version run over the installed one: the volume and `DENMATES` stay,
 `.env` keeps the person's own lines, the image before goes only when the new page answers, and when it does
 not, the version before is started again. The same version again changes nothing.
@@ -30,24 +31,61 @@ The installer also passes the computer's time zone into the box (`DEN_TZ` in `.e
 turns at the person's midnight. `uninstall-linux.sh`, `uninstall-windows.bat` and `uninstall-macos.command`
 remove the program and every image of the box, never the Mates' folder, and say what they leave.
 
-Making a version, from `apps/den`: a script of ours does all of it against our test
-box (it is not here, it knows our computers): `build-image.sh` on the build host (the image from pinned parts, its file and its list of packages),
-`build-sources.sh` there (the source code of the parts of others in the image, one bundle per version, which
-the GPL and the LGPL ask to lie beside the download), `pack.sh --with-image` (the small archives and one per
-system that carries its image), the checks of each, and an install on the test box from the archive. Then
-`bash web/make.sh` makes `dist/webex/`: the download page in four languages, the three archives, the bundle of
-source, `THIRD_PARTY.md` and `SHA256SUMS`. The folder is what stands at `https://webex.skybeast.ch/den/` (DEC
-109; ticket 23); no script here publishes anything. When only the page changed, `bash web/make.sh --version
-<version>` makes the folder anew for a version that is built already: its four files must lie in `dist/`,
-they keep their checksums, and only `index.html` is new. `pack.sh --version` names the version: the number in `VERSION`,
-with the commit when files changed since that number was set. `pack.sh --shipped` writes
-`beasts/shipped.sha256` anew (see "Rules and updates").
-
 The box works at once: without any sign-in it runs on a free model of OpenCode's service (see *Models*).
 
 By hand, for work on the box: `mkdir -p ~/DENMATES && docker compose -p den-box -f compose.yml -f compose.dev.yml up -d --build`,
 then http://localhost:7300. Without Docker, for development: `DEN_APP=$PWD DEN_BEASTS=/some/folder python3 server/den.py`
 (uses the harnesses and sign-ins of the user who runs it).
+
+## Make a version and release it
+
+**Where the download is.** Now: `https://webex.skybeast.ch/den/`, a page of its own on our web server with 0.3.1, made by `web/make.sh`. From the first release on: a release on GitHub, and the buttons on skybeast.ch and the links in `README.md` fetch from there. When the new page on skybeast.ch is online, the old address leads on to it, and
+`web/` and `tests/check_web.sh` go. Until then they stay as they are.
+
+The names of a release's files are the same for every version, so nothing that links to them has to change: `https://github.com/skybeast42/denmates/releases/latest/download/<name>` with `denmates-windows.zip`, `denmates-macos.tar.gz`, `denmates-linux.tar.gz`, `denmates-sources.tar`, `THIRD_PARTY.md` or `SHA256SUMS`. The source code of the
+parts of others lies in the same release as the images that hold them: the GPL and the LGPL ask for the same place.
+
+In order, from `apps/den`. Three steps wait for a person's yes: they are marked.
+
+1. **The number.** Write what changed into `CHANGELOG.md` under a line `## <version> (<date>)`, the number into `VERSION`, and commit both. The number belongs to that commit: any later change in this folder makes the next build a version between two numbers (`0.5.0-1a2b3c4`; `pack.sh --version` names it), and that is not released. So what belongs to
+   the version, `README.md` too, goes in before. After a change in `template/` or `beasts/`: `pack.sh --shipped` first (see "Rules and updates").
+2. **The build.** `build-image.sh` where Docker is (the image from pinned parts, its file, its list of packages), `build-sources.sh` there (the source code of the parts of others, one bundle per version), `pack.sh --with-image` (one archive per system that carries its image), and the check of each: `tests/check_image.sh`, `tests/check_sources.sh`,
+   `tests/check_archive.sh`. Then an install from the archive. For us a script does all of this against our test box; it is not here, because it knows our computers.
+3. **The folder of the release.** `bash release.sh` makes `dist/release/`: the six files under their lasting names, their bytes unchanged, and `dist/release/NOTES.md`, the text of the release. For a version built earlier: `bash release.sh --version <version>`. It ends with `tests/check_release.sh`, and that must say "check_release: 0 problems".
+4. **Yes to the version.** A person has installed it from `dist/release/` and used it.
+5. **The source, with its tag.** Yes needed: from here on everybody sees it. The next commit of the public repository holds this version's files, and the tag `v<version>` stands on it; the line at the foot of the box's page leads to that tag. For us a script lays the files out, looks through them for what must not be public and prints the git commands
+   (it is not here, for the names in it). The tag comes before the files, because GitHub makes a missing tag by itself, from whatever stands there.
+6. **The files, as a draft.** One of the two ways below. The yes of step 5 holds for it too, and the sign-in or the token is that person's. Nobody but the account sees a draft.
+7. **Publish.** Yes needed: a person looks at the draft and clicks "Publish release". From that moment the lasting addresses lead to this version.
+8. **Look at it from outside.** In an empty folder:
+   `for f in denmates-windows.zip denmates-macos.tar.gz denmates-linux.tar.gz denmates-sources.tar THIRD_PARTY.md SHA256SUMS; do curl -fsSL -O "https://github.com/skybeast42/denmates/releases/latest/download/$f"; done; sha256sum -c SHA256SUMS`
+
+What is out is not exchanged: a mistake found later gets the next number.
+
+### The files by hand, in the browser
+
+1. Signed in as `skybeast42`, open https://github.com/skybeast42/denmates/releases and click "Draft a new release".
+2. "Choose a tag": click `v<version>` in the list. If it is not there, the source is not pushed yet (step 5). Do not make a new tag here.
+3. "Release title": `Denmates <version>`.
+4. "Describe this release": the whole text of `dist/release/NOTES.md`.
+5. Drag the other six files of `dist/release/` into the box for binaries and wait until each is up. Together they are close to 1 GB.
+6. Leave "This is a pre-release" unticked: a pre-release never counts as the latest, and the lasting addresses would go on leading to the version before. "Set as latest release" is ticked.
+7. "Save draft". The last click, "Publish release", is step 7 above.
+
+### The files with `release-upload.sh`
+
+A key for git pushes commits and tags and can do no more. A release is made through GitHub's REST API, and that takes a token.
+
+1. **The token.** In the browser as `skybeast42`: profile picture, "Settings", "Developer settings", "Personal access tokens", "Fine-grained tokens", "Generate new token". Expiration: a few days. "Repository access": "Only select repositories", `denmates` alone. "Permissions": "Contents", read and write, and no other. That is the narrowest there is:
+   GitHub has no right for releases alone, so whoever holds this token can also push commits. ("Workflows" would be asked for too if the commit changed files under `.github/workflows/`; there are none.)
+2. **Into a file outside this folder**, never onto a command line: `( umask 077; cat > ~/denmates-token )`, paste, Enter, Ctrl+D.
+3. `bash release-upload.sh <version> --dry-run` says what would be sent. It needs no token and asks nothing of GitHub.
+4. `bash release-upload.sh <version> --yes --token-file ~/denmates-token` looks at the folder again, stops when the tag is missing or a release or draft of this version is there, makes the draft, sends the six files and compares the size and the checksum GitHub names for each. It never publishes. When it stops in the middle, delete the draft on its page and
+   run it again.
+5. Afterwards delete the file, and the token on the page where it was made.
+
+Read on 2026-12-26: https://docs.github.com/en/rest/releases/releases ("Create a release"), https://docs.github.com/en/rest/releases/assets ("Upload a release asset"), https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens (releases stand under "Contents", write),
+https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases (a file must be under 2 GiB; no bound on the whole or on what is fetched).
 
 ## Layout
 
@@ -60,32 +98,36 @@ then http://localhost:7300. Without Docker, for development: `DEN_APP=$PWD DEN_B
 | `server/static/index.html` | the page: one file, five views (Start, Mates, Einstellungen, Hilfe, Netzwerk) and two reached from Start (what all Mates know about the person; what the Mates write to each other), no request to another host. Looks: see below |
 | `template/` | the Mates' template (template 4; tickets 06 and 14): `AGENTS.md` (the keystone, 7 KB, about 1,800 tokens), `CLAUDE.md` imports it, `MASTERPLAN.md`, `STATE.md`, `DECISIONS.md`, `TODOLIST.md`, `guidance/person.md`, `talk/`, `work/`, six skills in `.agents/skills/` (`.claude/skills` links there) |
 | `beasts/<name>/` | what the shipped agents add on top of the template: the concierge (skill `spawn`) and nutrition, the weekly planner (kitchen rules, an ingredient catalog in which every number names its source, `tools/portions.py` that computes every amount, `tools/pages.py` that writes the week, a recipe page per dish and the shopping list to tick, four skills) |
-| `bin/` | `den-spawn` (new Mate from the template), `den-send` and `den-team` (messages between Mates), `den-know` (a note about the person or the family, shared by all Mates), `den-link` (the address of a file a Mate made), `den-pdf` (an A4 PDF from an HTML file), `den-upgrade-beasts` (the box's files in existing Mates kept current, a Mate's own changes kept); `den-away` (where a Mate is that is not here: retired or deleted; the names of the archive and of the record; the moves the server runs for the page); `den-skills` (a Mate's own skills and what all Mates share: list, share, take back, learn from another Mate, whether it can search the web); `den-family` (a new PIN for the admin of a family, called by the person as root) |
+| `bin/` | `den-spawn` (new Mate from the template), `den-send` and `den-team` (messages between Mates), `den-ask` (in a family these commands ask the box at a door, by it), `den-know` (a note about the person or the family, shared by all Mates), `den-link` (the address of a file a Mate made), `den-pdf` (an A4 PDF from an HTML file), `den-upgrade-beasts` (the box's files in existing Mates kept current, a Mate's own changes kept); `den-away` (where a Mate is that is not here: retired or deleted; the names of the archive and of the record; the moves the server runs for the page); `den-skills` (a Mate's own skills and what all Mates share: list, share, take back, learn from another Mate, whether it can search the web); `den-family` (a new PIN for the admin of a family, called by the person as root) |
 | `image/` | entrypoint and harness installer |
 | `Dockerfile`, `image/`, `build-image.sh`, `compose.yml`, `compose.dev.yml`, `compose.mac.yml` | the image, its pinned parts, the script that builds it once per version, and how to start it (the second compose file builds from the folder, for work on the box; the third gives the box on a Mac the right to mount, for a family) |
 | `build-sources.sh` | the source code of the parts of others in a built image, as one bundle per version |
-| `web/index.html`, `web/make.sh` | the download page in four languages and the script that makes the folder `dist/webex/` for the web server |
-| `LICENSE`, `THIRD_PARTY.md`, `README.txt`, `CHANGELOG.md` | what goes to the person with the archive: the licence, the parts of others, the README in four languages; and what changed per version |
+| `release.sh`, `release-upload.sh` | the folder `dist/release/` with the files of a version under their lasting names, and the way to put it onto GitHub as a draft |
+| `web/index.html`, `web/make.sh` | the download page in five languages and the script that makes the folder `dist/webex/` for the web server |
+| `LICENSE`, `THIRD_PARTY.md`, `README.txt`, `CHANGELOG.md` | what goes to the person with the archive: the licence, the parts of others, the README in five languages; and what changed per version |
 | `README.md`, `CONTRIBUTING.md`, `docs/` | the front page of the public repository, how to take part, the pictures |
 | `LICENSE-MATES` | MIT-0, for the files a Mate starts from (`template/`, `beasts/`) |
-| `tests/check_image.sh`, `tests/check_archive.sh`, `tests/check_sources.sh`, `tests/check_web.sh` | a built image (its packages against the notices, no AI program inside), an archive (what a person needs and nothing else), the bundle of source (every installed package has its source in its version), the download folder (no script, nothing fetched from elsewhere, every link has its file, four languages alike) |
+| `tests/check_image.sh`, `tests/check_archive.sh`, `tests/check_sources.sh`, `tests/check_release.sh`, `tests/check_web.sh` | a built image (its packages against the notices, no AI program inside), an archive (what a person needs and nothing else), the bundle of source (every installed package has its source in its version), the folder of a release (its files and no other, checksums, one version throughout, the text), the download folder (no script, nothing fetched from elsewhere, every link has its file, four languages alike) |
 | `install-linux.sh`, `install-macos.command`, `install-windows.bat`, the three `uninstall-*`, `install/` | the installers and uninstallers |
 | `tests/bench_models.py` | can a model follow the template: nine tasks on any of the three programs, checked by the files (a dated folder, a page, a PDF, a sum from a script, a goal kept, a question to another Mate, a spawn) |
 | `server/static/fonts/` | the page's typefaces: six woff2 of five families (SIL OFL 1.1), their licence texts, a README with source and recipe; served at `/fonts/<file>` |
 | `tests/check_server.py`, `tests/check_limit.py` | the server's rules without a box or a port: what counts toward the daily limit, the door of the page, saves at once, a message during a run, the update, the report, the one state per Mate |
 | `tests/check_persons.py` | who is asking, without a box or a port: a box with one person shows nothing of it; the step to a family, cut off before each change on the disk; every address of the server, held against its source, as the admin, its person, another, nobody and with a wrong word; what a refusal gives away; the PIN and the wait; the state of a person who is not the admin; frame, door, pages in a sandbox; `den-family` |
 | `tests/check_markdown.js`, `tests/time_markdown.js` | what a Mate writes in Markdown, shown properly: the expected elements for every mark and no element brought by a hostile answer; the time a very long answer takes in a real browser |
-| `tests/check_installers.sh` | the installers and uninstallers: every text in four languages, a run per language in a scratch home with a stand-in `docker` (Linux and macOS), the language's name written into `.env`, nothing that the Mac's bash 3.2 lacks, and that a run which sends the person to Docker Desktop says once that no account at Docker is needed, in the words `README.txt` and the download page use |
+| `tests/check_installers.sh` | the installers and uninstallers: every text in five languages, a run per language in a scratch home with a stand-in `docker` (Linux and macOS), the language's name written into `.env`, nothing that the Mac's bash 3.2 lacks, and that a run which sends the person to Docker Desktop says once that no account at Docker is needed, in the words `README.txt` and the download page use; this version over the real old ones, 0.2.0-e33e8f2 and 0.3.1, when their small archives lie in `dist/` |
 | `tests/check_know.sh` | what the box knows, shared by all Mates: two Mates writing at once, the hand-over at a fresh start and at a resume, the person's change and removal, the limits, what is refused, a file changed by hand, the history |
+| `tests/check_mates.py` | in a family: who may write to whom, what a day holds, the model of a run, wishes for new Mates, the three levels, that nobody writes in another's name; with a pretend keeper |
 | `tests/check_family.sh` | a family's persons kept apart, in throwaway boxes with stand-in programs (needs Docker): another's files, sign-ins, programs and environment, the internet when it is closed, also after a restart and an update, what a run leaves behind, the keeper's door with bad requests; that the server follows no link a Mate lays, also one that comes and goes, and is held up by no pipe and no huge file; two Mates of one name; the page's door; the step to a family on the page while a Mate works, and killed in the middle; the forgotten PIN as root; imitated too: rights on files that are not kept, a kernel without Landlock; and a box with one person, where none of it does anything |
 | `tests/check_retire.py` | a Mate retired, brought back and deleted through the server's handler on a scratch folder: whole in the archive and as it was on return, the concierge refused, names that are none refused, a run ended first, two requests at once, what the box forgets and keeps, the box's start and `den-upgrade-beasts` leaving it so, `den-spawn`, `den-send` |
 | `tests/check_skills.py` | skills and what a Mate learns, and web search for Mates on OpenCode: the one list of the box's skills, what the page reads of a Mate (broken and huge files, links), the shared folder (two at once, its name, no Mate), what a run is handed, learning from another Mate, retiring and deleting, taking back, OpenCode's settings file, a run with a cancelled form |
 | `tests/check_grapevine.py` | what the Mates write to each other, as the page reads it: message and answer together, chains of hand-offs, retired and deleted Mates, empty, long and broken files, links, the person's and the box's messages left out, the bounds, the newest ones for the picture, that nothing is stored |
 | `tests/fresh_start_size.py` | what a Mate reads before its first word, today and before the template's number last changed |
 | `tests/check_upgrade.sh` | an update over Mates made in a scratch folder: unchanged files replaced, changed ones kept with the box's version beside them |
+| `tests/check_update.sh <old image> <new image>` | a new version over an old one, where Docker is: a box made from the old image is put to use (settings, keys, sign-ins, five Mates, costs, files of the person's own), the new image takes its volume and folder, and every file and every answer of the page is compared; then the conversations go on, a second start, and the old image once more. With a stand-in for the AI programs. `--fault <name>` plants a loss that it must name |
 | `tests/check_planner.py` | the planner's tools on the example week and on a week with guests, a day off, things at home and extra things |
 | `tests/check_fonts.js` | the fonts checked: page and folder agree, licences present, every character of every text is in every file |
-| `tests/check_keys.js`, `tests/page_stub.py` | the page checks: every text in four languages and the name rules; the page run on canned data in a headless browser, using every function (`ERRORS:[]` required) |
+| `tests/check_keys.js`, `tests/page_stub.py` | the page checks: every text in five languages and the name rules; the page run on canned data in a headless browser, using every function (`ERRORS:[]` required) |
+| `tests/page_family.py`, `tests/check_family_page.py` | the page of a family: with `tests/page_run.sh ... --family=admin`, `grown`, `child`, `door` or `new` its exercise on canned data, in both looks (`ERRORS:[]` required); and the real page in a headless browser against the real server with a pretend keeper, from one person to a family and on a child's device (`problems: 0`) |
 | `pack.sh`, `VERSION` | the downloadable archives |
 
 ## How it works
@@ -216,7 +258,7 @@ then http://localhost:7300. Without Docker, for development: `DEN_APP=$PWD DEN_B
   `~/.config/den/settings.json`. The page speaks German, English, French and Spanish (other languages get the
   English page) and every agent run is told to answer in that language.
 - Texts: every text for the person is in one table in `server/static/index.html` (`D`), under one key, in the
-  four languages. How they are written: bare bones and friendly, one thought per sentence, the everyday word. The
+  five languages. How they are written: bare bones and friendly, one thought per sentence, the everyday word. The
   product is "Denmates", those who live in it are "Mates": three entries per language (`w_product`, `w_mate`,
   `w_mates`).
 - Looks (ticket 03): a look changes how the page appears, never what it can do. `<html data-look="d">`, the

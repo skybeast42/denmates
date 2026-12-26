@@ -34,39 +34,74 @@ Everybody in a family gets, beside what is named below:
 
 | Key | What |
 |---|---|
-| `me` | `{who, name, kind, admin, place, models, internet, sees, doors, new, messages}`: the person at this device and its frame |
+| `me` | `{who, name, kind, admin, place, models, internet, sees, doors, new, messages, used}`: the person at this device and its frame. `used`: how many of today's `messages` are used up: what it wrote and what its Mates asked other persons' Mates, or how often its Mates ran, whichever is more |
 | `reads` | the names of those who can read everything here (the admin): for the line "... can read along". `[]` for the admin |
 | `persons` | `[{who, name, kind, place}]`: the signs in the picture. A Mate's address begins with its person's `place`: `@Mia/schule` |
 | `others` | `[{name, works}]`: the Mates of the others that this person sees, and whether they work. The animal follows from the name. `[]` where the frame says `sees: "own"`, and for the admin, who has every Mate in `agents` |
+| `wishes` | `[{id, who, name, harness, job, at}]`: new Mates that Mates asked for and that wait for the admin's word: for the admin all, else the person's own |
+| `know` | `{count, stamp}`: how many notes this person's Mates have between them; `know.stamp` and `skills.stamp` change when something changed that `/api/know`, `/api/shared` give this person |
 | `settings.language`, `settings.look` | the person's own, else the box's |
-| `agents[]` | as before, with `door`, `seen`, `pages` in each |
+| `agents[]` | as before, with `door`, `seen`, `pages`, `common`, `instead`, `talks` in each |
 
-The admin gets the whole state as before. **Another person gets only** `me`, `reads`, `persons`, `others`, `settings` (these two), `version`,
-`keeper`, `min_window`, `skills.box`, `agents`, `retired` and `grapevine` of its own Mates, and
+| In `agents[]` | What |
+|---|---|
+| `common` | true: one of the family's own Mates (the planner). Everybody writes to it and reads what is said there: the page says so. Everybody has it in `agents`; only its talk, and its pages where `pages` is `family`, are open to others than the admin |
+| `talks` | the addresses of the Mates it writes to now and that write to it, of those this person may know. One that is seen and not in it has a door that is closed, or this one has. `[]` for others than the admin in a `common` one |
+| `instead` | null, or `{harness, model}`: what it runs on, since what it is set to (`harness`, `mine`) is not in its person's frame. `model: ""`: the service's own choice |
+| `state` | two more: `frame`: nothing that its frame names is offered here, so it does not run; `day`: a message waits, since the person's messages of today are used up. Tomorrow, by the box's clock, it goes on by itself, or at once when the admin gives more |
+
+The admin gets the whole state as before. **Another person gets only** `me`, `reads`, `persons`, `others`, `wishes`, `settings` (these two), `version`,
+`keeper`, `min_window`, `skills`, `know`, `agents`, `retired` and `grapevine` of its own Mates, and
 `models: {claude, vibe, opencode: {title, list, names}}`: what it may choose for a Mate (`""`: the service's own choice). Its `agents` have no
-`paid`, no `waits_free` and no `last.usd`, and `agents/<Mate>/skills` does not say who shared a thing. There are no `harnesses`, `costs`, `keys`, `network`, `update`, `know`.
+`paid`, no `waits_free` and no `last.usd`. There are no `harnesses`, `costs`, `keys`, `network`, `update`.
 
 ## A person's own Mates
 
 `/api/agents/<Mate>/talk`, `files`, `skills`, `message`, `harness`, `model`, `start`, `stop`, `retire`, `restore`, `delete` as at the end, for the
-person whose Mate it is and for the admin. The family's own Mates (concierge, nutrition) are nobody's but the admin's here. `harness` and `model` outside the person's frame: 403 `frame`, `which: "models"`.
-`GET /api/grapevine`: between the person's own Mates; the admin gets all. `GET /api/agents/<Mate>/pages`: also for the others when `pages` is `family`.
+person whose Mate it is and for the admin; `talk` and `message` of a `common` Mate for everybody who has signed in. Each person has a concierge of its own, made with the person. `harness` and `model` outside the person's frame: 403 `frame`, `which: "models"`.
+`GET /api/grapevine`: what the person's own Mates asked and were asked, also by other persons' Mates; the admin gets all. `closed: true`: the answer did not go back, since the two do not write to each other any more; the person whose Mate asked gets no word of it here either.
+In `skills`, `from: "all"` are the things that this person's Mates share, and `from: "family"` those of the whole family. `GET /api/agents/<Mate>/pages`: also for the others when `pages` is `family`.
+
+`POST .../message` answers `{ok, id}`; with `held: true` the day is used up and the message waits outside of the Mate's folder; 429 `day`: 20 of this person wait already, this one is not taken; 413 `large`: too long to wait.
+
+In `talk`, beside what is named at the end:
+
+| Key | What |
+|---|---|
+| `by` | the name of who wrote it, when that is not the person the Mate belongs to: in a `common` Mate always, else the admin. For everybody who reads the talk. The box puts it there, and above the message as the Mate reads it, whatever was typed: nothing is sent in somebody else's name |
+| `held` | true: it waits for the next day |
+| `wish`, `yes` | with `from: "box"`: the admin's answer to the wish for a new Mate of this name. `q` is written for the Mate, in English: the page says it in its own words |
 
 | Address | Request | Answer |
 |---|---|---|
 | `POST /api/agents/<Mate>/settings` | any of `door` (`all`, `mine`, `none`), `seen` (true, false), `pages` (`me`, `family`) | `{ok, door, seen, pages}`. 403 `frame`, `which: "doors"`: further than the frame; 409 `seen`: a Mate that talks to every other one cannot be hidden; 400 `what` |
 
-What counts is the narrower of `door` and `me.doors` (for the admin: the person's `doors` in `/api/family`).
+What counts is the narrower of `door` and `me.doors` (for the admin: the person's `doors` in `/api/family`). Two Mates write to each other when neither door is `none`, and those of two persons when both are `all`.
+With both doors open a Mate can be written to by one whose person `sees` only its own: that one's list does not name it, but whoever knows its name reaches it.
+
+## What the Mates know
+
+| Address | Request | Answer |
+|---|---|---|
+| `GET /api/know` | the admin: `?who=<who>` for another person, or `p0` for the family's own Mates | `{entries: [{id, when, who, text, level, can}], left_out, where, max, stamp, who}` |
+| `POST /api/know` | `{add, level}`; `{id, text}`; `{id, remove: true}`; `{id, to: <level>}`: from now on those know it. The admin: also `who` | the same with `ok`, for `add` also `added`; or with `error`: `gone` 409, `what` 400, `admin` 403 (not this person's to change), `long`, `secret`, `empty` 400, `busy` 503, `write` 500 |
+| `GET /api/shared` | the admin: `?who=` | `{items: [{kind, name, what, by, on, level, can}], where, who}` |
+| `POST /api/shared` | `{kind, name, remove: true, level}`. The admin: also `who` | the same with `ok` or `error` |
+
+`level`: `all` (every Mate of the family), `mine` (the Mates of one person; where a note of a Mate goes, and one that is added without a level), or a Mate's address (that one alone). In `/api/shared` only the first two.
+`can`: may this person change it: of what is known to all only what it gave there itself, the admin everything. `who` of an entry: the bare name of the Mate that noted it; a person's `place` for what a person gave to all, or the admin wrote for somebody
+else's Mates; "" for the person's own word (and at `all` for what the box does not name: it is from before the family).
 
 ## The family (the admin)
 
 | Address | Request | Answer |
 |---|---|---|
-| `GET /api/family` | | `{persons: {p1: {name, kind, admin, place, pin, <frame>}}, out: [{who, name}], left: [names]}`. `pin`: has it one. `left`: Mates that could not be moved to their person yet; tried again at each start |
+| `GET /api/family` | | `{persons: {p1: {name, kind, admin, place, pin, used, <frame>}}, out: [{who, name}], left: [names]}`. `pin`: has it one. `left`: Mates that could not be moved to their person yet; tried again at each start |
 | `POST /api/family/add` | `{name, kind, pin, <frame>}`; the first time also `admin: {name, pin}` | `{ok, who, left}`; the first time also the cookie: whoever adds the first person is the admin and is signed in. It can take half a minute: runs that go are ended first |
 | `POST /api/family/<who>/change` | any of `name`, `kind`, `<frame>` | `{ok}` and what `GET` answers |
 | `POST /api/family/<who>/pin` | `{pin}` | the same. Signs out every device of that person; the admin's own device goes on |
 | `POST /api/family/<who>/remove` | `{}` | the same. Its folder stays, its Mates rest; added again under its name it is back with them |
+| `POST /api/family/wish` | `{id, yes}` | `{ok}`: the Mate is made (it takes a second or two), or not; the one that asked is told. 404 `wish`: not there any more; 409 `taken`: the person has one of that name meanwhile, only no is left; 500 `keeper` |
 
 `<frame>`, each part by itself; what is not sent begins as the table says (`FRAME` in `den.py`):
 
@@ -77,9 +112,9 @@ What counts is the narrower of `door` and `me.doors` (for the admin: the person'
 | `signin` | `box` (the sign-in the box holds), `own` | `box` | `box` |
 | `sees` | `all`, `own` | `all` | `own` |
 | `doors` | `all`, `mine`, `none`: how far its Mates' doors open at most | `all` | `mine` |
-| `new` | new Mates: `no`, `ask`, or a number from 1 to 100 | `ask` | `ask` |
-| `messages` | a day; 0: no limit | 0 | 40 |
-| `words` | the admin's words, at most 4000 letters | | |
+| `new` | new Mates made by its Mates: `no`; `ask` (a wish; the admin's own need not ask); or a number from 1 to 100: so many the person can have, its concierge and the retired ones among them | `ask` | `ask` |
+| `messages` | a day; 0: no limit. It holds for the messages and for the runs, each by itself: a question to another Mate and its answer are up to two more runs | 0 | 40 |
+| `words` | the admin's words, at most 4000 letters: handed to each of its Mates at a fresh start and when they change | | |
 
 | `error` | Code | When |
 |---|---|---|
@@ -102,7 +137,7 @@ loaded again, scripts of the kind `module` and typefaces from files do not load,
 
 ## The rest, as in a box with one person
 
-In a family all of these are the admin's, but for the first row and what is named above. `{ok}`: `{"ok": true}`.
+In a family all of these are the admin's, but for the first row and what is named above; `/api/know` and `/api/shared` are there as above. `{ok}`: `{"ok": true}`.
 
 | Address | Request | Answer |
 |---|---|---|
@@ -121,3 +156,13 @@ In a family all of these are the admin's, but for the first row and what is name
 | `GET /api/login/<program>`; `POST` there, and `/input`, `/stop` | `{mode, provider}`; `{text}` or `{key}`; `{}` | `{screen, urls, alive, code}`; `{ok}`. `<program>`: also `tailscale`, with `{hostname}` |
 | `POST /api/network/tailscale/https`, `/off` | `{}` | `{ok}` |
 | `GET /design/<file>` | | the mockups; not in the image |
+
+## What the page would still like
+
+| Wish | Why |
+|---|---|
+| The language of a refusal | the page has words for every code in `API.md`; a code it does not know reads "that did not work". New codes: name them here |
+| A sign-in of a person's own (`signin: "own"`) | nothing on the page sets it: there is no way yet to sign in for somebody (`/api/login/<program>` is the box's own). With `?who=p3` there the row could come |
+| `GET /api/who` with `last` | the person this device was signed in as before, so that its door stands first. Only when the cookie says it; without a cookie nothing |
+| The doors of the others | `others[]` says nothing about how far a door is open. The page draws a tunnel only where `talks` of one's own Mates names the other, and else a closed door without any |
+| A wish written on the page | the page leads to one's own concierge with the sentence begun; the Mate asks for it (`den-spawn`). An address of its own is not needed |

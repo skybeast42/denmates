@@ -57,6 +57,8 @@ HEADER = {
            "# La boîte tient cette liste. Merci de la laisser telle quelle.\n"),
     "es": ("# Denmates: los Mates que has jubilado o borrado. La caja no vuelve a crearlos.\n"
            "# La caja lleva esta lista. Déjala como está, por favor.\n"),
+    "it": ("# Denmates: i Mates che hai mandato in pensione o eliminato. La scatola non li crea di nuovo.\n"
+           "# La scatola tiene questo elenco. Lascialo com'è, per favore.\n"),
 }
 
 
@@ -89,13 +91,13 @@ def is_mate(d):
 
 
 def language():
-    """The person's language as one of the four the box writes in; English when it is another or unknown."""
+    """The person's language as one of the five the box writes in; English when it is another or unknown."""
     try:
         name = json.loads((CONF / "settings.json").read_text()).get("language") or ""
     except (OSError, ValueError, AttributeError):
         name = ""
     name = str(name or os.environ.get("DEN_LANGUAGE") or "").strip().lower()
-    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("en", ("en",))):
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "spa")), ("it", ("it",)), ("en", ("en",))):
         if name.startswith(starts):
             return code
     return "en"
@@ -385,6 +387,8 @@ def main(args):
     if args in (["-h"], ["--help"]):
         print("\n\n".join(__doc__.strip().split("\n\n")[:2]).replace("den-away", cmd))   # what it is, and the three ways a Mate uses it
         return 0
+    if os.environ.get("DEN_WORD"):   # a run in a family: the box's server does it
+        os.execv(Path(__file__).resolve().with_name("den-ask"), ["den-ask", "away", *args])
     if not args:
         for n in resting():
             print(f"{n}: {job(archive() / n)}")

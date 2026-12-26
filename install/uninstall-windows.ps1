@@ -5,7 +5,7 @@
 # says what it leaves. When Docker does not start or the box stays in Docker, it says so and removes nothing
 # more: start it again then.
 # The folder of your Mates (DENMATES) is never deleted.
-# It speaks the language Denmates was installed with (English, German, French or Spanish), else the computer's.
+# It speaks the language Denmates was installed with (German, French, Italian, English or Spanish), else the computer's.
 # What it says stands in texts-windows.txt beside this file, which is read as UTF-8 by name.
 # This file itself is plain ASCII on purpose: Windows PowerShell 5 reads a script without a byte order mark in
 # the computer's own code page, and other letters in it would come out wrong.
@@ -14,22 +14,23 @@ param([switch]$All, [switch]$Yes)
 $Here   = Split-Path -Parent $PSScriptRoot
 $AppDir = Join-Path $env:LOCALAPPDATA "DEN"
 
-# ---- what this file says: T "key" gives the text in the language $TextLang (en, de, fr or es)
+# ---- what this file says: T "key" gives the text in the language $TextLang (de, fr, it, en or es)
 $Texts    = @{}
 $TextLang = "en"
 function LangCode($name) {
-    # de, fr, es or en for one of the four languages, however it is named or spelled (Deutsch, german, de, de-DE);
+    # de, fr, it, en or es for one of the five languages, however it is named or spelled (Deutsch, german, de, de-DE);
     # empty for any other language. Whole names only: Esperanto is not Spanish. The same names as in the shell
     # files (.* stands where a special letter may be; -match does not mind capitals).
     $n = "$name".Trim()
     if ($n -match '^(de|de[-_.@].*|deutsch|german|allemand|alem.*n)$') { return "de" }
     if ($n -match '^(fr|fr[-_.@].*|fran.*ais|french|franz.*sisch|franc.*s)$') { return "fr" }
+    if ($n -match '^(it|it[-_.@].*|italiano|italian|italienisch|italien)$') { return "it" }
     if ($n -match '^(es|es[-_.@].*|espa.*ol|spanish|spanisch|espagnol|castellano)$') { return "es" }
     if ($n -match '^(en|en[-_.@].*|english|englisch|anglais|ingl.*s)$') { return "en" }
     return ""
 }
 function Speak($name) {
-    # from here on in that language; English when it is none of the four
+    # from here on in that language; English when it is none of the five
     $c = LangCode $name
     if ($c) { $script:TextLang = $c } else { $script:TextLang = "en" }
 }
@@ -40,7 +41,7 @@ function T($key, $gaps = @{}) {
     foreach ($g in $gaps.Keys) { $s = $s.Replace("{" + $g + "}", [string]$gaps[$g]) }
     return $s
 }
-function IsYes($a) { return ("$a".Trim() -match "^[yjos]") }   # yes, ja, oui, si
+function IsYes($a) { return ("$a".Trim() -match "^[yjos]") }   # yes, ja, oui, si (Spanish and Italian)
 $Culture  = (Get-Culture).Name   # the computer's language, as in de-DE
 $TextFile = Join-Path $PSScriptRoot "texts-windows.txt"
 if (-not (Test-Path -LiteralPath $TextFile)) {
@@ -49,6 +50,7 @@ if (-not (Test-Path -LiteralPath $TextFile)) {
         en = "A file of Denmates is missing: install\texts-windows.txt. Start uninstall-windows.bat in the folder you unpacked."
         de = "Eine Datei von Denmates fehlt: install\texts-windows.txt. Starte uninstall-windows.bat im entpackten Ordner."
         fr = "Il manque un fichier de Denmates : install\texts-windows.txt. Lancez uninstall-windows.bat dans le dossier extrait du fichier zip."
+        it = "Manca un file di Denmates: install\texts-windows.txt. Avvia uninstall-windows.bat nella cartella estratta."
         es = "Falta un archivo de Denmates: install\texts-windows.txt. Inicia uninstall-windows.bat en la carpeta descomprimida."
     }
     $c = LangCode $Culture

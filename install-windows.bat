@@ -2,10 +2,10 @@
 rem Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 rem Denmates installer for Windows: double click this file.
 rem It runs the PowerShell part in the folder "install" beside it. What the installer says stands in
-rem install\texts-windows.txt, in four languages.
+rem install\texts-windows.txt, in five languages.
 rem Started from inside the zip file, Windows runs this one file alone and the rest is missing: so look first,
-rem and say what to do. That one text stands here, in the computer's language (in all four when Windows does
-rem not tell its language). Plain ASCII: cmd shows other letters wrongly, so the German, French and Spanish
+rem and say what to do. That one text stands here, in the computer's language (in all five when Windows does
+rem not tell its language). Plain ASCII: cmd shows other letters wrongly, so the German, French, Italian and Spanish
 rem lines here are written without special letters.
 if not exist "%~dp0install\install-windows.ps1" goto :notunpacked
 if not exist "%~dp0install\texts-windows.txt" goto :notunpacked
@@ -26,14 +26,16 @@ if not defined DENLANG goto :say_all
 set "DENSAY=en"
 if /i "%DENLANG:~0,2%"=="de" set "DENSAY=de"
 if /i "%DENLANG:~0,2%"=="fr" set "DENSAY=fr"
+if /i "%DENLANG:~0,2%"=="it" set "DENSAY=it"
 if /i "%DENLANG:~0,2%"=="es" set "DENSAY=es"
 call :say_%DENSAY%
 goto :done
 
 :say_all
-call :say_en
 call :say_de
 call :say_fr
+call :say_it
+call :say_en
 call :say_es
 
 :done
@@ -58,6 +60,13 @@ goto :eof
 echo  Extrayez d'abord le fichier zip. Sans cela, il manque les autres fichiers de Denmates.
 echo    1. Clic droit sur le fichier zip, puis "Extraire tout".
 echo    2. Dans le nouveau dossier, double-cliquez sur install-windows.bat.
+echo.
+goto :eof
+
+:say_it
+echo  Prima estrai il file zip. Senza questo passo mancano gli altri file di Denmates.
+echo    1. Clic destro sul file zip, poi "Estrai tutto".
+echo    2. Nella nuova cartella, doppio clic su install-windows.bat.
 echo.
 goto :eof
 

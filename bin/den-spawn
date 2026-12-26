@@ -4,6 +4,7 @@
 # den-spawn --shipped: list the Mates that ship with the box and are not in it now, each with its job. A Mate
 #   made under one of these names is that Mate: the box lays its role, its tools and its reference files.
 set -euo pipefail
+[ -z "${DEN_WORD:-}" ] || exec "${DEN_APP:-/den/app}/bin/den-ask" spawn "$@"   # a run in a family: the box's server does it
 name="${1:-}"; harness="${2:-}"; job="${3:-}"
 DEN_APP="${DEN_APP:-/den/app}"; DEN_BEASTS="${DEN_BEASTS:-/den/beasts}"
 # Where a Mate is that is not here: den-away says "retired" (the person put it into the archive, it keeps its

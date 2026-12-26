@@ -6,7 +6,7 @@ Denmates is open source and runs on your own computer. It sends us nothing: no a
 
 ![The burrow, as it stands in the browser](docs/overview.jpg)
 
-A burrow, cut open from the side. Every Mate has a chamber, with a lamp that burns brighter while it works. The fox is the concierge: tell it whom you need, and it moves somebody in. There is a second look, a plain floor plan, for people who would rather not be managed by a fox.
+A burrow, cut open from the side. Every Mate has a chamber, with a lamp that burns brighter while it works. The fox is the concierge: tell it whom you need, and it moves somebody in. There is a second look, a plain floor plan, for people who would rather not be managed by a fox. Both come light and dark.
 
 ## What to do with it
 
@@ -25,14 +25,44 @@ They do not chat behind your back: every message costs a run, so a Mate rests un
 - **Free, without a sign-in.** The box starts on a free model at once. After some use it pauses for a while. Some free models learn from what you write, so they are for trying out.
 - **Your subscription.** Claude or Mistral, signed in from the box's page.
 - **An API key.** With a daily limit in dollars that you set.
+- **Others.** ChatGPT, GitHub Copilot and OpenRouter can be connected through OpenCode, under their makers' terms. We have not worked with these ourselves yet: tell us how it goes.
 
 Every Mate can have its own. What a Mate knows lies in its files and not in the model: plain text in a folder on your computer, `DENMATES`. So you can change the maker and the Mate carries on. What a Mate is working on goes to the service behind the model you picked, and what it looks up goes to a search service.
 
+## For a family
+
+![The home of a family: an entrance for each person](docs/family.jpg)
+
+Many parents wonder how their child can make a good start with AI. Put it in front of the computer and say "off you go"? Rather not. Here you build a kind of sandpit: you mark it out, you can look in, and it is fun, too. It is not perfect. It is like the knives in the drawer: you show your child how to handle them.
+
+Each has their own Mates and a PIN. One person, the admin, chooses the models, whether they look things up on the internet and how much a day, and can read along. Everybody sees that on their own page. Where there is a tunnel in the picture, two Mates may write to each other; where there is none, they may not. The planner belongs to all: everybody tells it what they would like to eat. If somebody wants one more Mate, the admin says yes or no. And each of you decides who knows what your Mates have noted: the Mates of the whole family, your own, or one alone. The admin can change both the notes and who sees them.
+
+You set it up on the box's page, under Settings. A box for one person alone stays as simple as it is.
+
+## And what else?
+
+- **On your phone, too.** With Tailscale, which is in the box and optional, the page opens on your phone and your tablet, at the kitchen table and on the train. It runs a private line between your devices, and only they can reach the page. You need an account with Tailscale, free for personal use, and Tailscale then knows your devices.
+- **Speak in place of typing.** In Chrome, Edge and Safari. Your browser may send the sound to its maker, who turns it into text.
+- **They remember you, and you can look.** What a Mate learns about you it notes for the others, too. You read these notes on the page, and change or remove what is wrong.
+- **Pages, lists and PDFs.** A plan to open on the phone, a list to tick, a letter to print.
+- **Long jobs.** A Mate writes down where the work stands. When the conversation has grown long, it starts a fresh one from its notes and goes on. The page shows what it is doing, and you can pause it.
+- **Your mail and your calendar.** If you sign in with Claude, your Mates can use what you connected to Claude there. They cannot send mail or invitations, nor share a file: they write a draft or propose it, and the last step is yours.
+- **Retirement.** A Mate you no longer need rests and costs nothing. You bring it back whenever you like.
+- **Five languages.** Deutsch, Français, Italiano, English, Español: the installer, the page and the Mates.
+
+The help in the box says how.
+
 ## Install it
 
-**Download: https://webex.skybeast.ch/den/** (Windows, macOS, Linux; about 150 MB)
+**Download** the newest version (about 150 MB):
 
-That is version 0.3.1. The source here is ahead of it: `CHANGELOG.md` says what comes with the next version, the Mates' talk in the picture above among it. From then on the files lie here as a release as well.
+- Windows: [denmates-windows.zip](https://github.com/skybeast42/denmates/releases/latest/download/denmates-windows.zip)
+- macOS: [denmates-macos.tar.gz](https://github.com/skybeast42/denmates/releases/latest/download/denmates-macos.tar.gz)
+- Linux: [denmates-linux.tar.gz](https://github.com/skybeast42/denmates/releases/latest/download/denmates-linux.tar.gz)
+
+Checksums, the list of the parts made by others with their licences, and their source code lie [beside the files](https://github.com/skybeast42/denmates/releases/latest).
+
+Do you have Denmates already? First delete the old folder "den" among your downloads. Your Mates and settings lie elsewhere. The installer asks whether to keep them or to start anew.
 
 Unpack the file. You get a folder named "den". In it you start the installer, as it says below for your system.
 
@@ -67,6 +97,8 @@ The file `README.txt` in the folder "den" says how to update and remove Denmates
 <details>
 <summary>Deutsch</summary>
 
+Hast du Denmates schon? Lösche zuerst den alten Ordner „den“ bei deinen Downloads. Deine Mates und Einstellungen liegen woanders. Der Installer fragt, ob du sie behalten oder neu anfangen willst.
+
 Entpacke die Datei. Du bekommst den Ordner „den“. Darin startest du den Installer, wie es unten für dein System steht.
 
 Der Installer fragt nach deiner Sprache. Dann lädt er Denmates in Docker, startet es und öffnet die Seite von Denmates. Das dauert ein paar Minuten. Beim ersten Start holt Denmates die KI-Programme aus dem Internet. Die Seite von Denmates sagt, wann sie bereit sind.
@@ -97,10 +129,16 @@ Fragt Docker Desktop nach einer Anmeldung oder einem Konto, überspringe das. De
 
 Die Datei `README.txt` im Ordner „den“ sagt, wie du Denmates aktualisierst und entfernst.
 
+Prüfsummen, die Liste der Teile anderer mit ihren Lizenzen und deren Quellcode liegen auf [GitHub](https://github.com/skybeast42/denmates/releases/latest) bei den Dateien.
+
+Denmates ist kostenlos und Open Source, unter der AGPL. Es ist eine frühe Version zum Ausprobieren und kommt, wie es ist, ohne Gewähr.
+
 </details>
 
 <details>
 <summary>Français</summary>
+
+Vous avez déjà Denmates ? Supprimez d'abord l'ancien dossier « den » dans vos téléchargements. Vos Mates et vos réglages se trouvent ailleurs. L'installateur demande si vous voulez les garder ou recommencer.
 
 Décompressez le fichier. Vous obtenez le dossier « den ». Vous y lancez l'installateur, comme indiqué plus bas pour votre système.
 
@@ -132,10 +170,57 @@ Si Docker Desktop vous demande de vous connecter ou de créer un compte, passez 
 
 Le fichier `README.txt` du dossier « den » dit comment mettre à jour et supprimer Denmates.
 
+Les sommes de contrôle, la liste des parties faites par d'autres avec leurs licences et leur code source se trouvent sur [GitHub](https://github.com/skybeast42/denmates/releases/latest), à côté des fichiers.
+
+Denmates est gratuit et open source, sous licence AGPL. C'est une version préliminaire à essayer, fournie telle quelle, sans garantie.
+
+</details>
+
+<details>
+<summary>Italiano</summary>
+
+Hai già Denmates? Prima elimina la vecchia cartella «den» tra i tuoi download. I tuoi Mates e le impostazioni sono altrove. Il programma di installazione chiede se vuoi tenerli o ricominciare.
+
+Estrai il file. Ottieni la cartella «den». Lì avvii il programma di installazione, come spiegato più in basso per il tuo sistema.
+
+Il programma di installazione ti chiede la lingua. Poi carica Denmates in Docker, lo avvia e apre la sua pagina. Ci vuole qualche minuto. Al primo avvio Denmates prende i programmi IA da internet. La pagina dice quando sono pronti.
+
+#### Windows
+
+1. Clic destro sul file zip, poi «Estrai tutto».
+2. Apri la nuova cartella «den». Doppio clic su `install-windows.bat`.
+3. Windows mostra una finestra blu e non avvia il file? Fai clic su «Ulteriori informazioni», poi su «Esegui comunque».
+
+#### macOS
+
+1. Apri la cartella «den». Doppio clic su `install-macos.command`.
+2. macOS non apre il file? Non spostarlo nel Cestino, se macOS te lo propone. Apri Impostazioni di Sistema, poi «Privacy e sicurezza». Più in basso c'è una riga su `install-macos.command`. Fai clic su «Apri comunque».
+
+#### Linux
+
+1. Apri la cartella «den» in un terminale.
+2. Scrivi: `bash install-linux.sh`
+
+#### Docker
+
+Denmates ha bisogno di Docker, il programma in cui gira. Il programma di installazione controlla se Docker c'è. Se manca, ti chiede se installarlo. Se dici di sì, su Windows e macOS scarica Docker Desktop da Docker e lo installa. Su Linux installa Docker con lo script di Docker. Se dici di no, ti mostra dove trovare Docker.
+
+Docker Desktop è un programma di Docker. Valgono le condizioni di Docker: le accetti nella sua finestra. È gratuito per uso personale e per le aziende con meno di 250 dipendenti e meno di 10 milioni di dollari USA di fatturato annuo. Alle aziende più grandi e agli enti pubblici serve un abbonamento a pagamento di Docker: <https://docs.docker.com/subscription/desktop-license/>
+
+Se Docker Desktop ti chiede di accedere o di creare un account, salta quel passo. Denmates non ha bisogno di un account Docker.
+
+Il file `README.txt` nella cartella «den» dice come aggiornare e togliere Denmates.
+
+Le somme di controllo, l'elenco delle parti fatte da altri con le loro licenze e il loro codice sorgente sono su [GitHub](https://github.com/skybeast42/denmates/releases/latest), accanto ai file.
+
+Denmates è gratuito e open source, con licenza AGPL. È una versione ancora giovane, da provare, fornita così com'è, senza garanzia.
+
 </details>
 
 <details>
 <summary>Español</summary>
+
+¿Ya tienes Denmates? Borra primero la carpeta antigua «den» de tus descargas. Tus Mates y tus ajustes están en otro sitio. El instalador pregunta si quieres conservarlos o empezar de nuevo.
 
 Descomprime el archivo. Obtienes la carpeta «den». En ella inicias el instalador, como se indica abajo para tu sistema.
 
@@ -167,7 +252,19 @@ Si Docker Desktop te pide iniciar sesión o crear una cuenta, omite ese paso. De
 
 El archivo `README.txt` de la carpeta «den» dice cómo actualizar y quitar Denmates.
 
+Las sumas de comprobación, la lista de las partes hechas por otros con sus licencias y su código fuente están en [GitHub](https://github.com/skybeast42/denmates/releases/latest), junto a los archivos.
+
+Denmates es gratuito y de código abierto, bajo la licencia AGPL. Es una versión temprana para probar y viene tal cual, sin garantía.
+
 </details>
+
+## Why we made it
+
+It began with a question at home: how do I bring my kids to AI? Not by putting them in front of a coding agent and wishing them luck. I wanted a place where I set the frame and can look in, and where it is fun. For our own work we had built something like it already, a good deal bigger. So it was scaled down, and then it turned out to be good for the whole family. Perhaps it is for yours.
+
+How to bring children to this well, nobody knows yet, we neither. It is trial and error. So tell us what works with you and what does not.
+
+Nearly all of the work was done by Claude. A few ideas came from the meatbag, and some of them mattered. It would be odd to ask much money for that. It is free, the source is open, and whoever likes it can take part.
 
 ## Work on it
 

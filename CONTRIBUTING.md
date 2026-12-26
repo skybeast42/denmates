@@ -5,7 +5,7 @@ Denmates is made by a few people and their AI helpers, for fun. Whoever likes it
 ## Good first things
 
 - **A Mate for the library.** A folder in `beasts/` with a `ROLE.md`: who it is, what it does, what it needs from the person. `beasts/nutrition/` is the example. Try it in your own box first: ask your concierge for it, and take the folder it made.
-- **A language.** Every text of the page stands in `server/static/index.html` under one key in four languages. A fifth is one more table. Write as you would say it to a friend; the jokes are yours, not a translation.
+- **A language.** Every text of the page stands in `server/static/index.html` under one key in five languages. A sixth is one more table. Write as you would say it to a friend; the jokes are yours, not a translation.
 - **An animal.** Each Mate has one, drawn as a small SVG in the page.
 - **Your computer.** Tell us how the installation went, above all on a Mac or on Windows: which system, what you saw, what you expected.
 

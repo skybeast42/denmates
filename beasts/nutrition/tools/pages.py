@@ -5,19 +5,21 @@ aisle, with boxes to tick; the ticks stay on the device). Every page is complete
 internet, no call to any server. Made for a phone first; a computer gets a grid for the week and two columns for
 a recipe. Dark when the device asks for it. Standard library only.
 """
-import datetime, html, json
+import datetime, html, json, re
 
 MONTHS = {
     "de": "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split(),
     "en": "January February March April May June July August September October November December".split(),
     "fr": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(),
     "es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(),
+    "it": "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(),
 }
 WEEKDAYS = {
     "de": "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag".split(),
     "en": "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(),
     "fr": "lundi mardi mercredi jeudi vendredi samedi dimanche".split(),
     "es": "lunes martes miércoles jueves viernes sábado domingo".split(),
+    "it": "lunedì martedì mercoledì giovedì venerdì sabato domenica".split(),
 }
 # Words that count something are (one, several).
 TEXT = {
@@ -27,7 +29,7 @@ TEXT = {
            "per_adult": "Pro Erwachsenem", "protein": "Eiweiß", "carbs": "Kohlenhydrate", "carbs_short": "Kohlenh.",
            "fat": "Fett", "target": "Richtwert für ein Abendessen: {kcal} kcal, {p} g Eiweiß.",
            "ingredients": "Zutaten", "steps": "So geht es", "to_week": "Zur Woche", "to_list": "Zur Einkaufsliste",
-           "of": "{a} von {b} im Wagen", "clear": "Alle Haken entfernen", "stay": "Die Haken bleiben auf diesem Gerät.",
+           "of": "{a} von {b} im Wagen", "clear": "Alle Haken entfernen", "stay": "Die Haken bleiben auf diesem Gerät.", "stay_open": "Die Haken bleiben, solange diese Seite offen ist.",
            "each": "pro Erw.", "about": "ca.", "nothing": "Es ist alles im Haus.",
            "veg": "vegetarisch", "with": "mit {names}", "guests": ("{n} Gast", "{n} Gäste"), "without": "ohne {names}",
            "off": "Es wird nicht gekocht", "home": "Schon zu Hause",
@@ -42,7 +44,7 @@ TEXT = {
            "fat": "fat", "target": "Guide for one dinner: {kcal} kcal, {p} g protein.",
            "ingredients": "Ingredients", "steps": "How to cook it", "to_week": "To the week",
            "to_list": "To the shopping list", "of": "{a} of {b} in the trolley", "clear": "Clear all ticks",
-           "stay": "The ticks stay on this device.", "each": "per adult", "about": "about",
+           "stay": "The ticks stay on this device.", "stay_open": "The ticks stay as long as this page is open.", "each": "per adult", "about": "about",
            "nothing": "Everything is in the house.",
            "veg": "vegetarian", "with": "with {names}", "guests": ("{n} guest", "{n} guests"), "without": "without {names}",
            "off": "No cooking", "home": "Already at home",
@@ -57,7 +59,7 @@ TEXT = {
            "fat": "lipides", "target": "Repère pour un dîner : {kcal} kcal, {p} g de protéines.",
            "ingredients": "Ingrédients", "steps": "Préparation", "to_week": "Vers la semaine",
            "to_list": "Vers la liste de courses", "of": "{a} sur {b} dans le chariot", "clear": "Tout décocher",
-           "stay": "Les coches restent sur cet appareil.", "each": "par adulte", "about": "env.",
+           "stay": "Les coches restent sur cet appareil.", "stay_open": "Les coches restent tant que cette page est ouverte.", "each": "par adulte", "about": "env.",
            "nothing": "Tout est déjà à la maison.",
            "veg": "végétarien", "with": "avec {names}", "guests": ("{n} invité", "{n} invités"), "without": "sans {names}",
            "off": "On ne cuisine pas", "home": "Déjà à la maison",
@@ -72,7 +74,7 @@ TEXT = {
            "fat": "grasas", "target": "Referencia para una cena: {kcal} kcal, {p} g de proteínas.",
            "ingredients": "Ingredientes", "steps": "Preparación", "to_week": "A la semana",
            "to_list": "A la lista de la compra", "of": "{a} de {b} en el carro", "clear": "Quitar todas las marcas",
-           "stay": "Las marcas se quedan en este dispositivo.", "each": "por adulto", "about": "aprox.",
+           "stay": "Las marcas se quedan en este dispositivo.", "stay_open": "Las marcas se quedan mientras esta página esté abierta.", "each": "por adulto", "about": "aprox.",
            "nothing": "Todo está ya en casa.",
            "veg": "vegetariano", "with": "con {names}", "guests": ("{n} invitado", "{n} invitados"), "without": "sin {names}",
            "off": "No se cocina", "home": "Ya en casa",
@@ -80,37 +82,52 @@ TEXT = {
            "enough": "hay suficiente", "have": "{a} en casa", "rest": "El resto está en la lista.",
            "pack_each": "de {a}", "needed": "hacen falta {a}",
            "share_intro": "«por adulto» es la cantidad para un adulto.", "share_one": "{name} come más o menos el {pct} %."},
+    "it": {"plan": "Menu della settimana", "week": "Settimana del {d}", "for": "Per {names}", "and": "e",
+           "dinners": ("{n} cena", "{n} cene"), "shop_at": "Negozio: {shop}",
+           "shopping": "Lista della spesa", "things": ("{n} cosa", "{n} cose"), "home_n": "{n} già in casa",
+           "per_adult": "Per adulto", "protein": "proteine", "carbs": "carboidrati", "carbs_short": "carboidr.",
+           "fat": "grassi", "target": "Riferimento per una cena: {kcal} kcal, {p} g di proteine.",
+           "ingredients": "Ingredienti", "steps": "Come si fa", "to_week": "Alla settimana",
+           "to_list": "Alla lista della spesa", "of": "{a} su {b} nel carrello", "clear": "Togli tutte le spunte",
+           "stay": "Le spunte restano su questo dispositivo.", "stay_open": "Le spunte restano finché questa pagina è aperta.", "each": "per adulto", "about": "circa",
+           "nothing": "In casa c'è già tutto.",
+           "veg": "vegetariano", "with": "con {names}", "guests": ("{n} ospite", "{n} ospiti"), "without": "senza {names}",
+           "off": "Non si cucina", "home": "Già in casa",
+           "home_hint": "Questo lo prendi da casa. Guarda se c'è ancora.",
+           "enough": "ce n'è abbastanza", "have": "{a} in casa", "rest": "Il resto è nella lista.",
+           "pack_each": "da {a}", "needed": "da usare: {a}",
+           "share_intro": "«per adulto» è la quantità per un adulto.", "share_one": "Porzione di {name}: circa {pct}%."},
 }
 # The aisles in the usual walking order. "other" is for things to buy that are no food of the catalog.
 AISLES = {
-    "produce": ("Obst und Gemüse", "Produce", "Fruits et légumes", "Fruta y verdura"),
-    "meat_fish": ("Fleisch und Fisch", "Meat and fish", "Viande et poisson", "Carne y pescado"),
-    "chilled": ("Kühlregal", "Chilled", "Rayon frais", "Refrigerados"),
-    "bakery": ("Brot", "Bakery", "Boulangerie", "Panadería"),
-    "dry_goods": ("Trockenwaren", "Dry goods", "Épicerie", "Despensa"),
-    "canned": ("Konserven", "Canned", "Conserves", "Conservas"),
-    "frozen": ("Tiefkühl", "Frozen", "Surgelés", "Congelados"),
-    "oils_spices": ("Öl und Gewürze", "Oils and spices", "Huiles et épices", "Aceites y especias"),
-    "other": ("Sonstiges", "Other", "Divers", "Otros"),
+    "produce": ("Obst und Gemüse", "Produce", "Fruits et légumes", "Fruta y verdura", "Frutta e verdura"),
+    "meat_fish": ("Fleisch und Fisch", "Meat and fish", "Viande et poisson", "Carne y pescado", "Carne e pesce"),
+    "chilled": ("Kühlregal", "Chilled", "Rayon frais", "Refrigerados", "Banco frigo"),
+    "bakery": ("Brot", "Bakery", "Boulangerie", "Panadería", "Pane"),
+    "dry_goods": ("Trockenwaren", "Dry goods", "Épicerie", "Despensa", "Dispensa"),
+    "canned": ("Konserven", "Canned", "Conserves", "Conservas", "Scatolame"),
+    "frozen": ("Tiefkühl", "Frozen", "Surgelés", "Congelados", "Surgelati"),
+    "oils_spices": ("Öl und Gewürze", "Oils and spices", "Huiles et épices", "Aceites y especias", "Olio e spezie"),
+    "other": ("Sonstiges", "Other", "Divers", "Otros", "Altro"),
 }
-ORDER = ("de", "en", "fr", "es")
+ORDER = ("de", "en", "fr", "es", "it")
 # What things are counted in: one, several, in each language. The catalog names a piece in German; a pack's word
-# in week.json may be any of these in any of the four languages. A word that is not here stays as written.
+# in week.json may be any of these in any of the five languages. A word that is not here stays as written.
 UNITS = [
-    {"de": ("Stück", "Stück"), "en": ("piece", "pieces"), "fr": ("pièce", "pièces"), "es": ("unidad", "unidades")},
-    {"de": ("Scheibe", "Scheiben"), "en": ("slice", "slices"), "fr": ("tranche", "tranches"), "es": ("rebanada", "rebanadas")},
-    {"de": ("Zehe", "Zehen"), "en": ("clove", "cloves"), "fr": ("gousse", "gousses"), "es": ("diente", "dientes")},
-    {"de": ("Stange", "Stangen"), "en": ("stalk", "stalks"), "fr": ("branche", "branches"), "es": ("tallo", "tallos")},
-    {"de": ("Zitrone", "Zitronen"), "en": ("lemon", "lemons"), "fr": ("citron", "citrons"), "es": ("limón", "limones")},
-    {"de": ("Packung", "Packungen"), "en": ("pack", "packs"), "fr": ("paquet", "paquets"), "es": ("paquete", "paquetes")},
-    {"de": ("Dose", "Dosen"), "en": ("can", "cans"), "fr": ("boîte", "boîtes"), "es": ("lata", "latas")},
-    {"de": ("Glas", "Gläser"), "en": ("jar", "jars"), "fr": ("bocal", "bocaux"), "es": ("tarro", "tarros")},
-    {"de": ("Flasche", "Flaschen"), "en": ("bottle", "bottles"), "fr": ("bouteille", "bouteilles"), "es": ("botella", "botellas")},
-    {"de": ("Beutel", "Beutel"), "en": ("bag", "bags"), "fr": ("sachet", "sachets"), "es": ("bolsa", "bolsas")},
-    {"de": ("Becher", "Becher"), "en": ("tub", "tubs"), "fr": ("pot", "pots"), "es": ("tarrina", "tarrinas")},
-    {"de": ("Netz", "Netze"), "en": ("net", "nets"), "fr": ("filet", "filets"), "es": ("malla", "mallas")},
-    {"de": ("Knolle", "Knollen"), "en": ("bulb", "bulbs"), "fr": ("tête", "têtes"), "es": ("cabeza", "cabezas")},
-    {"de": ("Bund", "Bund"), "en": ("bunch", "bunches"), "fr": ("botte", "bottes"), "es": ("manojo", "manojos")},
+    {"de": ("Stück", "Stück"), "en": ("piece", "pieces"), "fr": ("pièce", "pièces"), "es": ("unidad", "unidades"), "it": ("pezzo", "pezzi")},
+    {"de": ("Scheibe", "Scheiben"), "en": ("slice", "slices"), "fr": ("tranche", "tranches"), "es": ("rebanada", "rebanadas"), "it": ("fetta", "fette")},
+    {"de": ("Zehe", "Zehen"), "en": ("clove", "cloves"), "fr": ("gousse", "gousses"), "es": ("diente", "dientes"), "it": ("spicchio", "spicchi")},
+    {"de": ("Stange", "Stangen"), "en": ("stalk", "stalks"), "fr": ("branche", "branches"), "es": ("tallo", "tallos"), "it": ("gambo", "gambi")},
+    {"de": ("Zitrone", "Zitronen"), "en": ("lemon", "lemons"), "fr": ("citron", "citrons"), "es": ("limón", "limones"), "it": ("limone", "limoni")},
+    {"de": ("Packung", "Packungen"), "en": ("pack", "packs"), "fr": ("paquet", "paquets"), "es": ("paquete", "paquetes"), "it": ("confezione", "confezioni")},
+    {"de": ("Dose", "Dosen"), "en": ("can", "cans"), "fr": ("boîte", "boîtes"), "es": ("lata", "latas"), "it": ("barattolo", "barattoli")},
+    {"de": ("Glas", "Gläser"), "en": ("jar", "jars"), "fr": ("bocal", "bocaux"), "es": ("tarro", "tarros"), "it": ("vasetto", "vasetti")},
+    {"de": ("Flasche", "Flaschen"), "en": ("bottle", "bottles"), "fr": ("bouteille", "bouteilles"), "es": ("botella", "botellas"), "it": ("bottiglia", "bottiglie")},
+    {"de": ("Beutel", "Beutel"), "en": ("bag", "bags"), "fr": ("sachet", "sachets"), "es": ("bolsa", "bolsas"), "it": ("busta", "buste")},
+    {"de": ("Becher", "Becher"), "en": ("tub", "tubs"), "fr": ("pot", "pots"), "es": ("tarrina", "tarrinas"), "it": ("vaschetta", "vaschette")},
+    {"de": ("Netz", "Netze"), "en": ("net", "nets"), "fr": ("filet", "filets"), "es": ("malla", "mallas"), "it": ("retina", "retine")},
+    {"de": ("Knolle", "Knollen"), "en": ("bulb", "bulbs"), "fr": ("tête", "têtes"), "es": ("cabeza", "cabezas"), "it": ("testa", "teste")},
+    {"de": ("Bund", "Bund"), "en": ("bunch", "bunches"), "fr": ("botte", "bottes"), "es": ("manojo", "manojos"), "it": ("mazzo", "mazzi")},
 ]
 UNIT_OF = {}
 for _u in UNITS:
@@ -204,20 +221,28 @@ def js(text):
 
 def lang_of(word):
     w = str(word or "de").strip().lower()
-    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "sp")), ("en", ("en",))):
+    for code, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "sp")), ("it", ("it",)), ("en", ("en",))):
         if w.startswith(starts):
             return code
     return "en"
 
 
+FIRST = {"fr": "1er", "it": "1º"}   # how the first of a month is written, where it is no plain 1
+
+
+def elide(text):
+    """Italian: "dal", "del" and "al" lose their end before 8 (otto) and 11 (undici): dall'8 all'11 gennaio."""
+    return re.sub(r"\b([Dd]a|[Dd]e|[Aa])l (?=(?:8|11)\b)", r"\1ll'", text)
+
+
 def day_date(iso, lang, year=False):
-    """A date as the person reads it: 28. Dezember, 28 December, 28 décembre, 28 de diciembre; with the year on request."""
+    """A date as the person reads it: 28. Dezember, 28 December, 28 décembre, 28 de diciembre, 28 dicembre; with the year on request."""
     try:
         d = iso if isinstance(iso, datetime.date) else datetime.date.fromisoformat(str(iso))
     except ValueError:
         return "" if iso is None else str(iso)
-    mon, n = MONTHS[lang][d.month - 1], ("1er" if lang == "fr" and d.day == 1 else str(d.day))
-    text = {"de": f"{n}. {mon}", "en": f"{n} {mon}", "fr": f"{n} {mon}", "es": f"{n} de {mon}"}[lang]
+    mon, n = MONTHS[lang][d.month - 1], (FIRST[lang] if lang in FIRST and d.day == 1 else str(d.day))
+    text = {"de": f"{n}. {mon}", "en": f"{n} {mon}", "fr": f"{n} {mon}", "es": f"{n} de {mon}", "it": f"{n} {mon}"}[lang]
     return text + ((" de " if lang == "es" else " ") + str(d.year) if year else "")
 
 
@@ -321,14 +346,15 @@ def span_of(result, lang):
     """The days the plan covers, first to last: "4. bis 10. Januar 2027". Without dates: "Woche ab ..."."""
     days = sorted(datetime.date.fromisoformat(m["date"]) for m in result["meals"] if m.get("date"))
     if len(days) < 2 or days[0] == days[-1]:
-        return TEXT[lang]["week"].format(d=long_date(days[0] if days else result["week_of"], lang))
+        week = TEXT[lang]["week"].format(d=long_date(days[0] if days else result["week_of"], lang))
+        return elide(week) if lang == "it" else week
     a, b = days[0], days[-1]
     first = day_date(a, lang, year=a.year != b.year)
     if (a.year, a.month) == (b.year, b.month):
-        first = {"de": f"{a.day}.", "fr": "1er" if a.day == 1 else str(a.day)}.get(lang, str(a.day))
+        first = {"de": f"{a.day}.", "fr": "1er" if a.day == 1 else str(a.day), "it": "1º" if a.day == 1 else str(a.day)}.get(lang, str(a.day))
     last = long_date(b, lang)
     return {"de": f"{first} bis {last}", "en": f"{first} to {last}", "fr": f"Du {first} au {last}",
-            "es": f"Del {first} al {last}"}[lang]
+            "es": f"Del {first} al {last}", "it": elide(f"Dal {first} al {last}")}[lang]
 
 
 def facts(result, lang):
@@ -461,10 +487,11 @@ def write(out, result, lang):
                + "".join(row(s["name"], home(s, lang)[0], under=home(s, lang)[1]) for s in at_home) + "</ul></section>"
                if at_home else "")
             + (f'<div class="end"><button type="button" id="clear">{e(T["clear"])}</button>'
-               f'<p class="soft">{e(T["stay"])}</p></div>' if parts else ""))
+               f'<p class="soft" id="stay" data-open="{e(T["stay_open"])}">{e(T["stay"])}</p></div>' if parts else ""))
     script = ("""
 var KEY = "shopping:" + %s, OF = %s, ticks = {};
 try { ticks = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (err) {}
+try { var st = document.getElementById("stay"); if (st && localStorage.shortLived) st.textContent = st.dataset.open; } catch (err) {}   // in a family the browser keeps nothing for a Mate's page
 var boxes = [].slice.call(document.querySelectorAll("ul.shop input"));
 function show() {
   var n = boxes.filter(function (b) { return b.checked; }).length;

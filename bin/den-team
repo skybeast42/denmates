@@ -4,6 +4,7 @@
 # Only a folder with a helper's name is one (den-send takes no other name either): the box's own folders beside
 # them are none, whatever lies in them. A helper the person retired is not listed: its folder rests in the
 # archive (bin/den-away), one level further down. den-send tells whoever writes to it that it is retired.
+[ -z "${DEN_WORD:-}" ] || exec "${DEN_APP:-/den/app}/bin/den-ask" team "$@"   # a run in a family: the box's server does it
 DEN_BEASTS="${DEN_BEASTS:-/den/beasts}"
 for d in "$DEN_BEASTS"/*/; do
   [[ "$(basename "$d")" =~ ^[a-z][a-z0-9]{1,30}$ ]] || continue

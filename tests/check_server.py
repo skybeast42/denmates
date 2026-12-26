@@ -594,6 +594,27 @@ ok(last["ok"] is False and len(calls) == n + 2 and "answer_secs" not in last and
    and den.speeds() == before and any("tick done runner False" in x and x.endswith("no answer") for x in den.LOG),
    "a run that fails: the box's words about it are no answer, no time is noted and no speed kept")
 
+print("\nthe languages of the box's own words")
+FIVE = {"de", "fr", "it", "en", "es"}
+upgrade, family = den.load_command("den-upgrade-beasts"), den.load_command("den-family")
+tables = {"the sentences for a failed run": den.FAIL, "settings that cannot be read": den.REFUSED, "the family's name": den.FAMILY_NAME, "den-know": den.KNOW.HEADER,
+          "den-away": den.AWAY.HEADER, "den-skills": den.SKILLS.INTRO_TEXT, "den-upgrade-beasts": upgrade.TEXT, "den-family": family.TEXT}
+gaps = lambda x: sorted(g for t in (x.values() if isinstance(x, dict) else [x] if isinstance(x, str) else x) for g in re.findall(r"\{\w+\}", t))
+ok(all(set(t) == FIVE and all(len(x) == len(t["de"]) or isinstance(x, str) for x in t.values()) and all(set(gaps(x)) == set(gaps(t["de"])) for x in t.values()) for t in tables.values()),
+   f"each of the {len(tables)} tables has the five languages, the same parts and the same gaps in each: " + ", ".join(k for k, t in tables.items() if set(t) != FIVE))
+upgrade.CONF, was = conf, den.settings()["language"]
+spelled = {"Deutsch": "de", "german": "de", "Français": "fr", "Italiano": "it", "it": "it", "Italian": "it", "italienisch": "it", "Español": "es", "Spanish": "es", "English": "en", "Nederlands": "en"}
+read = {}
+for name in spelled:
+    den.save_settings({"language": name})
+    read[name] = {m.language() for m in (den.KNOW, den.AWAY, den.SKILLS, upgrade)}
+den.save_settings({"language": was})
+ok(read == {k: {v} for k, v in spelled.items()}, "the four commands know the five languages however they are spelled, and write English for another one")
+said = {n: den.fail_text({"problem": {"kind": "limit", "free": True, "wait_secs": 600}}, n) for n in spelled}
+ok(all(said[n].startswith(den.FAIL[c]["limit"][:20]) and "{" not in said[n] and "10" in said[n] for n, c in spelled.items()) and "Riprende tra circa 10 min." in said["Italiano"],
+   "and so does the sentence in a chat when the free model is at its limit")
+ok("The person's language is Italiano: write every answer and every file for the person in Italiano." in den.task_tail("Italiano"), "a Mate is told Italiano as the person's language")
+
 print("\nticket 13, 2: what the task hands a Mate, and its limits")
 fresh_task, cont_task = calls[0].task, calls[1].task
 tail = den.task_tail("Deutsch")
@@ -799,8 +820,8 @@ ok(next(a for a in den.agents() if a["name"] == "runner")["state"] == "wait", "t
 den.tick("runner", "opencode", runner)   # and a run started all the same asks nobody
 ok(calls == [] and den.open_messages(runner) == [hello] and den.RUNS["runner"]["last"]["ok"] is None and den.load_session("runner")["id"] == "ses1",
    "no model the box knows to be refused is asked; the message stays open and the Mate keeps its conversation for afterwards")
-ok(all(page_text.count(f'"{k}": "') == 4 for k in ("nofree", "nofree_wait", "nofree_connect")) and '"wait_free"' not in page_text,
-   "the page has the sentence for it in its four languages: wait, or connect a subscription or an API key")
+ok(all(page_text.count(f'"{k}": "') == 5 for k in ("nofree", "nofree_wait", "nofree_connect")) and '"wait_free"' not in page_text,
+   "the page has the sentence for it in its five languages: wait, or connect a subscription or an API key")
 den._FREE["blocked"][FREE[2]] = time.time() - 1
 ok(ask("GET", "/api/agents/runner/talk")[2]["mate"]["state"] == "work", "when the first model's time is over the Mate goes on")
 den.run_program = no_program

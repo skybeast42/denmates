@@ -1,15 +1,15 @@
 // Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 // The page's text table, checked. node tests/check_keys.js server/static/index.html
-// 1. Every text key the page uses exists in English, German, French and Spanish. A key that is an English
-//    sentence comes from the server: it needs German, French and Spanish, English falls back to the key.
+// 1. Every text key the page uses exists in German, French, Italian, English and Spanish. A key that is an English
+//    sentence comes from the server: it needs the four others, English falls back to the key.
 // 2. The names stand only in the w_ entries: the product (Denmates) and the ones who live in it (Mate, Mates);
-//    the texts say {Denmates}, {Mate}, {Mates}. The everyday word (helpers, Helfer, assistants, ayudantes)
+//    the texts say {Denmates}, {Mate}, {Mates}. The everyday word (helpers, Helfer, assistants, aiutanti, ayudantes)
 //    stands only in the welcome line. The folder on the person's computer is named DENMATES, in capitals: that
 //    word stands only in the texts that name the folder (a5, a11, files_where). "DEN" alone stands nowhere.
 // 3. No "beast", no long dashes, the same {gaps} in every language.
 // 4. The words only look C shows (keys c_...): a witty line for each theme in each drawing of a Mate (the table
 //    POSE names the drawing for each state the box reports), a Latin name for each theme, the scale. A Latin name
-//    is the same in all four languages. A witty line is one short sentence without a gap or a name: it decorates
+//    is the same in all languages. A witty line is one short sentence without a gap or a name: it decorates
 //    and says nothing the person must know.
 // 5. Every state the box reports (mate_state in den.py) has its word, its drawing and its line in the help.
 // 6. The words beside the sign of a Mate at work (keys wk_<theme>_<n>, ticket 15): as many for each theme as the
@@ -20,7 +20,7 @@
 //    differ from each other in every language; the question before deleting names the Mate and is a question; what
 //    it says goes names the Mate too; the help names the archive as the box names it (ARCHIVE in bin/den-away).
 // 10. Skills and what a Mate learns (ticket 25): every skill of the box (the folders of template/.agents/skills)
-//    has its line in the person's words in the four languages (sk_box_<name>), and no such line is left without
+//    has its line in the person's words in every language (sk_box_<name>), and no such line is left without
 //    its skill; the same for the own skills of the Mates that ship with the box (sk_own_<mate>_<skill>). The three
 //    marks (from the box, its own, for all) differ from each other in every language. What the help gives to type
 //    is a whole sentence that needs nothing filled in. The page names the shared folder as the box does (FOLDER in
@@ -36,7 +36,7 @@ const a = page.indexOf("const LANGS"), b = page.indexOf("function translateStati
 if (a < 0 || b < 0) { console.log("text table not found in the page"); process.exit(1); }
 const block = page.slice(a, b) + "module.exports = {D, LANGS, NAMES};";
 const m = {exports: {}}; new Function("module", "$", block)(m, () => ({}));
-const D = m.exports.D, NAMES = m.exports.NAMES, ALL = ["en", "de", "fr", "es"];
+const D = m.exports.D, NAMES = m.exports.NAMES, ALL = ["de", "fr", "it", "en", "es"];
 const used = new Set();
 for (const r of [/\bt\("((?:[^"\\]|\\.)*)"\s*[,)]/g, /\bt\('((?:[^'\\]|\\.)*)'\s*[,)]/g, /data-t[at]?="([^"]*)"/g]) for (const x of page.matchAll(r)) used.add(x[1]);
 // keys the page puts together while it runs, and the sentences the server sends
@@ -48,6 +48,9 @@ for (const r of [/\bt\("((?:[^"\\]|\\.)*)"\s*[,)]/g, /\bt\('((?:[^'\\]|\\.)*)'\s
  "mic_err_denied", "mic_err_nomic", "mic_err_net", "mic_err_nospeech", "mic_err_other",
  "Tailscale is not in this box.", "Connect Tailscale first.",
  "The box cannot read its settings (the file settings.json). Until that file is repaired, the page stays closed."].forEach(k => used.add(k));
+// a family (ticket 29): its texts have keys of their own (fm_...), and each one the page's code names counts, also behind a "?"
+for (const x of page.slice(b).matchAll(/"(fm_\w+)"/g)) used.add(x[1]);
+["story", "travel", "money"].forEach(th => used.add("c_latin_" + th));   // the three figures only a family has
 // the skills of the box and the own skills of the Mates that ship with it: the page says each in the person's
 // words, under a key it puts together from the names the box sends
 const boxRoot = require("path").join(require("path").dirname(process.argv[2]), "..", "..");
@@ -78,6 +81,10 @@ for (let i = 1; i <= WIT_N; i++) used.add("gv_wit_" + i);
 Object.values(NAMES).forEach(k => used.add(k));
 let bad = 0;
 const say = (...x) => { console.log(...x); bad++; };
+const CHOICE = m.exports.LANGS.map(x => x[0]).join(), WANTED = "Deutsch,Français,Italiano,English,Español,Nederlands";
+if (CHOICE !== WANTED) say("the languages stand in another order than " + WANTED + ":", CHOICE);
+if (Object.keys(D).sort().join() !== ALL.slice().sort().join()) say("the text table holds other languages than", ALL.join(), Object.keys(D).join());
+for (const [name, code] of m.exports.LANGS) if (name !== "Nederlands" && !D[code]) say("a language to choose that has no texts:", name);
 if (THEMES.slice().sort().join() !== Object.keys(BUSY).sort().join() || !(BUSY.plain >= 3)) say("the words of a Mate at work: BUSY_N must name every theme, and at least three general words (plain):", JSON.stringify(BUSY));
 // the states: the seven of the box's one rule, each with a word, a drawing and a line in the help
 const RULE = ["limit", "wait", "work", "need", "rest", "pause", "problem"];
@@ -100,7 +107,7 @@ for (const l of ALL) for (const [k, v] of Object.entries(D[l])) {
   const plain = v.replace(/\{\w+\}/g, "");
   const folder = ["a5", "a11", "files_where", "hs_b_file"].includes(k);  // these name the folder, in capitals
   if (!k.startsWith("w_") && /\b(Denmates?|Mates?)\b/i.test(folder ? plain.replace(/\bDENMATES\b/g, "") : plain)) say("NAME outside the w_ entries", l, k);
-  if (k !== "lead" && /helper|helfer|assistant|ayudante/i.test(plain)) say("EVERYDAY WORD outside the welcome", l, k);
+  if (k !== "lead" && /helper|helfer|assistant|aiutant|assistent|ayudante/i.test(plain)) say("EVERYDAY WORD outside the welcome", l, k);
   if (/\bDEN\b/.test(plain)) say("DEN in a text (the folder is named DENMATES)", l, k);
   if (!folder && /\bDENMATES\b/.test(plain)) say("DENMATES outside the texts that name the folder", l, k);
   if (folder && !/\bDENMATES\b/.test(plain)) say("the folder is not named DENMATES", l, k);
@@ -108,7 +115,7 @@ for (const l of ALL) for (const [k, v] of Object.entries(D[l])) {
   const low = x => gaps(x).filter(g => !NAMES[g]).sort().join(",");
   if (k in D.en && low(v) !== low(D.en[k])) say("GAPS differ from English", l, k);
 }
-for (const l of ALL) if (!/helper|helfer|assistant|ayudante/i.test(D[l].lead || "")) say("the welcome does not explain the name", l);
+for (const l of ALL) if (!/helper|helfer|assistant|aiutant|assistent|ayudante/i.test(D[l].lead || "")) say("the welcome does not explain the name", l);
 for (const l of ALL) for (const [k, v] of Object.entries(D[l])) {
   if (k.startsWith("c_latin_") && v !== D.en[k]) say("a Latin name differs between the languages", l, k);
   if (k.startsWith("c_wit_") && (v.length > 30 || /[{}<>\n]/.test(v) || !/[.!?]$/.test(v))) say("a witty line is one short sentence, at most 30 letters, without a gap", l, k);
@@ -154,7 +161,7 @@ for (const l of ALL) {
 }
 // what the Mates write to each other
 if (WIT_N < 6) say("too few witty lines above what the Mates write to each other (WIT_N):", WIT_N);
-const GRAPEVINE = {de: "Flurfunk", en: "The grapevine", fr: "Radio couloir", es: "Radio pasillo"};
+const GRAPEVINE = {de: "Flurfunk", en: "The grapevine", fr: "Radio couloir", it: "Radio corridoio", es: "Radio pasillo"};
 for (const l of ALL) {
   const wits = Object.entries(D[l]).filter(([k]) => /^gv_wit_/.test(k));
   if (wits.length !== WIT_N || new Set(wits.map(([, v]) => v)).size !== WIT_N) say("the witty lines are not " + WIT_N + " different ones", l, wits.length);
@@ -162,7 +169,7 @@ for (const l of ALL) {
   if (D[l].gv_h !== GRAPEVINE[l]) say("the view of what the Mates write to each other has not its language's own name", l, D[l].gv_h);
   for (const [k, v] of Object.entries(D[l])) {
     if (/^(ht_\w+_ex\d*|gv_empty_ex)$/.test(k) && (gaps(v).some(g => !NAMES[g] && g !== "b") || /\.\.\.|[<>\[\]\n]/.test(v) || !/[.?]$/.test(v) || v.length > 190)) say("what the page gives to type is a whole sentence, at most 190 letters, with nothing to fill in", l, k);
-    if (/^(gv|ht)_/.test(k) && !/_ex\d*$/.test(k) && /\b(6|six|sechs|seis)\b/i.test(v)) say("the number of hand-offs comes from the box, it is not written into a text", l, k);
+    if (/^(gv|ht)_/.test(k) && !/_ex\d*$/.test(k) && /\b(6|six|sechs|sei|seis)\b/i.test(v)) say("the number of hand-offs comes from the box, it is not written into a text", l, k);
   }
   for (const k of ["gv_side_2", "ht_e_h", "ht_e_1"]) if (!gaps(D[l][k] || "").includes("n")) say("a text on the limit does not name the number of hand-offs", l, k);
 }

@@ -117,8 +117,8 @@ if tr -d '\r' < den/LICENSE | sha256sum | grep -q "^0d96a4ff68ad6d4b"; then ok "
 if grep -n -i "MIT licen\|MIT-Li\|licence MIT\|licencia MIT" den/README.txt | grep -q .; then bad "README.txt still names the MIT licence for Denmates"; else ok "README.txt names the AGPL ($(grep -c AGPL den/README.txt) times)"; fi
 if [ -s den/THIRD_PARTY.md ]; then ok "THIRD_PARTY.md is there ($(wc -l < den/THIRD_PARTY.md) lines)"; else bad "THIRD_PARTY.md is empty"; fi
 langs=0
-for h in DEUTSCH ENGLISH FRANÇAIS ESPAÑOL; do if grep -q "^$h" den/README.txt; then langs=$((langs + 1)); fi; done
-if [ "$langs" = 4 ]; then ok "README.txt speaks German, English, French and Spanish"; else bad "README.txt has $langs of the four languages"; fi
+for h in DEUTSCH FRANÇAIS ITALIANO ENGLISH ESPAÑOL; do if grep -q "^$h" den/README.txt; then langs=$((langs + 1)); fi; done
+if [ "$langs" = 5 ]; then ok "README.txt speaks German, French, Italian, English and Spanish"; else bad "README.txt has $langs of the five languages"; fi
 case "$archive" in
   *.zip)
     crlf=1

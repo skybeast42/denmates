@@ -9,7 +9,7 @@ person said nothing about is left out.
 | Field | What it says | Example |
 |---|---|---|
 | `week_of` | The first day of the plan. | `"2026-12-28"` |
-| `language` | The person's language: `de`, `en`, `fr` or `es`. | `"de"` |
+| `language` | The person's language: `de`, `en`, `fr`, `es` or `it`. | `"de"` |
 | `people` | Who eats, each with a share. 1.0 eats like an adult, a child of eight about 0.6. | `[{"name": "Mia (8 Jahre)", "share": 0.6}]` |
 | `meal_share` | The part of a day's food this meal covers. A dinner is 0.35. | `0.35` |
 | `targets_per_day` | The household's own daily targets, if it has any. | `{"kcal": 2200}` |

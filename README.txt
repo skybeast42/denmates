@@ -1,8 +1,9 @@
 DENMATES
 
 Deutsch:   gleich hier unten.
-English:   further down, under "ENGLISH".
 Français : plus bas, sous « FRANÇAIS ».
+Italiano:  più in basso, sotto «ITALIANO».
+English:   further down, under "ENGLISH".
 Español:   más abajo, en «ESPAÑOL».
 
 
@@ -74,6 +75,20 @@ Denmates ist eine Seite in deinem Browser.
 Oder tippe die Adresse in den Browser. Der Installer nennt sie an
 seinem Ende. Meist ist es http://localhost:7300
 
+AUF HANDY UND TABLET
+
+Ohne Tailscale öffnest du die Seite nur auf deinem Computer. Mit
+Tailscale öffnest du sie auch auf dem Handy und dem Tablet, am
+Küchentisch und im Zug. Tailscale legt eine private Leitung zwischen
+deinen Geräten. Wie das geht, steht auf der Seite unter „Netzwerk“.
+
+FÜR DIE GANZE FAMILIE
+
+Jeder bekommt einen eigenen Eingang mit einer PIN und eigene Mates.
+Du wählst, worauf sie laufen und was sie dürfen. Und du kannst
+mitlesen. Du richtest es auf der Seite unter „Einstellungen“ ein, bei
+„Für die Familie“.
+
 DER ORDNER DEINER MATES
 
 Deine Mates wohnen im Ordner DENMATES. Er liegt in deinem persönlichen
@@ -90,10 +105,15 @@ Skills und Wissen, die alle Mates teilen, liegen in DENMATES im Ordner
 
 AKTUALISIEREN
 
-Lade die neue Version herunter, entpacke sie und starte den Installer
-noch einmal. Deine Mates, deine Anmeldungen und deine Einstellungen
-bleiben. Startet die neue Version nicht, läuft wieder die Version
-davor. Der Installer sagt es dir.
+Lösche zuerst den alten Ordner „den“ bei deinen Downloads. Lade die
+neue Version herunter, entpacke sie und starte den Installer noch
+einmal. Er fragt, ob du behalten willst, was da ist, oder neu
+anfängst.
+  Behalten: Deine Mates, deine Anmeldungen und deine Einstellungen
+  bleiben. Startet die neue Version nicht, läuft wieder die Version
+  davor. Der Installer sagt es dir.
+  Neu anfangen: Denmates ist dann wie am ersten Tag. Der alte Ordner
+  DENMATES bleibt auf deinem Computer, mit dem Datum im Namen.
 
 ENTFERNEN
 
@@ -110,109 +130,6 @@ Denmates ist Open Source und steht unter der AGPL, Version 3 oder
 neuer. Es kommt ohne Gewähr. Der Text steht in der Datei LICENSE. Die
 Teile anderer stehen in THIRD_PARTY.md. Was deine Mates für dich
 schreiben, gehört dir.
-
-
-======================================================================
-ENGLISH
-======================================================================
-
-In Denmates, AI helpers called Mates live on your own computer. You
-write to them in your browser, and what a Mate knows and makes lies as
-files in a folder of yours.
-
-Denmates needs Docker, the program it runs in. The installer checks
-whether Docker is there. If it is missing, the installer asks you.
-If you say yes, on Windows and macOS it fetches Docker Desktop from
-Docker and installs it. On Linux it then installs Docker with
-Docker's own script. Otherwise it shows you where to get Docker.
-
-Docker Desktop is Docker's program, under Docker's terms. You accept
-them in its own window. It is free for personal use and for
-companies with fewer than 250 employees and less than 10 million US
-dollars in annual revenue. Larger companies and government bodies
-need a paid plan from Docker:
-https://docs.docker.com/subscription/desktop-license/
-
-If Docker Desktop asks you to sign in or sign up, skip that. Denmates
-needs no Docker account.
-
-INSTALL
-
-Denmates comes as one file or as two.
-  One file: unpack it. You get a folder named "den".
-  Two files: put both into the same folder, for example Downloads.
-  Unpack only the smaller one. You get a folder named "den". The
-  larger one begins with "den-box" and stays as it is. The installer
-  finds it.
-
-Windows
-  1. Right-click the zip file and choose "Extract All".
-  2. Open the new folder "den". Double click install-windows.bat.
-  3. Windows shows a blue window "Windows protected your PC"? Click
-     "More info" there, then "Run anyway".
-
-macOS
-  1. Open the folder "den". Double click install-macos.command.
-  2. macOS does not open the file? Do not move it to the Trash when
-     macOS offers that. Open System Settings, then "Privacy &
-     Security". Further down is a line about install-macos.command.
-     Click "Open Anyway" there.
-
-Linux
-  1. Open the folder "den" in a terminal.
-  2. Type:  bash install-linux.sh
-
-The installer asks for your language. Then it loads Denmates into
-Docker, starts it and opens its page. This takes a few minutes.
-At the first start Denmates fetches the AI programs from the internet.
-The page says when they are ready.
-
-OPEN THE PAGE
-
-Denmates is a page in your browser.
-  Windows: double click "Denmates" on the desktop.
-  macOS:   double click "Denmates" on the desktop.
-  Linux:   click the Denmates icon among your applications.
-Or type the address into your browser. The installer names it at its
-end. Mostly it is http://localhost:7300
-
-YOUR MATES' FOLDER
-
-Your Mates live in the folder DENMATES. It is in your home folder,
-beside Documents and Downloads. Each Mate has a folder of its own
-there. The files are yours: you can open and copy them.
-
-A Mate you no longer need you retire on the page. Its folder then lies
-in DENMATES in the folder "_archive", and on the page you bring it
-back.
-
-Skills and knowledge that all Mates share lie in DENMATES in the
-folder "_shared". How a Mate learns something new is explained in the
-help on the page.
-
-UPDATE
-
-Download the new version, unpack it and start the installer again.
-Your Mates, your sign-ins and your settings stay. If the new version
-does not start, the version before runs again. The installer tells
-you so.
-
-REMOVE
-
-  Windows: double click uninstall-windows.bat.
-  macOS:   double click uninstall-macos.command. If macOS does not
-           open it, open it the same way as the installer.
-  Linux:   in a terminal in the folder "den", type:
-           bash uninstall-linux.sh
-The folder DENMATES stays. At its end the uninstaller says what else
-stays on your computer.
-
-LICENCE
-
-Denmates is open source, under the AGPL, version 3 or later. It comes
-without warranty. The text is in the file LICENSE. The parts made by
-others are named in THIRD_PARTY.md. What your Mates write for you is
-yours.
 
 
 ======================================================================
@@ -284,6 +201,21 @@ Denmates est une page dans votre navigateur.
 Ou tapez l'adresse dans votre navigateur. L'installateur la donne à
 la fin. Le plus souvent, c'est http://localhost:7300
 
+SUR VOTRE TÉLÉPHONE ET VOTRE TABLETTE
+
+Sans Tailscale, la page ne s'ouvre que sur votre ordinateur. Avec
+Tailscale, vous l'ouvrez aussi sur votre téléphone et votre tablette,
+à la table de la cuisine et dans le train. Tailscale tire une ligne
+privée entre vos appareils. Sur la page, « Réseau » montre comment
+faire.
+
+POUR TOUTE LA FAMILLE
+
+Chacun a sa propre entrée avec un code PIN et ses propres Mates. Vous
+choisissez sur quoi ils tournent et ce qu'ils peuvent faire. Et vous
+pouvez lire les conversations. Cela se prépare sur la page, sous
+« Réglages », à « Pour la famille ».
+
 LE DOSSIER DE VOS MATES
 
 Vos Mates vivent dans le dossier DENMATES. Il se trouve dans votre
@@ -301,10 +233,16 @@ explique comment un Mate apprend.
 
 METTRE À JOUR
 
+Supprimez d'abord l'ancien dossier « den » dans vos téléchargements.
 Téléchargez la nouvelle version, décompressez-la et relancez
-l'installateur. Vos Mates, vos connexions et vos réglages restent.
-Si la nouvelle version ne démarre pas, la version précédente tourne
-de nouveau. L'installateur vous le dit.
+l'installateur. Il demande si vous voulez garder ce qui est là ou
+recommencer.
+  Garder : vos Mates, vos connexions et vos réglages restent. Si la
+  nouvelle version ne démarre pas, la version précédente tourne de
+  nouveau. L'installateur vous le dit.
+  Recommencer : Denmates est alors comme au premier jour. L'ancien
+  dossier DENMATES reste sur votre ordinateur, avec la date dans son
+  nom.
 
 SUPPRIMER
 
@@ -322,6 +260,249 @@ Denmates est open source, sous licence AGPL, version 3 ou ultérieure.
 Il est fourni sans garantie. Le texte se trouve dans le fichier
 LICENSE. Les parties faites par d'autres sont nommées dans
 THIRD_PARTY.md. Ce que vos Mates écrivent pour vous est à vous.
+
+
+======================================================================
+ITALIANO
+======================================================================
+
+In Denmates vivono aiutanti IA sul tuo computer: i Mates. Scrivi loro
+dal browser, e quello che un Mate sa e fa resta da te, in file, dentro
+una cartella.
+
+Denmates ha bisogno di Docker, il programma in cui gira. Il programma
+di installazione controlla se Docker c'è. Se manca, ti chiede se
+installarlo. Se dici di sì, su Windows e macOS scarica Docker Desktop
+da Docker e lo installa. Su Linux installa Docker con lo script di
+Docker. Se dici di no, ti mostra dove trovare Docker.
+
+Docker Desktop è un programma di Docker. Valgono le condizioni di
+Docker: le accetti nella sua finestra. È gratuito per uso personale e
+per le aziende con meno di 250 dipendenti e meno di 10 milioni di
+dollari USA di fatturato annuo. Alle aziende più grandi e agli enti
+pubblici serve un abbonamento a pagamento di Docker:
+https://docs.docker.com/subscription/desktop-license/
+
+Se Docker Desktop ti chiede di accedere o di creare un account, salta
+quel passo. Denmates non ha bisogno di un account Docker.
+
+INSTALLARE
+
+Denmates arriva in un file o in due.
+  Un file: estrailo. Ottieni la cartella «den».
+  Due file: mettili tutti e due nella stessa cartella, per esempio in
+  Download. Estrai solo il più piccolo. Ottieni la cartella «den». Il
+  più grande comincia con «den-box» e resta com'è. Il programma di
+  installazione lo trova.
+
+Windows
+  1. Clic destro sul file zip, poi «Estrai tutto».
+  2. Apri la nuova cartella «den». Doppio clic su
+     install-windows.bat.
+  3. Windows mostra una finestra blu e non avvia il file? Fai clic su
+     «Ulteriori informazioni», poi su «Esegui comunque».
+
+macOS
+  1. Apri la cartella «den». Doppio clic su install-macos.command.
+  2. macOS non apre il file? Non spostarlo nel Cestino, se macOS te lo
+     propone. Apri Impostazioni di Sistema, poi «Privacy e sicurezza».
+     Più in basso c'è una riga su install-macos.command. Fai clic su
+     «Apri comunque».
+
+Linux
+  1. Apri la cartella «den» in un terminale.
+  2. Scrivi:  bash install-linux.sh
+
+Il programma di installazione ti chiede la lingua. Poi carica Denmates
+in Docker, lo avvia e apre la sua pagina. Ci vuole qualche minuto.
+Al primo avvio Denmates prende i programmi IA da internet. La pagina
+dice quando sono pronti.
+
+APRIRE LA PAGINA
+
+Denmates è una pagina nel tuo browser.
+  Windows: doppio clic su «Denmates» sul desktop.
+  macOS:   doppio clic su «Denmates» sulla scrivania.
+  Linux:   clic sull'icona di Denmates tra le tue applicazioni.
+Oppure scrivi l'indirizzo nel browser. Il programma di installazione
+lo dice alla fine. Quasi sempre è http://localhost:7300
+
+SUL TELEFONO E SUL TABLET
+
+Senza Tailscale la pagina si apre solo sul tuo computer. Con Tailscale
+la apri anche sul telefono e sul tablet, al tavolo della cucina e in
+treno. Tailscale crea un collegamento privato tra i tuoi dispositivi.
+Come si fa, lo vedi nella pagina, in «Rete».
+
+PER TUTTA LA FAMIGLIA
+
+Ognuno ha la sua entrata con un PIN, e i suoi Mates. Tu scegli su che
+cosa girano e che cosa possono fare. E puoi leggere le conversazioni.
+Si prepara sulla pagina, in «Impostazioni», a «Per la famiglia».
+
+LA CARTELLA DEI TUOI MATES
+
+I tuoi Mates vivono nella cartella DENMATES. È nella tua cartella
+personale, accanto a Documenti e Download. Lì ogni Mate ha la sua
+cartella. I file sono tuoi: puoi aprirli e copiarli.
+
+Un Mate che non ti serve più lo mandi in pensione dalla pagina. La sua
+cartella finisce allora in DENMATES, nella cartella «_archive», e
+dalla pagina lo fai tornare.
+
+Le abilità e le conoscenze che tutti i Mates condividono sono in
+DENMATES, nella cartella «_shared». L'aiuto nella pagina spiega come
+impara un Mate.
+
+AGGIORNARE
+
+Prima elimina la vecchia cartella «den» tra i tuoi download. Scarica
+la nuova versione, estraila e avvia di nuovo il programma di
+installazione. Ti chiede se vuoi tenere quello che c'è o
+ricominciare.
+  Tenere: i tuoi Mates, i tuoi accessi e le tue impostazioni restano.
+  Se la nuova versione non parte, torna in funzione quella di prima.
+  Il programma di installazione te lo dice.
+  Ricominciare: Denmates è come il primo giorno. La vecchia cartella
+  DENMATES resta sul tuo computer, con la data nel nome.
+
+TOGLIERE DENMATES
+
+  Windows: doppio clic su uninstall-windows.bat.
+  macOS:   doppio clic su uninstall-macos.command. Se macOS non lo
+           apre, aprilo come il programma di installazione.
+  Linux:   in un terminale, nella cartella «den», scrivi:
+           bash uninstall-linux.sh
+La cartella DENMATES resta. Alla fine il programma dice che cos'altro
+resta sul tuo computer.
+
+LICENZA
+
+Denmates è open source, con licenza AGPL, versione 3 o successiva.
+Viene fornito senza garanzia. Il testo è nel file LICENSE. Le parti
+fatte da altri sono elencate in THIRD_PARTY.md. Quello che i tuoi
+Mates scrivono per te è tuo.
+
+
+======================================================================
+ENGLISH
+======================================================================
+
+In Denmates, AI helpers called Mates live on your own computer. You
+write to them in your browser, and what a Mate knows and makes lies as
+files in a folder of yours.
+
+Denmates needs Docker, the program it runs in. The installer checks
+whether Docker is there. If it is missing, the installer asks you.
+If you say yes, on Windows and macOS it fetches Docker Desktop from
+Docker and installs it. On Linux it then installs Docker with
+Docker's own script. Otherwise it shows you where to get Docker.
+
+Docker Desktop is Docker's program, under Docker's terms. You accept
+them in its own window. It is free for personal use and for
+companies with fewer than 250 employees and less than 10 million US
+dollars in annual revenue. Larger companies and government bodies
+need a paid plan from Docker:
+https://docs.docker.com/subscription/desktop-license/
+
+If Docker Desktop asks you to sign in or sign up, skip that. Denmates
+needs no Docker account.
+
+INSTALL
+
+Denmates comes as one file or as two.
+  One file: unpack it. You get a folder named "den".
+  Two files: put both into the same folder, for example Downloads.
+  Unpack only the smaller one. You get a folder named "den". The
+  larger one begins with "den-box" and stays as it is. The installer
+  finds it.
+
+Windows
+  1. Right-click the zip file and choose "Extract All".
+  2. Open the new folder "den". Double click install-windows.bat.
+  3. Windows shows a blue window "Windows protected your PC"? Click
+     "More info" there, then "Run anyway".
+
+macOS
+  1. Open the folder "den". Double click install-macos.command.
+  2. macOS does not open the file? Do not move it to the Trash when
+     macOS offers that. Open System Settings, then "Privacy &
+     Security". Further down is a line about install-macos.command.
+     Click "Open Anyway" there.
+
+Linux
+  1. Open the folder "den" in a terminal.
+  2. Type:  bash install-linux.sh
+
+The installer asks for your language. Then it loads Denmates into
+Docker, starts it and opens its page. This takes a few minutes.
+At the first start Denmates fetches the AI programs from the internet.
+The page says when they are ready.
+
+OPEN THE PAGE
+
+Denmates is a page in your browser.
+  Windows: double click "Denmates" on the desktop.
+  macOS:   double click "Denmates" on the desktop.
+  Linux:   click the Denmates icon among your applications.
+Or type the address into your browser. The installer names it at its
+end. Mostly it is http://localhost:7300
+
+ON YOUR PHONE AND TABLET
+
+Without Tailscale, you can open the page only on your computer. With
+Tailscale, you can also open it on your phone and your tablet, at the
+kitchen table and on the train. Tailscale runs a private line between
+your devices. "Network" on the page shows you how.
+
+FOR THE WHOLE FAMILY
+
+Everybody gets an entrance of their own with a PIN, and Mates of their
+own. You choose what they run on and what they may do. And you can
+read along. You set it up on the page under "Settings", at "For the
+family".
+
+YOUR MATES' FOLDER
+
+Your Mates live in the folder DENMATES. It is in your home folder,
+beside Documents and Downloads. Each Mate has a folder of its own
+there. The files are yours: you can open and copy them.
+
+A Mate you no longer need you retire on the page. Its folder then lies
+in DENMATES in the folder "_archive", and on the page you bring it
+back.
+
+Skills and knowledge that all Mates share lie in DENMATES in the
+folder "_shared". How a Mate learns something new is explained in the
+help on the page.
+
+UPDATE
+
+First delete the old folder "den" among your downloads. Download the
+new version, unpack it and start the installer again. It asks whether
+you want to keep what is there or start anew.
+  Keep: your Mates, your sign-ins and your settings stay. If the new
+  version does not start, the version before runs again. The installer
+  tells you so.
+  Start anew: Denmates is then as on its first day. The old folder
+  DENMATES stays on your computer, with the date in its name.
+
+REMOVE
+
+  Windows: double click uninstall-windows.bat.
+  macOS:   double click uninstall-macos.command. If macOS does not
+           open it, open it the same way as the installer.
+  Linux:   in a terminal in the folder "den", type:
+           bash uninstall-linux.sh
+The folder DENMATES stays. At its end the uninstaller says what else
+stays on your computer.
+
+LICENCE
+
+Denmates is open source, under the AGPL, version 3 or later. It comes
+without warranty. The text is in the file LICENSE. The parts made by
+others are named in THIRD_PARTY.md. What your Mates write for you is
+yours.
 
 
 ======================================================================
@@ -390,6 +571,19 @@ Denmates es una página en tu navegador.
 O escribe la dirección en tu navegador. El instalador la dice al
 final. Casi siempre es http://localhost:7300
 
+EN EL MÓVIL Y EN LA TABLETA
+
+Sin Tailscale, la página solo se abre en tu ordenador. Con Tailscale
+la abres también en el móvil y en la tableta, en la mesa de la cocina
+y en el tren. Tailscale tiende una línea privada entre tus
+dispositivos. En la página, en «Red», ves cómo se hace.
+
+PARA TODA LA FAMILIA
+
+Cada uno tiene su propia entrada con un PIN y sus propios Mates. Tú
+eliges con qué funcionan y qué pueden hacer. Y puedes leer lo que se
+escribe. Se prepara en la página, en «Ajustes», en «Para la familia».
+
 LA CARPETA DE TUS MATES
 
 Tus Mates viven en la carpeta DENMATES. Está en tu carpeta personal,
@@ -406,10 +600,15 @@ explica cómo aprende un Mate.
 
 ACTUALIZAR
 
-Descarga la versión nueva, descomprímela e inicia el instalador otra
-vez. Tus Mates, tus inicios de sesión y tus ajustes se quedan. Si la
-versión nueva no se inicia, vuelve a funcionar la versión anterior.
-El instalador te lo dice.
+Borra primero la carpeta antigua «den» de tus descargas. Descarga la
+versión nueva, descomprímela e inicia el instalador otra vez. Te
+pregunta si quieres conservar lo que hay o empezar de nuevo.
+  Conservar: tus Mates, tus inicios de sesión y tus ajustes se quedan.
+  Si la versión nueva no se inicia, vuelve a funcionar la versión
+  anterior. El instalador te lo dice.
+  Empezar de nuevo: Denmates queda como el primer día. La carpeta
+  DENMATES antigua se queda en tu ordenador, con la fecha en el
+  nombre.
 
 QUITAR
 
