@@ -66,6 +66,36 @@ docker_install_ask|fr|Télécharger Docker Desktop chez Docker et l'installer ma
 docker_install_ask|es|¿Descargar Docker Desktop de Docker e instalarlo ahora? (s/n)
 docker_install_ask|it|Scaricare ora Docker Desktop da Docker e installarlo? (s/n)
 
+wsl_missing|en|Docker needs WSL, a part of Windows made by Microsoft. It is missing on this computer or too old.
+wsl_missing|de|Docker braucht WSL, einen Teil von Windows, der von Microsoft kommt. Auf diesem Computer fehlt es oder ist zu alt.
+wsl_missing|fr|Docker a besoin de WSL, un composant de Windows fait par Microsoft. Il manque sur cet ordinateur ou il est trop ancien.
+wsl_missing|es|Docker necesita WSL, una parte de Windows hecha por Microsoft. Falta en este ordenador o es demasiado antigua.
+wsl_missing|it|Docker ha bisogno di WSL, una parte di Windows fatta da Microsoft. Su questo computer manca o è troppo vecchia.
+wsl_ask|en|Install WSL now? You restart Windows afterwards. (y/n)
+wsl_ask|de|WSL jetzt installieren? Danach startest du Windows neu. (j/n)
+wsl_ask|fr|Installer WSL maintenant ? Vous redémarrez Windows ensuite. (o/n)
+wsl_ask|es|¿Instalar WSL ahora? Después reinicias Windows. (s/n)
+wsl_ask|it|Installare ora WSL? Dopo riavvii Windows. (s/n)
+wsl_starts|en|Windows asks whether it may make changes to this computer. Answer with Yes. A second window fetches WSL from Microsoft. This can take a few minutes. Please wait ...
+wsl_starts|de|Windows fragt, ob Änderungen an diesem Computer erlaubt sind. Antworte mit Ja. Ein zweites Fenster holt WSL von Microsoft. Das kann ein paar Minuten dauern. Bitte warte ...
+wsl_starts|fr|Windows demande s'il peut apporter des modifications à cet ordinateur. Répondez Oui. Une deuxième fenêtre télécharge WSL chez Microsoft. Cela peut prendre quelques minutes. Veuillez patienter ...
+wsl_starts|es|Windows pregunta si puede hacer cambios en este ordenador. Responde Sí. Una segunda ventana descarga WSL de Microsoft. Puede tardar unos minutos. Espera, por favor ...
+wsl_starts|it|Windows chiede se può apportare modifiche a questo computer. Rispondi Sì. Una seconda finestra scarica WSL da Microsoft. Può volerci qualche minuto. Attendi ...
+wsl_restart|en|WSL is there. Now restart Windows. Then start install-windows.bat in this folder once more. It goes on from here.
+wsl_restart|de|WSL ist da. Starte jetzt Windows neu. Starte dann install-windows.bat in diesem Ordner noch einmal. Dann geht es hier weiter.
+wsl_restart|fr|WSL est là. Redémarrez maintenant Windows. Relancez ensuite install-windows.bat dans ce dossier. L'installation continue alors.
+wsl_restart|es|WSL ya está. Ahora reinicia Windows. Después inicia otra vez install-windows.bat en esta carpeta. La instalación sigue desde aquí.
+wsl_restart|it|WSL c'è. Ora riavvia Windows. Poi avvia di nuovo install-windows.bat in questa cartella. L'installazione continua da qui.
+wsl_failed|en|WSL could not be installed this way. Right-click the Start button of Windows and choose "Terminal (Admin)" or "Windows PowerShell (Admin)". Type this line there:
+wsl_failed|de|WSL ließ sich auf diesem Weg nicht installieren. Rechtsklick auf den Startknopf von Windows, dann "Terminal (Administrator)" oder "Windows PowerShell (Administrator)". Gib dort diese Zeile ein:
+wsl_failed|fr|WSL n'a pas pu être installé de cette manière. Clic droit sur le bouton Démarrer de Windows, puis « Terminal (administrateur) » ou « Windows PowerShell (administrateur) ». Saisissez-y cette ligne :
+wsl_failed|es|No se pudo instalar WSL de esta manera. Clic derecho en el botón Inicio de Windows y luego "Terminal (Administrador)" o "Windows PowerShell (Administrador)". Escribe allí esta línea:
+wsl_failed|it|Non riesco a installare WSL in questo modo. Clic destro sul pulsante Start di Windows, poi "Terminale (Amministratore)" o "Windows PowerShell (amministratore)". Scrivi lì questa riga:
+wsl_failed_then|en|Then restart Windows and start this installer again.
+wsl_failed_then|de|Starte dann Windows neu und danach diese Installation noch einmal.
+wsl_failed_then|fr|Redémarrez ensuite Windows, puis relancez cette installation.
+wsl_failed_then|es|Después reinicia Windows e inicia esta instalación otra vez.
+wsl_failed_then|it|Poi riavvia Windows e avvia di nuovo questa installazione.
 docker_fetching|en|Fetching Docker Desktop from Docker. This can take a few minutes. Please wait ...
 docker_fetching|de|Docker Desktop wird von Docker geholt. Das kann ein paar Minuten dauern. Bitte warte ...
 docker_fetching|fr|Téléchargement de Docker Desktop chez Docker. Cela peut prendre quelques minutes. Veuillez patienter ...

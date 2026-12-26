@@ -4,6 +4,14 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.5.1 (2026-12-26)
+
+Easier to install on Windows.
+
+- Docker needs WSL, a part of Windows made by Microsoft. If it is missing or too old, the installer for Windows now says so and installs it on your yes, without Ubuntu, which Docker does not need. Then it asks you to restart Windows and to start it once more. Before, one had to type a command as administrator.
+- The guides say so too, in the five languages.
+- Whoever has 0.5.0 running needs nothing of this: the Mates and the page are the same.
+
 ## 0.5.0 (2026-12-26)
 
 A home for the whole family.

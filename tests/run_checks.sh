@@ -4,7 +4,10 @@
 #   bash tests/run_checks.sh <scratch folder> [names]      from apps/den; without names: the usual ones
 # Names: server persons mates limit retire skills grapevine planner connections know upgrade keys markdown fonts; also: size installers, and with a browser: family_page
 # Required: every line says "exit 0" and "FAIL 0".
-out="${1:?usage: bash tests/run_checks.sh <scratch folder> [names]}"; shift; mkdir -p "$out"
+out="${1:?usage: bash tests/run_checks.sh <scratch folder> [names]}"; shift; 
+# every check's folder in it is removed first, and some have the names of our own folders (server): never in apps/den
+if [ -e "$out/VERSION" ] || [ -e "$out/pack.sh" ]; then echo "$out is Denmates' own folder, not a scratch folder" >&2; exit 2; fi
+mkdir -p "$out"
 list=("$@"); [ $# -gt 0 ] || list=(server persons mates limit retire skills grapevine planner connections know upgrade keys markdown fonts)
 for c in "${list[@]}"; do
   d="$out/$c"; rm -rf "$d"; mkdir -p "$d"; t0=$(date +%s)

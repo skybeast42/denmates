@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 # Put the folder of a release (dist/release/, made by release.sh) onto GitHub as a draft. A draft is seen only by
-# those who may write to the repository. This script never publishes it: that is a person's click on its page.
+# those who may write to the repository. With --publish it is published too, as the latest release, once all six
+# files are there and whole; without it that is a person's click on the draft's page. What is out stays out.
 #   bash release-upload.sh 0.5.0 --dry-run
 #         look at the folder and say, request by request, what would be sent. It needs no token and asks nothing
 #         of GitHub.
 #   bash release-upload.sh 0.5.0 --yes --token-file <file>
-#         do it. Without --yes nothing is sent.
+#         do it. Without --yes nothing is sent. With --publish behind it: publish it at the end.
 # The file holds the token in its first line, belongs to nobody but its owner (chmod 600) and lies outside this
 # folder. The token needs one right: "Contents", read and write, for the one repository. It is handed to curl
 # through a pipe: it stands on no command line, in no variable and in nothing this script writes.
@@ -18,14 +19,15 @@ api="https://api.github.com/repos/skybeast42/denmates"
 uploads="https://uploads.github.com/repos/skybeast42/denmates"
 dir="dist/release"
 usage="usage: bash release-upload.sh <version> --dry-run
-       bash release-upload.sh <version> --yes --token-file <file>"
+       bash release-upload.sh <version> --yes --token-file <file> [--publish]"
 stop() { echo "release-upload.sh: $*" >&2; exit 1; }
 
-v=""; yes=0; dry=0; token_file=""
+v=""; yes=0; dry=0; publish=0; token_file=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --yes) yes=1 ;;
     --dry-run) dry=1 ;;
+    --publish) publish=1 ;;
     --token-file) token_file="${2:-}"; if [ -z "$token_file" ]; then echo "$usage" >&2; exit 2; fi; shift ;;
     -*) echo "$usage" >&2; exit 2 ;;
     *) if [ -n "$v" ]; then echo "$usage" >&2; exit 2; fi; v="$1" ;;
@@ -108,6 +110,15 @@ for f in denmates-windows.zip denmates-macos.tar.gz denmates-linux.tar.gz denmat
   fi
   echo "sent: $f, $size bytes"
 done
+if [ "$publish" = 1 ]; then
+  if [ "$dry" = 1 ]; then number="<number of the draft>"; fi
+  request "the draft becomes the latest release: from here on everybody sees it" 200 PATCH "$api/releases/$number" \
+    -H 'Content-Type: application/json' --data-binary '{"draft": false, "make_latest": "true"}'
+  if [ "$dry" = 1 ]; then echo "Nothing was sent."; exit 0; fi
+  if [ "$(read_json 'a["draft"] is False and a["tag_name"] == arg[0]' "v$v")" != True ]; then stop "GitHub did not publish it. The draft stays there: $draft"; fi
+  echo "published: $(read_json 'a["html_url"]')"
+  exit 0
+fi
 if [ "$dry" = 1 ]; then echo "Nothing was sent. The release would be a draft until a person publishes it."; exit 0; fi
 
 echo "All six files are there. Nobody sees them yet. A person looks at the draft and clicks \"Publish release\":"

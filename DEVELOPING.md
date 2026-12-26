@@ -9,7 +9,7 @@ Words like "ticket 24" or "DEC 113" point into our own notebook, which is not he
 | System | How |
 |---|---|
 | Linux | unpack `den-<version>-linux-amd64.tar.gz`, open the folder `den` in a terminal, `bash install-linux.sh`. Run on the test box |
-| Windows | unpack `den-<version>-windows-amd64.zip`, double click `install-windows.bat` (started inside the zip it says to unpack first). Not yet run on Windows |
+| Windows | unpack `den-<version>-windows-amd64.zip`, double click `install-windows.bat` (started inside the zip it says to unpack first). First run on a real Windows: 0.5.0, 2026-12-26 |
 | macOS | unpack `den-<version>-macos-amd64.tar.gz`, double click `install-macos.command`. A Mac blocks a downloaded `.command` file: System Settings, Privacy & Security, "Open Anyway". Ran on a Mac for the first time on 2026-12-25 |
 
 The image is built once per version and shipped; nothing is built on the person's computer (ticket 17, group
@@ -56,7 +56,7 @@ In order, from `apps/den`. Three steps wait for a person's yes: they are marked.
 5. **The source, with its tag.** Yes needed: from here on everybody sees it. The next commit of the public repository holds this version's files, and the tag `v<version>` stands on it; the line at the foot of the box's page leads to that tag. For us a script lays the files out, looks through them for what must not be public and prints the git commands
    (it is not here, for the names in it). The tag comes before the files, because GitHub makes a missing tag by itself, from whatever stands there.
 6. **The files, as a draft.** One of the two ways below. The yes of step 5 holds for it too, and the sign-in or the token is that person's. Nobody but the account sees a draft.
-7. **Publish.** Yes needed: a person looks at the draft and clicks "Publish release". From that moment the lasting addresses lead to this version.
+7. **Publish.** Yes needed: a person looks at the draft and clicks "Publish release", or says yes beforehand and step 6 runs with `--publish`. From that moment the lasting addresses lead to this version.
 8. **Look at it from outside.** In an empty folder:
    `for f in denmates-windows.zip denmates-macos.tar.gz denmates-linux.tar.gz denmates-sources.tar THIRD_PARTY.md SHA256SUMS; do curl -fsSL -O "https://github.com/skybeast42/denmates/releases/latest/download/$f"; done; sha256sum -c SHA256SUMS`
 
@@ -80,7 +80,7 @@ A key for git pushes commits and tags and can do no more. A release is made thro
    GitHub has no right for releases alone, so whoever holds this token can also push commits. ("Workflows" would be asked for too if the commit changed files under `.github/workflows/`; there are none.)
 2. **Into a file outside this folder**, never onto a command line: `( umask 077; cat > ~/denmates-token )`, paste, Enter, Ctrl+D.
 3. `bash release-upload.sh <version> --dry-run` says what would be sent. It needs no token and asks nothing of GitHub.
-4. `bash release-upload.sh <version> --yes --token-file ~/denmates-token` looks at the folder again, stops when the tag is missing or a release or draft of this version is there, makes the draft, sends the six files and compares the size and the checksum GitHub names for each. It never publishes. When it stops in the middle, delete the draft on its page and
+4. `bash release-upload.sh <version> --yes --token-file ~/denmates-token` looks at the folder again, stops when the tag is missing or a release or draft of this version is there, makes the draft, sends the six files and compares the size and the checksum GitHub names for each. It publishes only with `--publish`, at its end; without it the release stays a draft. When it stops in the middle, delete the draft on its page and
    run it again.
 5. Afterwards delete the file, and the token on the page where it was made.
 

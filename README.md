@@ -88,6 +88,8 @@ The installer asks for your language. Then it loads Denmates into Docker, starts
 
 Denmates needs Docker, the program it runs in. The installer checks whether Docker is there. If it is missing, the installer asks you. If you say yes, on Windows and macOS it fetches Docker Desktop from Docker and installs it. On Linux it then installs Docker with Docker's own script. Otherwise it shows you where to get Docker.
 
+On Windows, Docker needs WSL, a part of Windows made by Microsoft. If it is missing, the installer asks you. If you say yes, it installs WSL. Then restart Windows and start the installer once more.
+
 Docker Desktop is Docker's program, under Docker's terms. You accept them in its own window. It is free for personal use and for companies with fewer than 250 employees and less than 10 million US dollars in annual revenue. Larger companies and government bodies need a paid plan from Docker: <https://docs.docker.com/subscription/desktop-license/>
 
 If Docker Desktop asks you to sign in or sign up, skip that. Denmates needs no Docker account.
@@ -122,6 +124,8 @@ Der Installer fragt nach deiner Sprache. Dann lädt er Denmates in Docker, start
 #### Docker
 
 Denmates braucht Docker. In diesem Programm läuft Denmates. Der Installer sieht nach, ob Docker da ist. Fehlt es, fragt er dich. Sagst du Ja, holt er unter Windows und macOS Docker Desktop von Docker und installiert es. Unter Linux installiert er dann Docker mit Dockers eigenem Skript. Sonst zeigt er dir, wo du Docker bekommst.
+
+Unter Windows braucht Docker WSL, einen Teil von Windows, der von Microsoft kommt. Fehlt es, fragt dich der Installer. Sagst du Ja, installiert er es. Starte danach Windows neu und dann den Installer noch einmal.
 
 Docker Desktop ist ein Programm von Docker und steht unter Dockers Bedingungen. Du stimmst ihnen in seinem eigenen Fenster zu. Es ist kostenlos für den privaten Gebrauch und für Firmen mit weniger als 250 Beschäftigten und weniger als 10 Millionen US-Dollar Jahresumsatz. Größere Firmen und staatliche Stellen brauchen ein kostenpflichtiges Abo von Docker: <https://docs.docker.com/subscription/desktop-license/>
 
@@ -164,6 +168,8 @@ L'installateur demande votre langue. Puis il charge Denmates dans Docker, le dé
 
 Denmates a besoin de Docker, le programme dans lequel il tourne. L'installateur vérifie si Docker est là. S'il manque, l'installateur vous pose la question. Si vous dites oui, sous Windows et macOS, il télécharge Docker Desktop chez Docker et l'installe. Sous Linux, il installe alors Docker avec le script de Docker. Sinon, il vous montre où trouver Docker.
 
+Sous Windows, Docker a besoin de WSL, un composant de Windows fait par Microsoft. S'il manque, l'installateur vous pose la question. Si vous dites oui, il l'installe. Redémarrez ensuite Windows et relancez l'installateur.
+
 Docker Desktop est le programme de Docker, soumis aux conditions de Docker. Vous les acceptez dans sa propre fenêtre. Il est gratuit pour un usage personnel et pour les entreprises de moins de 250 employés et de moins de 10 millions de dollars américains de chiffre d'affaires annuel. Les entreprises plus grandes et les administrations publiques ont besoin d'un abonnement payant de Docker : <https://docs.docker.com/subscription/desktop-license/>
 
 Si Docker Desktop vous demande de vous connecter ou de créer un compte, passez cette étape. Denmates n'a pas besoin de compte Docker.
@@ -205,6 +211,8 @@ Il programma di installazione ti chiede la lingua. Poi carica Denmates in Docker
 
 Denmates ha bisogno di Docker, il programma in cui gira. Il programma di installazione controlla se Docker c'è. Se manca, ti chiede se installarlo. Se dici di sì, su Windows e macOS scarica Docker Desktop da Docker e lo installa. Su Linux installa Docker con lo script di Docker. Se dici di no, ti mostra dove trovare Docker.
 
+Su Windows, Docker ha bisogno di WSL, una parte di Windows fatta da Microsoft. Se manca, il programma di installazione ti chiede se installarla. Se dici di sì, la installa. Poi riavvia Windows e avvia di nuovo il programma di installazione.
+
 Docker Desktop è un programma di Docker. Valgono le condizioni di Docker: le accetti nella sua finestra. È gratuito per uso personale e per le aziende con meno di 250 dipendenti e meno di 10 milioni di dollari USA di fatturato annuo. Alle aziende più grandi e agli enti pubblici serve un abbonamento a pagamento di Docker: <https://docs.docker.com/subscription/desktop-license/>
 
 Se Docker Desktop ti chiede di accedere o di creare un account, salta quel passo. Denmates non ha bisogno di un account Docker.
@@ -245,6 +253,8 @@ El instalador pregunta tu idioma. Después carga Denmates en Docker, lo inicia y
 #### Docker
 
 Denmates necesita Docker, el programa en el que funciona. El instalador comprueba si Docker está. Si falta, el instalador te pregunta. Si dices que sí, en Windows y macOS descarga Docker Desktop de Docker y lo instala. En Linux instala entonces Docker con el script de Docker. Si no, te muestra dónde conseguir Docker.
+
+En Windows, Docker necesita WSL, una parte de Windows hecha por Microsoft. Si falta, el instalador te pregunta. Si dices que sí, la instala. Después reinicia Windows e inicia otra vez el instalador.
 
 Docker Desktop es el programa de Docker y está sujeto a las condiciones de Docker. Las aceptas en su propia ventana. Es gratuito para uso personal y para empresas con menos de 250 empleados y menos de 10 millones de dólares estadounidenses de ingresos anuales. Las empresas más grandes y las administraciones públicas necesitan un plan de pago de Docker: <https://docs.docker.com/subscription/desktop-license/>
 

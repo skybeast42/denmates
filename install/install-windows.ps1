@@ -168,6 +168,50 @@ function GetDocker {
         if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
+function WslOk {
+    # Docker Desktop runs in WSL, a part of Windows from Microsoft, and wants version 2.1.5 or later. WSL's own
+    # installer writes its version into the registry. wsl.exe is not asked: where WSL is missing, Windows has a
+    # stand-in under that name that may put a question of its own. When WSL lies in its folder and names no
+    # version, it counts as good: Docker Desktop says what it misses
+    $v = ""
+    try {
+        $k = [Microsoft.Win32.RegistryKey]::OpenBaseKey("LocalMachine", "Registry64").OpenSubKey("SOFTWARE\Microsoft\Windows\CurrentVersion\Lxss\MSI")
+        if ($k) { $v = "$($k.GetValue('Version'))".Trim() }
+    } catch { $v = "" }
+    if ($v -match '^[0-9]+([.][0-9]+){1,3}$') { return ([version]$v -ge [version]"2.1.5") }
+    $programs = $env:ProgramW6432   # the 64-bit folder, also when this PowerShell is a 32-bit one
+    if (-not $programs) { $programs = $env:ProgramFiles }
+    return (Test-Path -LiteralPath (Join-Path $programs "WSL\wsl.exe") -PathType Leaf)
+}
+function GetWsl {
+    # WSL, when it is missing or too old: on the person's yes, by Microsoft's own command, without a Linux of its
+    # own (--no-distribution: Docker needs none). An old one that came with Windows does not know that command
+    # and is brought up to date (--update). It needs the right to change the computer, so Windows asks the person.
+    # The parts of Windows it switches on work only after a restart, so this run ends here and the next one goes
+    # on. After a no this run goes on without it, and Docker's own installer says what it misses.
+    if (WslOk) { return }
+    Write-Host (T "wsl_missing")
+    if ($Yes) { $answer = "y" } else { $answer = Read-Host (T "wsl_ask") }
+    if (-not (IsYes $answer)) { return }
+    Write-Host (T "wsl_starts")
+    # after a fault the window stays open until a key is pressed, so that its last line can be read
+    $line = "wsl --install --no-distribution || wsl --update || (pause & exit 1)"
+    $done = $false
+    try {
+        $w = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\cmd.exe") -ArgumentList "/c", $line -Verb RunAs -Wait -PassThru -ErrorAction Stop
+        # a start with the administrator's right does not always hand its number back: only a number that
+        # names a fault is one
+        $done = (($null -eq $w.ExitCode) -or ($w.ExitCode -eq 0))
+    } catch { $done = $false }
+    if ($done) {
+        Write-Host (T "wsl_restart")
+        exit 0
+    }
+    Write-Host (T "wsl_failed")
+    Write-Host "    wsl --install --no-distribution"
+    Write-Host (T "wsl_failed_then")
+    exit 1
+}
 function OldEnv($name) {
     $f = Join-Path $AppDir ".env"
     if (Test-Path $f) { foreach ($l in [IO.File]::ReadAllLines($f)) { if ($l.StartsWith("$name=")) { return $l.Substring($name.Length + 1) } } }
@@ -284,6 +328,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Host (T "docker_paid")
     if ($Yes) { $answer = "y" } else { $answer = Read-Host (T "docker_install_ask") }
     if (IsYes $answer) {
+        GetWsl
         GetDocker
         if (-not $DockerNew) { Write-Host (T "docker_auto_failed") }
     }

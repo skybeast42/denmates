@@ -1794,6 +1794,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Host (T "docker_paid")
     if ($Yes) { $answer = "y" } else { $answer = Read-Host (T "docker_install_ask") }
     if (IsYes $answer) {
+        GetWsl
         GetDocker
         if (-not $DockerNew) { Write-Host (T "docker_auto_failed") }
     }
@@ -1809,7 +1810,34 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 if (-not (DockerOk)) {
 LINES
 none "install-windows.ps1 says who may use Docker Desktop free of charge before it asks; fetches only on a yes (-Yes is one); on a no or a failure opens Docker's page, says that no account at Docker is needed, and ends as before; after an install it adds Docker's own folders to the PATH of the run before it asks Docker"
-check "install-windows.ps1 fetches and installs Docker Desktop in one place only" holds '[ "$(grep -c -x "        GetDocker" "$ps")" = 1 ] && [ "$(grep -c "GetDocker" "$ps")" = 2 ] && [ "$(grep -c -F "Start-Process -FilePath" "$ps")" = 1 ]'
+check "install-windows.ps1 fetches and installs Docker Desktop in one place only" holds '[ "$(grep -c -x "        GetDocker" "$ps")" = 1 ] && [ "$(grep -c "GetDocker" "$ps")" = 2 ] && [ "$(grep -c -F "Start-Process -FilePath \$exe" "$ps")" = 1 ]'
+# WSL, which Docker Desktop runs in (ticket 35): looked for after the yes to Docker and before Docker is fetched
+check "install-windows.ps1 looks for WSL in the registry and in its folder, and wants version 2.1.5 as Docker does" holds \
+  'has "$ps" "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Lxss\\MSI" && has "$ps" "return ([version]\$v -ge [version]\"2.1.5\")" && has "$ps" "\"WSL\\wsl.exe\") -PathType Leaf"'
+check "install-windows.ps1 installs WSL in one place only, by Microsoft's command and without a Linux of its own" holds \
+  '[ "$(code "$ps" | grep -c -F "wsl --install")" = 2 ] && line_is "$ps" "    \$line = \"wsl --install --no-distribution || wsl --update || (pause & exit 1)\"" && [ "$(code "$ps" | grep -c -F "ArgumentList \"/c\", \$line -Verb RunAs -Wait -PassThru")" = 1 ] && [ "$(code "$ps" | grep -c "GetWsl")" = 2 ]'
+block "$ps" <<'LINES'
+function GetWsl {
+    if (WslOk) { return }
+    Write-Host (T "wsl_missing")
+    if ($Yes) { $answer = "y" } else { $answer = Read-Host (T "wsl_ask") }
+    if (-not (IsYes $answer)) { return }
+    Write-Host (T "wsl_starts")
+LINES
+none "install-windows.ps1 asks before it installs WSL (-Yes is a yes), and after a no goes on without it"
+block "$ps" <<'LINES'
+    } catch { $done = $false }
+    if ($done) {
+        Write-Host (T "wsl_restart")
+        exit 0
+    }
+    Write-Host (T "wsl_failed")
+    Write-Host "    wsl --install --no-distribution"
+    Write-Host (T "wsl_failed_then")
+    exit 1
+}
+LINES
+none "install-windows.ps1 asks for a restart of Windows when WSL is there, and after a fault names the line to type"
 block "$ps" <<'LINES'
     DockerPath
 }

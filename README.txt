@@ -22,6 +22,11 @@ Docker und installiert es. Unter Linux installiert er dann Docker
 mit Dockers eigenem Skript. Sonst zeigt er dir, wo du Docker
 bekommst.
 
+Unter Windows braucht Docker WSL, einen Teil von Windows, der von
+Microsoft kommt. Fehlt es, fragt dich der Installer. Sagst du Ja,
+installiert er es. Starte danach Windows neu und dann den Installer
+noch einmal.
+
 Docker Desktop ist ein Programm von Docker und steht unter Dockers
 Bedingungen. Du stimmst ihnen in seinem eigenen Fenster zu. Es ist
 kostenlos für den privaten Gebrauch und für Firmen mit weniger als
@@ -146,6 +151,11 @@ vous pose la question. Si vous dites oui, sous Windows et macOS, il
 télécharge Docker Desktop chez Docker et l'installe. Sous Linux, il
 installe alors Docker avec le script de Docker. Sinon, il vous
 montre où trouver Docker.
+
+Sous Windows, Docker a besoin de WSL, un composant de Windows fait par
+Microsoft. S'il manque, l'installateur vous pose la question. Si vous
+dites oui, il l'installe. Redémarrez ensuite Windows et relancez
+l'installateur.
 
 Docker Desktop est le programme de Docker, soumis aux conditions de
 Docker. Vous les acceptez dans sa propre fenêtre. Il est gratuit
@@ -276,6 +286,11 @@ installarlo. Se dici di sì, su Windows e macOS scarica Docker Desktop
 da Docker e lo installa. Su Linux installa Docker con lo script di
 Docker. Se dici di no, ti mostra dove trovare Docker.
 
+Su Windows, Docker ha bisogno di WSL, una parte di Windows fatta da
+Microsoft. Se manca, il programma di installazione ti chiede se
+installarla. Se dici di sì, la installa. Poi riavvia Windows e avvia
+di nuovo il programma di installazione.
+
 Docker Desktop è un programma di Docker. Valgono le condizioni di
 Docker: le accetti nella sua finestra. È gratuito per uso personale e
 per le aziende con meno di 250 dipendenti e meno di 10 milioni di
@@ -398,6 +413,10 @@ If you say yes, on Windows and macOS it fetches Docker Desktop from
 Docker and installs it. On Linux it then installs Docker with
 Docker's own script. Otherwise it shows you where to get Docker.
 
+On Windows, Docker needs WSL, a part of Windows made by Microsoft. If
+it is missing, the installer asks you. If you say yes, it installs
+WSL. Then restart Windows and start the installer once more.
+
 Docker Desktop is Docker's program, under Docker's terms. You accept
 them in its own window. It is free for personal use and for
 companies with fewer than 250 employees and less than 10 million US
@@ -518,6 +537,10 @@ instalador comprueba si Docker está. Si falta, el instalador te
 pregunta. Si dices que sí, en Windows y macOS descarga Docker
 Desktop de Docker y lo instala. En Linux instala entonces Docker con
 el script de Docker. Si no, te muestra dónde conseguir Docker.
+
+En Windows, Docker necesita WSL, una parte de Windows hecha por
+Microsoft. Si falta, el instalador te pregunta. Si dices que sí, la
+instala. Después reinicia Windows e inicia otra vez el instalador.
 
 Docker Desktop es el programa de Docker y está sujeto a las
 condiciones de Docker. Las aceptas en su propia ventana. Es gratuito
