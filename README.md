@@ -55,6 +55,10 @@ You set it up on the box's page, under Settings. A box for one person alone stay
 
 The help in the box says how.
 
+## What the Mates can get at
+
+They work in a box of their own, and of your computer they get one folder. In there they work without asking before each step. If you use Denmates alone, they can also get at the sign-ins and API keys that lie in the box; in a family a Mate gets only the one it runs on. So give it only the accounts and files you are willing to trust it with.
+
 ## Install it
 
 **Download** the newest version (about 150 MB):
