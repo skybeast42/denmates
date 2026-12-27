@@ -982,7 +982,7 @@ RUN_JS = r"""
       ok($('#nav-top [aria-current="page"]').dataset.go === v && $('#nav-bottom [aria-current="page"]').dataset.go === v, "the navigation marks " + v);
       await wait(20); fits("view " + v);
     }
-    ok($$("#help .qa > div").length === 16, "the help has sixteen questions");
+    ok($$("#help .qa > div").length === 17, "the help has seventeen questions");
     // ticket 22: Mates work without end. The plain answer stands open; the part for the technically curious is
     // folded away under it, names the setting by the settings view's own words and gives no number.
     go("hilfe", null, true);

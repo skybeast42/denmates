@@ -4,6 +4,16 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.6.1 (2026-12-27)
+
+Your Mates' answers read aloud, and a page that follows when you turn the screen.
+
+- The page reads each new answer of a Mate out by itself, and nothing else: not what you wrote, not what the Mates write to each other, and in a family not what somebody else asked. On for children from the start and off for everybody else. In a family you set it for each person under Family, else under Settings.
+- The loudspeaker at the top of the chat turns the sound off and on, on this device. The small one at an answer reads that answer again. Where reading aloud is off, the chat shows none of this.
+- The voice comes from the browser, in the language of the page. Some browsers send the text to their maker for it. A device without a voice for your language says so.
+- The page follows when you turn a tablet or a phone. On a tablet that stands on its side a child sees its burrow on the left and the conversation beside it, with the field to write in always on the screen; upright, one stands above the other. On a phone on its side the conversation has the screen to itself. A keyboard on the glass or a real one: both are fine.
+- A box with 0.6.0 brings this version in from its own page: under Settings, "Version".
+
 ## 0.6.0 (2026-12-27)
 
 Pictures in the chat, a new conversation by a button, and new versions with one click.

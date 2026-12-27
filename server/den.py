@@ -129,7 +129,7 @@ class Unreadable(Exception):
 def settings():
     p = CONF / "settings.json"
     s = {"daily_cap_usd": 5.0, "language": os.environ.get("DEN_LANGUAGE") or None, "opencode_model": "",
-         "claude_model": "", "vibe_model": "", "refresh_tokens": REFRESH_DEFAULT, "look": "d",
+         "claude_model": "", "vibe_model": "", "refresh_tokens": REFRESH_DEFAULT, "look": "d", "aloud": False,
          "opencode_websearch": WEBSEARCH_DEFAULT}  # the person's own choice, once made, stands in the file and wins
     try:
         text = p.read_text()
@@ -144,7 +144,7 @@ def settings():
     except Exception:
         raise Unreadable("settings.json: not what the box wrote")
     s.update(kept)
-    s["opencode_websearch"] = s["opencode_websearch"] is True
+    s["opencode_websearch"], s["aloud"] = s["opencode_websearch"] is True, s["aloud"] is True
     return s
 
 
@@ -175,6 +175,8 @@ def _save_settings(new):
         s["refresh_tokens"] = min(max(int(float(new["refresh_tokens"])), 10000), REFRESH_MAX)
     if new.get("look") in ("c", "d"):  # how the page looks; the page offers the choice
         s["look"] = new["look"]
+    if isinstance(new.get("aloud"), bool):  # the page reads new answers out; in a family each person's frame says it
+        s["aloud"] = new["aloud"]
     for h in HARNESSES:  # one model per service; "" = the service's own choice
         key = h + "_model"
         if key in new:
@@ -789,6 +791,7 @@ FRAME = {   # what the admin sets for a person: what it is for a grown-up and fo
     "messages": (0, 40, lambda v: type(v) is int and 0 <= v <= 10_000),      # a day; 0: no limit
     "words": ("", "", lambda v: isinstance(v, str) and len(v) <= 4000),      # what is allowed and what is not, in the admin's words
     "short": (False, True, lambda v: isinstance(v, bool)),      # its Mates answer in a few short, simple sentences (short_words)
+    "aloud": (False, True, lambda v: isinstance(v, bool)),      # the page reads new answers of its Mates out, with the browser's voice
 }
 
 
@@ -1044,7 +1047,7 @@ def become_family(given):
         if not said["way"]:
             raise No(said["why"], 409)   # "none": this computer has no way to keep the persons apart; "closed": nobody but its owner can enter DENMATES
         new = {}
-        for who, what, kind, more in (("p0", {"name": FAMILY_NAME[AWAY.language()]}, "family", {}), ("p1", {"name": boss.get("name")}, "adult", {"admin": True, "pin": boss.get("pin")}),
+        for who, what, kind, more in (("p0", {"name": FAMILY_NAME[AWAY.language()]}, "family", {}), ("p1", {"name": boss.get("name")}, "adult", {"admin": True, "pin": boss.get("pin"), "aloud": settings()["aloud"]}),
                                       ("p2", given, given.get("kind"), {"pin": given.get("pin")})):
             try:
                 if "pin" in more:
@@ -5351,7 +5354,7 @@ def me(who):
     """The person at this device, for the page: who it is and its own frame, and how many of its messages of today are used up.
     Without the admin's words: those are the admin's."""
     p = persons()[who]
-    return {"who": who, **{k: p[k] for k in ("name", "kind", "admin", "place", "models", "internet", "sees", "doors", "new", "messages")}, "used": used(who)}
+    return {"who": who, **{k: p[k] for k in ("name", "kind", "admin", "place", "models", "internet", "sees", "doors", "new", "messages", "aloud")}, "used": used(who)}
 
 
 def wishes(who):

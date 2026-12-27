@@ -116,6 +116,7 @@ else's Mates; "" for the person's own word (and at `all` for what the box does n
 | `messages` | a day; 0: no limit. It holds for the messages and for the runs, each by itself: a question to another Mate and its answer are up to two more runs | 0 | 40 |
 | `words` | the admin's words, at most 4000 letters: handed to each of its Mates at a fresh start and when they change | | |
 | `short` | true, false: its Mates answer in at most three short, simple sentences. Told like `words`. A Mate of the whole family answers those so for whom it is set | false | true |
+| `aloud` | true, false: the page reads the new answers of its Mates out, with the browser's voice. Also in the person's own `me` of `/api/state`. Nothing of it reaches a Mate | false | true |
 
 | `error` | Code | When |
 |---|---|---|
@@ -156,7 +157,7 @@ In a family all of these are the admin's, but for the first row and what is name
 | `GET`, `POST /api/know` | `{add}`, `{id, text}` or `{id, remove}` | `{entries, left_out, where, max, stamp}` |
 | `GET`, `POST /api/shared` | `{kind, name, remove}` | `{items, where}` |
 | `GET /api/report` | | `{text}` |
-| `POST /api/settings` | any of `daily_cap_usd`, `language`, `look`, `refresh_tokens`, `opencode_websearch`, `claude_model`, `vibe_model`, `opencode_model` | the settings |
+| `POST /api/settings` | any of `daily_cap_usd`, `language`, `look`, `aloud` (new answers are read out; a family has it in each frame), `refresh_tokens`, `opencode_websearch`, `claude_model`, `vibe_model`, `opencode_model` | the settings |
 | `POST /api/keys`, `/api/update`, `/api/test/<program>` | `{<key's name>: value}`, `{}`, `{}` | `{ok}`; what came of it stands in the state |
 | `GET /api/login/<program>`; `POST` there, and `/input`, `/stop` | `{mode, provider}`; `{text}` or `{key}`; `{}` | `{screen, urls, alive, code}`; `{ok}`. `<program>`: also `tailscale`, with `{hostname}` |
 | `POST /api/network/tailscale/https`, `/off` | `{}` | `{ok}` |

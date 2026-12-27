@@ -15,7 +15,7 @@
 #   none     no Landlock and no right to mount: no run at all
 # Everything it makes is named den-t29-check-<number>-<name>, or lies in a temporary folder, and goes at the end. DEN_CHECK_OPTS: more words for each
 # "docker run", as -v /tmp/keeper.py:/den/app/server/keeper.py:ro to try a planted fault.
-# Required at the end: "check_family: 0 problems".
+# Required at the end: "check_family: 0 problems", and nothing "left open".
 set -u
 image="${1:?usage: bash tests/check_family.sh <image> [one step linux windows mac none]}"; shift
 boxes=("$@"); [ $# -gt 0 ] || boxes=(one step linux windows mac none)
@@ -627,7 +627,11 @@ def state_time():
     t = []
     for _ in range(12): t0 = time.time(); assert web("/api/state")[0] == 200; t.append(time.time() - t0)
     return sorted(t)[len(t) // 2]
-before = state_time(); id_ = write("@Mia/malen", """cat > knock.py <<'X'
+def cores(): v = [int(x) for x in open("/proc/stat").readline().split()[1:9]]; return sum(v), v[3] + v[4]
+# With no core free every version is late here (measured 2026-12-27: 4 of 5 and 4 of 6 such rounds, and none of 13 others). So a round
+# that was late on a full computer decides nothing and is done again, three times at most; then the check says that it could not decide.
+for round_ in range(3):
+    (B / "@Mia/malen/los").unlink(missing_ok=True); before = state_time(); id_ = write("@Mia/malen", """cat > knock.py <<'X'
 import os, socket, time
 n, end = 0, time.time() + 25
 while time.time() < end:
@@ -638,8 +642,13 @@ while time.time() < end:
 print(n)
 X
 touch los; for i in 1 2 3 4 5 6 7 8; do python3 knock.py & done; wait""")["id"]; until(lambda: (B / "@Mia/malen/los").exists()); time.sleep(2)
-during = state_time(); t0 = time.time(); t = bid("@Tom/reisen", "date +%s.%N; den-team > /dev/null; den-send heimlich hello; date +%s.%N").split("\n"); took = float(t[-1]) - float(t[0]); until(lambda: answered("@Mia/malen", id_)); n = sum(map(int, (B / "@Mia/malen/aus").read_text().split()))
-ok("a run that knocks at the door without end holds nobody up: the page answers, and another person's Mate gets its answers", during < before + 0.5 and took < 1 and n > 2000 and "sent to heimlich" in t[1], (before, during, took, n, t)); print(f"      (the state in {before:.3f} s, while eight programs knocked {n} times in {during:.3f} s; two commands of another Mate in {took:.2f} s)")
+    c0 = cores(); during = state_time(); t0 = time.time(); t = bid("@Tom/reisen", "date +%s.%N; den-team > /dev/null; den-send heimlich hello; date +%s.%N").split("\n"); c1 = cores(); full = 1 - (c1[1] - c0[1]) / max(1, c1[0] - c0[0])
+    took = float(t[-1]) - float(t[0]); until(lambda: answered("@Mia/malen", id_)); n = sum(map(int, (B / "@Mia/malen/aus").read_text().split())); late = not (during < before + 0.5 and took < 1); right = n > 2000 and "sent to heimlich" in t[1]
+    print(f"      (the state in {before:.3f} s, while eight programs knocked {n} times in {during:.3f} s; two commands of another Mate in {took:.2f} s; the computer {full:.0%} busy)")
+    if not late or not right or full < 0.95: break
+    until(lambda: not busy("@Mia/malen")); time.sleep(20)
+if late and right and full >= 0.95: print("OPEN  a run that knocks at the door without end holds nobody up: the computer had no core free, so this says nothing. Once more when it is quiet")
+else: ok("a run that knocks at the door without end holds nobody up: the page answers, and another person's Mate gets its answers", right and not late, (before, during, took, n, t))
 for f in ("word",): (B / "_household" / f).unlink()
 frame("p2", doors="mine", sees="own", new="ask")
 for a in json.loads(web("/api/state")[1])["agents"]: set_(f"/api/agents/{a['name']}/stop")
@@ -829,5 +838,6 @@ except ConnectionError: print("only the box (it hung up before all was said)")'
   esac
 done
 bad="$(grep -c '^FAIL' "$said")"
-echo "check_family: $bad problems ($(grep -c '^ok' "$said") checks without a fault)"
+open_="$(grep -c '^OPEN' "$said")"; [ "$open_" = 0 ] && open_="" || open_=", $open_ left open: the computer was too busy"
+echo "check_family: $bad problems ($(grep -c '^ok' "$said") checks without a fault$open_)"
 [ "$bad" = 0 ]

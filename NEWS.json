@@ -1,4 +1,26 @@
 {
+ "0.6.1": {
+  "de": ["Die Seite liest neue Antworten deiner Mates vor. Für Kinder ist das von Anfang an eingeschaltet, für alle anderen aus.",
+         "Du stellst es unter Einstellungen ein, in einer Familie unter Familie für jeden einzeln.",
+         "Der Lautsprecher im Chat schaltet den Ton aus und ein. Der kleine an einer Antwort liest sie noch einmal.",
+         "Dreh das Tablet oder das Handy: Die Seite passt sich an, und das Schreibfeld bleibt im Blick."],
+  "en": ["The page reads new answers of your Mates aloud. For children it is on from the start, for everybody else off.",
+         "You set it under Settings, in a family under Family for each person.",
+         "The loudspeaker in the chat turns the sound off and on. The small one at an answer reads it again.",
+         "Turn your tablet or phone: the page follows, and the field to write in stays in sight."],
+  "fr": ["La page lit à voix haute les nouvelles réponses de vos Mates. Pour les enfants, c'est activé dès le début, pour les autres non.",
+         "Vous le réglez sous Réglages, dans une famille sous Famille pour chacun.",
+         "Le haut-parleur dans la conversation coupe et remet le son. Le petit à côté d'une réponse la relit.",
+         "Tournez votre tablette ou votre téléphone : la page s'adapte, et le champ pour écrire reste visible."],
+  "it": ["La pagina legge ad alta voce le nuove risposte dei tuoi Mate. Per i bambini è attivo dall'inizio, per tutti gli altri no.",
+         "Lo imposti in Impostazioni, e in una famiglia in Famiglia, per ognuno.",
+         "L'altoparlante nella chat spegne e accende l'audio. Quello piccolo accanto a una risposta la rilegge.",
+         "Gira il tablet o il telefono: la pagina si adatta, e il campo per scrivere resta in vista."],
+  "es": ["La página lee en voz alta las respuestas nuevas de tus Mates. Para los niños está activado desde el principio, para los demás no.",
+         "Lo eliges en Ajustes, y en una familia en Familia, para cada persona.",
+         "El altavoz del chat apaga y enciende el sonido. El pequeño junto a una respuesta la lee otra vez.",
+         "Gira la tableta o el móvil: la página se adapta y el campo para escribir queda a la vista."]
+ },
  "0.6.0": {
   "de": ["Bilder im Gespräch: Zeig deinem Mate ein Foto. Er kann es auch zuschneiden, drehen, aufhellen oder beschriften.",
          "Der Knopf „Stoppen“ hält an, woran ein Mate gerade arbeitet.",

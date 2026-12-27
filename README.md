@@ -43,6 +43,7 @@ You set it up on the box's page, under Settings. A box for one person alone stay
 
 - **On your phone, too.** With Tailscale, which is in the box and optional, the page opens on your phone and your tablet, at the kitchen table and on the train. It runs a private line between your devices, and only they can reach the page. You need an account with Tailscale, free for personal use, and Tailscale then knows your devices.
 - **Speak in place of typing.** In Chrome, Edge and Safari. Your browser may send the sound to its maker, who turns it into text.
+- **Have the answers read to you.** The page reads new answers aloud, with your browser's voice. On for children from the start, for others when you turn it on. Some browsers send the text to their maker for it.
 - **They remember you, and you can look.** What a Mate learns about you it notes for the others, too. You read these notes on the page, and change or remove what is wrong.
 - **Show them a picture.** Paste a photo into the chat. A Mate looks at it, cuts it, turns it, brightens it or writes on it. It draws plans and charts, too. It does not make photos or paintings.
 - **Pages, lists and PDFs.** A plan to open on the phone, a list to tick, a letter to print.

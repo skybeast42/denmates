@@ -235,7 +235,11 @@ button.hask:hover{border-color:var(--st-need)}
 .chat-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex:none}
 .chat-state{margin-left:auto;display:none}
 .chat-head h2{font-size:20px;overflow-wrap:anywhere}
-.newtalk{margin-left:auto} .newtalk[hidden]{display:none} .newtalk svg{width:18px;height:18px;flex:none}
+.newtalk{margin-left:auto} .newtalk[hidden],.aloud[hidden]{display:none}
+.aloud{margin-left:auto;padding:0;width:44px;min-height:44px;justify-content:center;flex:none} .aloud svg{width:22px;height:22px;flex:none} .aloud:not([hidden])+.newtalk{margin-left:0}
+#aloudseg{margin-top:12px} .aloud[aria-pressed="false"]{color:var(--ink-2)} .aloud.on,.again.on{color:var(--primary)}
+.msg .who .again{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-8px 0 -8px 4px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-2);vertical-align:middle;cursor:pointer}
+.msg .who .again:hover{background:var(--inset);color:var(--ink)} .msg .who .again svg{width:18px;height:18px} .newtalk svg{width:18px;height:18px;flex:none}
 .newtalk:not([hidden])+#hv-read .liest:not(.own){margin-left:0}
 .dlg-box .pick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 10px;align-items:center;margin-top:14px;min-height:44px;cursor:pointer}
 .dlg-box .pick input{width:24px;height:24px;margin:0;accent-color:var(--primary)}
@@ -628,7 +632,7 @@ html.tab-hidden *{animation-play-state:paused!important}
   .chat-head{padding:12px 16px}
   .chat-head h2{font-size:18px}
   .chat-state{display:inline-flex}
-  .chat-state+.newtalk{margin-left:0;min-height:44px}
+  .chat-state~.newtalk{margin-left:0;min-height:44px} .chat-state+.aloud{margin-left:0}
   .msgs{padding:16px}
   .msg{max-width:88%}
   .composer{padding:10px 12px;gap:8px}
@@ -1349,6 +1353,26 @@ button.nopen:hover{background:var(--inset)}
   .kid.together .scene-wide{margin:0 auto}
   .kid.together #v-helfer{padding-top:18px}
 }
+/* A child's page on a screen that is wider than high (a tablet on the table): the picture on the left, in the form it has on
+   a phone, and the conversation beside it, as high as the screen. Upright, the one stands above the other. */
+.kid.together.beside main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr);gap:0 24px;align-items:start;box-sizing:border-box;width:100%;max-width:1280px;margin-inline:auto;padding:16px 24px 0}
+.kid.together.beside main>.wrap{max-width:none;margin:0;padding-inline:0;padding-top:0;width:auto;min-width:0}
+.kid.together.beside #v-start{grid-column:1;grid-row:1;display:block}
+.kid.together.beside #v-helfer{grid-column:2;grid-row:1;position:sticky;top:16px;padding-top:0}
+.kid.together.beside .scene-wide{display:none}
+.kid.together.beside .scene-stack{display:block;margin:0 auto}
+.kid.together.beside #v-start .hello h1{font-size:30px}
+.kid.together.beside .chat{min-height:0}
+/* A phone on its side: the conversation alone, so that the field to write in is in reach. The logo leads back. */
+@media (max-height:500px) and (max-width:999px) and (orientation:landscape){
+  html:not(.together) body:has(#v-helfer:not([hidden])){padding-bottom:0!important}
+  html:not(.together) body:has(#v-helfer:not([hidden])) .bottombar,html:not(.together) #v-helfer .back{display:none!important}
+  html:not(.together) #v-helfer{padding-top:10px}
+  html:not(.together) #v-helfer .switcher{margin:0 0 10px}
+  html:not(.together) #v-helfer .chat{min-height:0}
+  html:not(.together) #v-helfer .chat-head{padding-block:8px}
+  html:not(.together) #v-helfer .msgs{padding-block:12px}
+}
 
 /* look D, "Der Bau" */
 html[data-look="d"].fam .scene-wide{container-type:inline-size}
@@ -1547,6 +1571,11 @@ html[data-look="c"].fam .scene-wide.row{--u:calc(100cqw / var(--w,1100))}
           <h2 data-t="look_h"></h2>
           <p data-t="look_p"></p>
           <div class="looks" id="looks" role="group" data-ta="look_h"></div>
+        </div>
+        <div class="card panel" id="aloudcard" hidden>
+          <h2 data-t="fm_aloud"></h2>
+          <p data-t="al_p"></p>
+          <div class="seg" id="aloudseg" role="group" data-ta="fm_aloud"></div>
         </div>
         <div class="card panel">
           <h2 data-t="h_services"></h2>
@@ -2243,6 +2272,16 @@ en: {
 "fm_more": "More",
 "fm_short": "Short, simple answers",
 "fm_short_p": "Three short sentences at most, and one question at a time. {name} gets more by asking.",
+"fm_aloud": "Read answers aloud",
+"fm_aloud_p": "{name} hears each new answer. The loudspeaker in the chat turns the sound off and on.",
+"al_p": "The page reads each new answer of a {Mate} to you. The loudspeaker in the chat turns the sound off and on.",
+"al_quiet": "Turn reading aloud off",
+"al_loud": "Turn reading aloud on",
+"al_again": "Read this aloud",
+"al_stop": "Stop reading",
+"al_novoice": "This device has no voice for your language, so nothing can be read aloud here.",
+"q35": "Can a {Mate} read its answers to me?",
+"a35": "Yes. Turn on “Read answers aloud” under Settings, in a family under Family, for each person. The page then reads each new answer by itself, and nothing else. The loudspeaker at the top of the chat turns the sound off and on, the small one at an answer reads that answer again. The voice comes from your browser. Some browsers send the text to their maker for it.",
 "fm_words": "What {name} may do and what not",
 "fm_words_ph": "For example: help with homework, but do not solve it. No scary stories.",
 "fm_fest_b": "The box holds the switches.",
@@ -2865,6 +2904,16 @@ de: {
 "fm_more": "Mehr",
 "fm_short": "Kurze, einfache Antworten",
 "fm_short_p": "Höchstens drei kurze Sätze und eine Frage auf einmal. Fragt {name} nach, kommt mehr.",
+"fm_aloud": "Antworten vorlesen",
+"fm_aloud_p": "{name} hört jede neue Antwort. Der Lautsprecher im Chat schaltet den Ton aus und ein.",
+"al_p": "Die Seite liest dir jede neue Antwort eines {Mate} vor. Der Lautsprecher im Chat schaltet den Ton aus und ein.",
+"al_quiet": "Vorlesen ausschalten",
+"al_loud": "Vorlesen einschalten",
+"al_again": "Das vorlesen",
+"al_stop": "Aufhören",
+"al_novoice": "Dieses Gerät hat keine Stimme für deine Sprache. Darum kann es hier nichts vorlesen.",
+"q35": "Kann mir ein {Mate} seine Antworten vorlesen?",
+"a35": "Ja. Schalte „Antworten vorlesen“ unter Einstellungen ein, in einer Familie unter Familie, für jeden einzeln. Dann liest die Seite jede neue Antwort von selbst vor, und nichts anderes. Der Lautsprecher oben im Chat schaltet den Ton aus und ein, der kleine an einer Antwort liest sie noch einmal. Die Stimme kommt von deinem Browser. Manche Browser schicken den Text dafür an ihren Hersteller.",
 "fm_words": "Was {name} darf und was nicht",
 "fm_words_ph": "Zum Beispiel: Hilf bei den Hausaufgaben, aber löse sie nicht. Keine Gruselgeschichten.",
 "fm_fest_b": "Die Schalter hält die Box ein.",
@@ -3493,6 +3542,16 @@ fr: {
 "fm_more": "Plus",
 "fm_short": "Réponses courtes et simples",
 "fm_short_p": "Trois phrases courtes au plus, et une question à la fois. Si {name} demande, il y en a plus.",
+"fm_aloud": "Lire les réponses à voix haute",
+"fm_aloud_p": "{name} entend chaque nouvelle réponse. Le haut-parleur dans la conversation coupe et remet le son.",
+"al_p": "La page vous lit chaque nouvelle réponse d'un {Mate}. Le haut-parleur dans la conversation coupe et remet le son.",
+"al_quiet": "Couper la lecture à voix haute",
+"al_loud": "Activer la lecture à voix haute",
+"al_again": "Lire à voix haute",
+"al_stop": "Arrêter la lecture",
+"al_novoice": "Cet appareil n'a pas de voix pour votre langue. Rien ne peut donc être lu ici.",
+"q35": "Un {Mate} peut-il me lire ses réponses ?",
+"a35": "Oui. Activez « Lire les réponses à voix haute » sous Réglages, dans une famille sous Famille, pour chacun. La page lit alors d'elle-même chaque nouvelle réponse, et rien d'autre. Le haut-parleur en haut de la conversation coupe et remet le son, le petit à côté d'une réponse la relit. La voix vient de votre navigateur. Certains navigateurs envoient pour cela le texte à leur éditeur.",
 "fm_words": "Ce que {name} peut faire ou non",
 "fm_words_ph": "Par exemple : aide pour les devoirs, mais ne les fais pas. Pas d'histoires qui font peur.",
 "fm_fest_b": "La box tient les réglages.",
@@ -4115,6 +4174,16 @@ es: {
 "fm_more": "Más",
 "fm_short": "Respuestas cortas y sencillas",
 "fm_short_p": "Tres frases cortas como mucho, y una pregunta cada vez. Si {name} pregunta, hay más.",
+"fm_aloud": "Leer las respuestas en voz alta",
+"fm_aloud_p": "{name} oye cada respuesta nueva. El altavoz del chat apaga y enciende el sonido.",
+"al_p": "La página te lee cada respuesta nueva de un {Mate}. El altavoz del chat apaga y enciende el sonido.",
+"al_quiet": "Desactivar la lectura en voz alta",
+"al_loud": "Activar la lectura en voz alta",
+"al_again": "Leer en voz alta",
+"al_stop": "Dejar de leer",
+"al_novoice": "Este dispositivo no tiene voz para tu idioma. Por eso aquí no se puede leer nada en voz alta.",
+"q35": "¿Puede un {Mate} leerme sus respuestas?",
+"a35": "Sí. Activa «Leer las respuestas en voz alta» en Ajustes, y en una familia en Familia, para cada persona. Entonces la página lee por sí sola cada respuesta nueva, y nada más. El altavoz de arriba en el chat apaga y enciende el sonido, el pequeño junto a una respuesta la lee otra vez. La voz es la de tu navegador. Algunos navegadores envían para ello el texto a su fabricante.",
 "fm_words": "Lo que {name} puede hacer y lo que no",
 "fm_words_ph": "Por ejemplo: ayuda con los deberes, pero no los resuelvas. Nada de historias de miedo.",
 "fm_fest_b": "La caja cumple los ajustes.",
@@ -4599,7 +4668,7 @@ it: {
 "fm_way_p": "Ognuno ha i suoi {Mates}. Tu decidi per ognuno che cosa si può fare.",
 "fm_setup_h": "Prepara la scatola per la famiglia",
 "fm_setup_lead": "Cominciate insieme con l'IA. Ognuno ha la sua entrata con un PIN, e i suoi {Mates}. Tu scegli su che cosa girano e che cosa possono fare. E puoi leggere le conversazioni.",
-"fm_setup_why": "Molti genitori si chiedono come far cominciare bene il proprio figlio con l'IA. Metterlo davanti al computer e dirgli «vai»? Meglio di no. Qui costruisci una specie di recinto della sabbia: i bordi li metti tu, puoi guardarci dentro, e ci si diverte anche. Non è perfetto. È come con i coltelli nel cassetto: mostri a tuo figlio come si usano.",
+"fm_setup_why": "Molti genitori si chiedono come far cominciare bene il proprio figlio con l'IA. Metterlo davanti al computer e dirgli «vai»? Meglio di no. Qui costruisci una specie di sabbiera: i bordi li metti tu, puoi guardarci dentro, e ci si diverte anche. Non è perfetta. È come con i coltelli nel cassetto: mostri a tuo figlio come si usano.",
 "fm_setup_you": "Tu",
 "fm_setup_you_p": "Sei l'admin: decidi tu che cosa si può fare. Il PIN serve anche a te, altrimenti chiunque apre la tua pagina.",
 "fm_setup_other": "La prima persona da aggiungere",
@@ -4737,6 +4806,16 @@ it: {
 "fm_more": "Più",
 "fm_short": "Risposte brevi e semplici",
 "fm_short_p": "Al massimo tre frasi brevi, e una domanda alla volta. Se {name} chiede, c'è di più.",
+"fm_aloud": "Leggere le risposte ad alta voce",
+"fm_aloud_p": "{name} sente ogni nuova risposta. L'altoparlante nella chat spegne e accende l'audio.",
+"al_p": "La pagina ti legge ogni nuova risposta di un {Mate}. L'altoparlante nella chat spegne e accende l'audio.",
+"al_quiet": "Disattiva la lettura ad alta voce",
+"al_loud": "Attiva la lettura ad alta voce",
+"al_again": "Leggi ad alta voce",
+"al_stop": "Smetti di leggere",
+"al_novoice": "Questo dispositivo non ha una voce per la tua lingua. Perciò qui non si può leggere niente ad alta voce.",
+"q35": "Un {Mate} può leggermi le sue risposte?",
+"a35": "Sì. Attiva «Leggere le risposte ad alta voce» in Impostazioni, e in una famiglia in Famiglia, per ognuno. Poi la pagina legge da sola ogni nuova risposta, e nient'altro. L'altoparlante in alto nella chat spegne e accende l'audio, quello piccolo accanto a una risposta la rilegge. La voce è quella del tuo browser. Alcuni browser mandano per questo il testo al loro produttore.",
 "fm_words": "Che cosa può fare {name} e che cosa no",
 "fm_words_ph": "Per esempio: aiuta con i compiti, ma non farli tu. Niente storie di paura.",
 "fm_fest_b": "La scatola rispetta gli interruttori.",
@@ -4883,6 +4962,8 @@ const IC = {
  chip:'<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 2.5V5M12 2.5V5M8 15v2.5M12 15v2.5M2.5 8H5M2.5 12H5M15 8h2.5M15 12h2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
  pic:'<svg viewBox="0 0 22 22" aria-hidden="true"><rect x="2.8" y="4" width="16.4" height="14" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7.6" cy="8.6" r="1.6" fill="currentColor"/><path d="M4 16.2l4.6-4.6 3.2 3.2 2.6-2.6 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  mic:'<svg viewBox="0 0 22 22" aria-hidden="true"><rect x="8" y="2.6" width="6" height="10.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 10.6a6.2 6.2 0 0 0 12.4 0M11 16.8v2.9M7.6 19.7h6.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ loud:'<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3.4 8.4h3.4l4.6-3.9v13l-4.6-3.9H3.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path class="wave" d="M14.3 8.2a4 4 0 0 1 0 5.6M16.8 5.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ quiet:'<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3.4 8.4h3.4l4.6-3.9v13l-4.6-3.9H3.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M14.4 8.6l4.8 4.8M19.2 8.6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  micstop:'<svg viewBox="0 0 22 22" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2" fill="currentColor"/></svg>',
  globe:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.6 10h14.800M10 2.400c2.400 2.200 3.500 4.700 3.500 7.600s-1.100 5.400-3.500 7.600M10 2.400C7.600 4.600 6.500 7.100 6.500 10s1.100 5.400 3.500 7.600" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
 };
@@ -5113,7 +5194,8 @@ function setTitle() { document.title = (view === "helfer" && cur ? disp(cur) : v
 function go(v, hid, push) {
   if (!VIEWS.concat(SIDE, FAM_VIEWS).includes(v) || !mayView(v)) v = "start";
   wasTogether = together(); document.documentElement.classList.toggle("together", wasTogether && (v === "start" || v === "helfer")); if (wasTogether && v === "start") v = "helfer";   // a child's page: the picture and the conversation in one
-  if (v !== "helfer" || (hid && hid !== cur)) micDrop();
+  sides();
+  if (v !== "helfer" || (hid && hid !== cur)) { micDrop(); aloudStop(); }
   if (v !== "wissen" || view !== "wissen") { knowEdit = knowArm = knowErr = ""; knowSay(); sharedArm = sharedErr = ""; sharedSay(); }
   view = v; if (hid) cur = hid;
   $$(".view").forEach(s => { s.hidden = s.id !== "v-" + v && !(wasTogether && v === "helfer" && s.id === "v-start"); });
@@ -5620,14 +5702,14 @@ function renderHelper(reload) {
         <div class="card files" id="pages" hidden></div>
         <div class="card files" id="files"></div>
         <div class="card skills" id="skills" hidden></div></div>
-      <div class="card chat"><div class="chat-head"><span id="hv-face" style="display:contents"></span><h2>${t("chat_h", {name: esc(h.name)})}</h2><span class="chat-state" id="hv-state"></span><button class="btn small newtalk" type="button" id="hv-new" data-act="asknew" title="${esc(t("nt_btn"))}" hidden>${IC.newtalk}<span>${t("nt_btn")}</span></button><div id="hv-read"></div></div>
+      <div class="card chat"><div class="chat-head"><span id="hv-face" style="display:contents"></span><h2>${t("chat_h", {name: esc(h.name)})}</h2><span class="chat-state" id="hv-state"></span><button class="btn small aloud" type="button" id="hv-aloud" data-act="aloud" aria-label="${esc(t("fm_aloud"))}" hidden></button><button class="btn small newtalk" type="button" id="hv-new" data-act="asknew" title="${esc(t("nt_btn"))}" hidden>${IC.newtalk}<span>${t("nt_btn")}</span></button><div id="hv-read"></div></div>
         <div class="msgs" id="msgs" aria-live="polite"></div>
         <form class="composer" id="composer"><div class="tray" id="tray" hidden></div><input type="file" id="pick" accept="image/*" multiple hidden aria-label="${esc(t("pic_add"))}">
           <button class="btn addpic" type="button" data-act="pick" aria-label="${esc(t("pic_add"))}" title="${esc(t("pic_add"))}">${IC.pic}</button><textarea id="say" rows="1" aria-label="${esc(t("say_ph", {name: h.name}))}" placeholder="${esc(t("say_ph", {name: h.name}))}"></textarea>
           <button class="btn mic" type="button" id="mic" data-act="mic" aria-pressed="false" aria-label="${esc(t("mic_start"))}" title="${esc(t("mic_start"))}"${micCan() ? "" : " hidden"}>${IC.mic}</button>
           <button class="btn primary" type="submit">${t("send")}</button>
           <p class="saynote" id="saynote" role="status" hidden></p></form></div></div>`;
-    micDrop(); SENT = null;
+    micDrop(); aloudStop(); SENT = null;
     if (PICS.n !== cur) PICS = {n: cur, list: [], err: ""};
     setTitle(); paintPics(); fitChat();
   }
@@ -6036,9 +6118,9 @@ function msgsHTML(n, talk, sent) {
   // sign, and an older open message the plain sentence.
   const waits = m => m === newest && st === "work" ? `<span class="sr">${t("works_on", {name})}</span><div class="txt" aria-live="off">${BUSY}<div data-run></div></div>${haltBtn(n)}`
     : `<div class="txt">${m !== newest ? waitLine(a, name) : st === "wait" ? noFreeHTML(a, name) : waitLine(a, name)}</div>`;
-  const answer = m => { const body = String(m.a || "").trim(), q = String(m.ask || "").trim(), mark = q && m.id === asked, text = plainPics(mark ? body : [body, q].filter(Boolean).join("\n\n"), m.shows);
+  const loud = aloudOn(), answer = m => { const body = String(m.a || "").trim(), q = String(m.ask || "").trim(), mark = q && m.id === asked, text = plainPics(mark ? body : [body, q].filter(Boolean).join("\n\n"), m.shows);
     const back = m.from && !m.re && m.from !== "box";   // this answer went to the Mate that asked
-    return `<div class="msg them${back ? " aside" : ""}"><span class="who">${back ? `${IC.vine}${name} → ${esc(whose(m.from))} (${t("answer")})` : name}</span>${text || !mark ? byMate("txt", text) : ""}${picsHTML(n, m.shows)}` +
+    return `<div class="msg them${back ? " aside" : ""}"><span class="who">${back ? `${IC.vine}${name} → ${esc(whose(m.from))} (${t("answer")})` : name}${!back && loud ? `<button type="button" class="again" data-act="again" data-id="${esc(m.id)}">${IC.loud}</button>` : ""}</span>${text || !mark ? byMate("txt", text) : ""}${picsHTML(n, m.shows)}` +
       (mark ? `<div class="ask" id="ask-open" tabindex="-1"><span class="ask-l">${icon("need")}${askWord(n)}</span>${byMate("ask-q", q)}</div>` : "") + `</div>`; };
   const said = m => { const q = String(m.q || "").trim(); return famSaid(m) ? `<div class="txt">${famSaid(m)}</div>` : m.from ? byMate("txt", q) : (q || !m.pics ? `<div class="txt">${esc(q)}</div>` : "") + picsHTML(n, m.pics); };
   // where each of its own notes stands: before everything (-1), between message i and its answer (i), after that answer (i + .5)
@@ -6088,7 +6170,7 @@ function paintTalk(n, bottom) {
     }
     if (filled && (bottom || near)) el.scrollTop = el.scrollHeight;
   }
-  paintBusy(); paintNew(n); if (PICS.list.length) paintPics();   // its model may be another one now
+  paintBusy(); paintNew(n); aloudPaint(); if (PICS.list.length) paintPics();   // its model may be another one now
   if (bottom || (changed && near)) toNewest(el, bottom);
   return changed;
 }
@@ -6100,7 +6182,7 @@ async function loadTalk(bottom) {
   if (n !== cur || !$("#msgs")) return;
   if (SENT && SENT.n === n && SENT.id && r.talk.some(m => m.id === SENT.id)) SENT = null;   // the box lists the message now
   LIVE = {n, mate: r.mate || null, talk: r.talk, sent: r.sent || []};
-  paintTalk(n, bottom);
+  paintTalk(n, bottom); aloudHear(n);
   const a = S.agents.find(x => x.name === n), q = x => (x && x.question ? x.question.id : "");
   if (bottom && $("#ask-open")) markAsk();
   // the helper's state or its question changed: the rest of the page follows at once (asked at most every two seconds)
@@ -6164,8 +6246,9 @@ setInterval(async () => {
 function fitChat() {
   const c = $("#v-helfer .chat"), box = $("#v-helfer .hview"); if (!c || !box || view !== "helfer") return;
   const el = $("#msgs"), near = el && nearEnd(el), bar = $("#nav-bottom"), full = window.innerHeight;
-  const top = box.getBoundingClientRect().top + window.scrollY, low = bar && bar.offsetHeight ? bar.offsetHeight : 0;
-  const h = Math.round(Math.min(900, Math.max(full - top - low - 16, Math.min(360, full - 24))));
+  const side = document.documentElement.classList.contains("beside");   // beside the picture it begins where the picture's side begins, and stays in sight
+  const top = (side ? $("#v-start") : box).getBoundingClientRect().top + window.scrollY, low = bar && bar.offsetHeight ? bar.offsetHeight : 0;
+  const h = Math.round(Math.min(900, Math.max(full - top - low - (full < 500 ? 8 : 16), Math.min(full < 500 ? 190 : 360, full - 24))));
   if (c.style.getPropertyValue("--chat-h") !== h + "px") { c.style.setProperty("--chat-h", h + "px"); if (near) el.scrollTop = el.scrollHeight; }
 }
 // A phone's keyboard must not cover the field. The browser brings a field it focuses into sight; where it tells the
@@ -6291,7 +6374,7 @@ async function say(n) {
   if (MIC) { if (!MIC.send) MIC.send = () => say(n); return micStop(); }   // the last words first, then this again
   if (picWork) await picJob;   // a picture that was just chosen goes along
   const i = $("#say"), text = (i ? i.value : "").trim(), pics = PICS.n === n ? PICS.list : []; if (!text && !pics.length || !n || cur !== n) return;
-  i.value = ""; fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
+  aloudStop(); i.value = ""; fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
   const sent = SENT = {n, text, pics: pics.length ? pics : undefined, id: ""}, takes = x => x && !["pause", "limit", "wait"].includes(stateOf(x)) && !(S.update && S.update.running);
   [S.agents.find(x => x.name === n), LIVE.n === n ? LIVE.mate : null].forEach(x => { if (!x) return; x.question = null; if (takes(x)) { x.state = "work"; x.hold = null; } });
   paintTalk(n, true); renderHelper(false); renderStart();
@@ -6329,6 +6412,7 @@ const MIC_QUIET = 120000, MIC_WAIT = 1500;   // ms
 const micLasting = () => !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 function micStart() {
   const box = $("#say"); if (!box || !micClass() || MIC) return;
+  aloudStop();   // it would hear the page
   let told = micTold; try { told = told || localStorage.getItem("den-mic-told") === "1"; } catch (e) {}
   // base: the text the words follow; seen: the browser's results so far in this stretch; from: the first one that counts
   const m = MIC = {rec: null, base: box.value, from: 0, seen: 0, err: "", first: !told, over: false, send: null, words: false, last: Date.now(), n: 0, quick: 0};
@@ -6374,7 +6458,7 @@ function micDone(m) {
   const fine = !m.err || m.err === "aborted" || (m.err === "no-speech" && m.words) || (m.n > 1 && key[m.err] === "mic_err_denied");
   if (!fine) micNote(t(key[m.err] || "mic_err_other"), true);
   else micNote(m.first ? t("mic_truth") : "");
-  if (m.send) m.send();
+  if (m.send) m.send(); else aloudLater();
 }
 // The person ends it. The browser still gives the last words (stop); one that never says it has ended is not waited for.
 function micStop() { const m = MIC; if (!m || m.over) return; m.over = true;
@@ -6385,6 +6469,91 @@ function micDrop() { const m = MIC; if (!m) return; m.over = true; m.err = ""; t
 // The person types while the page listens: their text stands, and what is said from the next sentence on follows it.
 function micTyped() { const m = MIC, box = $("#say"); if (m && box) { m.base = box.value; m.from = m.seen; } }
 function micToggle() { if (MIC) micStop(); else micStart(); }
+// ---------- answers read aloud (ticket 42, DEC 176) ----------
+// The page reads each new answer of the open conversation out, by itself: only what a Mate answered to this person. In a family
+// the admin sets it for each person (its frame: `aloud`), else it is a setting of the box. Where it is off the chat shows
+// nothing of it. Where it is on, the button at the head makes it quiet on this device, and each answer has a small one that
+// reads it again. The voice is the browser's own, in the page's language; the box makes no sound and sends none.
+// A browser lets a page speak only once somebody has tapped it: iPhones say nothing before, Chrome refuses. So the first tap
+// opens the voice with a word nobody hears, and what came before it waits for it.
+// ALOUD. known: by Mate, the answers this page has seen; now: what is being read; later: what waits (a tap, the microphone)
+const ALOUD_PART = 180;   // letters in one piece: Chrome's voices from Google were seen to stop after a quarter of a minute
+let ALOUD = {known: {}, now: null, later: null, open: false, told: false, quiet: {}};
+const voiceBox = () => window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
+const aloudOn = () => !!(S && voiceBox() && (fam() ? S.me.aloud : S.settings.aloud));
+const aloudKey = () => "den-quiet" + (fam() ? "-" + S.me.who : "");
+function aloudQuiet() { const k = aloudKey(); if (k in ALOUD.quiet) return ALOUD.quiet[k]; try { return localStorage.getItem(k) === "1"; } catch (e) { return false; } }
+// The words of an answer as a person would read them out: no signs of Markdown, no code, no address, no path, no emoji.
+const aloudText = src => mdPlain(String(src || "").replace(/^\s*(```|~~~)[\s\S]*?(\n\s*\1|$(?![\s\S]))/gm, "\n")).replace(/https?:\/\/\S+|\bwww\.\S+|(^|[\s(])(?:\/m|work|talk|guidance)\/\S+/g, "$1 ")
+  .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu, " ").replace(/^\s*- /gm, "").replace(/\(\s*\)/g, " ").replace(/[ \t]+/g, " ").replace(/ +([.,;:!?])/g, "$1");
+function aloudParts(text, lang) {   // sentences, together as long as they fit into one piece; a new line is a new piece
+  const out = [];
+  for (const line of text.split("\n").map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x))) {
+    let part = "";
+    for (let s of window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(lang || undefined, {granularity: "sentence"}).segment(line)].map(x => x.segment) : [line]) {
+      if (part && (part + s).length > ALOUD_PART) { out.push(part.trim()); part = ""; }
+      while (s.length > ALOUD_PART) { const i = Math.max(s.lastIndexOf(", ", ALOUD_PART) + 1, s.lastIndexOf(" ", ALOUD_PART) > 60 && s.lastIndexOf(", ", ALOUD_PART) < 60 ? s.lastIndexOf(" ", ALOUD_PART) : 0) || ALOUD_PART; out.push(s.slice(0, i).trim()); s = s.slice(i); }
+      part += s;
+    }
+    if (part.trim()) out.push(part.trim());
+  }
+  return out;
+}
+const aloudOf = m => ({id: m.id, text: plainPics([m.a, m.ask].map(x => String(x || "").trim()).filter(Boolean).join("\n\n"), m.shows)});
+// Read these answers. `on`: behind what is being read just now; else in its place.
+function aloudSay(n, list, on) {
+  const v = voiceBox(), lang = MIC_LANG[String(S.settings.language || "").toLowerCase()]; if (!v) return;
+  const voices = lang ? v.getVoices() : [];
+  if (voices.length && !voices.some(x => x.lang.slice(0, 2).toLowerCase() === lang.slice(0, 2))) { if (!ALOUD.told) micNote(t("al_novoice"), true); ALOUD.told = true; return; }
+  const was = v.speaking || v.pending; if (!on || !ALOUD.now) { aloudStop(); ALOUD.now = {n, id: "", left: 0, all: []}; }
+  const run = ALOUD.now, add = list.flatMap(x => aloudParts(aloudText(x.text), lang).map(p => { const u = new SpeechSynthesisUtterance(p); if (lang) u.lang = lang;
+    u.onstart = () => { if (ALOUD.now === run && run.id !== x.id) { run.id = x.id; aloudPaint(); } };
+    u.onend = () => aloudPast(run);
+    u.onerror = ev => { if (ALOUD.now !== run) return; if (ev.error === "not-allowed") { ALOUD.now = null; ALOUD.open = false; ALOUD.later = {n, list}; aloudPaint(); } else aloudPast(run); };
+    return u; }));
+  run.left += add.length; run.all.push(...add);   // kept here: a browser forgets one that nobody holds, and never says that it ended
+  if (!run.left) { ALOUD.now = null; return aloudPaint(); }
+  if (!run.id) run.id = list[0].id;
+  const go = () => { if (ALOUD.now === run) add.forEach(u => v.speak(u)); };
+  if (was && !on) setTimeout(go, 60); else go();   // some browsers swallow what is said in the same breath as the stop
+  aloudPaint();
+}
+function aloudPast(run) { if (ALOUD.now === run && --run.left <= 0) { ALOUD.now = null; aloudPaint(); } }
+function aloudStop() { const v = voiceBox(); ALOUD.now = ALOUD.later = null; if (v && (v.speaking || v.pending)) v.cancel(); aloudPaint(); }
+// What waited: for the first tap, or for the microphone to be free.
+function aloudLater() { const l = ALOUD.later; if (!l || !ALOUD.open || MIC) return; ALOUD.later = null; if (view === "helfer" && cur === l.n && aloudOn() && !aloudQuiet()) aloudSay(l.n, l.list); }
+// The box has told the conversation again: what is new in it? The first look at a Mate reads nothing: that stood there before.
+function aloudHear(n) {
+  const known = ALOUD.known[n], done = LIVE.talk.filter(m => m.a != null); ALOUD.known[n] = new Set(done.map(m => m.id));
+  const list = !known || !aloudOn() || aloudQuiet() ? [] : done.filter(m => !known.has(m.id) && !m.from && !famOther(m, n)).map(aloudOf);
+  if (!list.length) return;
+  if (!ALOUD.open || MIC) ALOUD.later = {n, list: (ALOUD.later && ALOUD.later.n === n ? ALOUD.later.list : []).concat(list)};
+  else aloudSay(n, list, true);
+}
+function aloudPaint() {
+  const b = $("#hv-aloud"), run = ALOUD.now, quiet = aloudQuiet_(); if (b) {
+    b.hidden = !aloudOn(); b.setAttribute("aria-pressed", String(!quiet)); b.classList.toggle("on", !!run); b.title = t(quiet ? "al_loud" : "al_quiet"); setHTML(b, quiet ? IC.quiet : IC.loud); }
+  $$("#msgs .again").forEach(e => { const on = !!run && run.id === e.dataset.id; if (e.classList.contains("on") === on && e._l === LANG) return; e._l = LANG; e.classList.toggle("on", on); e.title = t(on ? "al_stop" : "al_again"); e.setAttribute("aria-label", e.title); });
+}
+const aloudQuiet_ = () => !!S && aloudQuiet();
+function aloudTurn() { const q = !aloudQuiet(); ALOUD.quiet[aloudKey()] = q; keep(aloudKey(), q ? "1" : "0"); if (q) aloudStop(); aloudPaint(); }
+function aloudAgain(e) {
+  if (ALOUD.now && ALOUD.now.id === e.dataset.id) return aloudStop();
+  const m = LIVE.n === cur && LIVE.talk.find(x => x.id === e.dataset.id); if (m) aloudSay(cur, [aloudOf(m)]);
+}
+function aloudOpen() {
+  const v = voiceBox(); if (ALOUD.open || !v || !aloudOn()) return;
+  ALOUD.open = true; if (ALOUD.later) return aloudLater();
+  const u = new SpeechSynthesisUtterance(" "); u.volume = 0; v.speak(u);
+}
+["click", "keydown"].forEach(k => document.addEventListener(k, aloudOpen, true));
+window.addEventListener("pagehide", aloudStop);
+// A box with one person has it among its settings.
+function renderAloud() {
+  const c = $("#aloudcard"); if (!c) return; c.hidden = fam(); if (fam()) return;
+  setHTML($("#aloudseg"), [[false, t("fm_no")], [true, t("fm_yes")]].map(([v, w]) => `<button type="button" data-act="aloudset" data-v="${v}" aria-pressed="${!!S.settings.aloud === v}">${esc(w)}</button>`).join(""));
+}
+async function aloudSet(e) { S.settings.aloud = e.dataset.v === "true"; renderAloud(); if (!S.settings.aloud) aloudStop(); await api("/api/settings", {aloud: S.settings.aloud}); await refresh(); $(`#aloudseg [data-v="${S.settings.aloud}"]`)?.focus(); }
 // The person stops the run that is going. The box answers when it has ended; its answer is then in the conversation.
 async function halt(b) {
   const n = b.dataset.halt, word = b.querySelector("span"); b.disabled = true; word.textContent = t("halting");
@@ -6630,7 +6799,7 @@ function renderHelp() {
     part(t("ht_d_h"), P(t("ht_d_1"))) +
     part(t("ht_e_h", {n}), P(t("ht_e_1", {n}))) +
     part(t("ht_f_h"), P(t("ht_f_1", {where: t("gv_h")})), `<p><a class="btn small" href="?view=flurfunk" data-go="flurfunk">${IC.vine}${t("gv_h")}</a></p>`) + "</div></div>";
-  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 33, 3, 4, 32, 11]) + qa([10, 5, 6, 7, 8, 34]) + learn + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
+  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 35, 33, 3, 4, 32, 11]) + qa([10, 5, 6, 7, 8, 34]) + learn + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
     Object.keys(says).map(s => `<li><span class="state s-${s}">${icon(s)}${word[s]}</span><span class="d">${says[s]}</span></li>`).join("") + "</ul></div>" +
     `<div class="card panel wide" id="rep"><h2>${t("rep_h")}</h2><p>${t("rep_p")}</p>
       <div class="row"><button class="btn primary" type="button" data-act="report">${t("rep_btn")}</button><span id="rep-st" class="muted" role="status"></span></div>
@@ -6762,7 +6931,7 @@ function showLookDialog() {
   d.querySelector("[data-act]").focus();
 }
 function renderAll() {
-  famTurn(); if (boss()) { renderHarnesses(); renderUpdate(); renderBox(); renderNetwork(); renderKeys(); } renderCosts(); renderStart();
+  famTurn(); renderAloud(); if (boss()) { renderHarnesses(); renderUpdate(); renderBox(); renderNetwork(); renderKeys(); } renderCosts(); renderStart();
   if (view === "helfer") { renderHelper(false); loadTalk(false); loadPages(); if (runsIt(cur)) loadSkills(); }
   if (helpFor !== helpKey()) renderHelp();   // the help lists the skills of the box as the box names them
   // the notes are read again when the box says the file changed (a Mate noted something), never while one is open
@@ -6802,7 +6971,7 @@ const ACTS = {
   lang: showLangDialog, langclose: closeDialog, lookskip: closeDialog, langother: () => setLang($("#langother").value),
   keys: saveKeys, capless: () => capStep(-1), capmore: () => capStep(1), update: updateNow, boxlook: boxLook, boxgo: () => boxGo(false), boxanyway: () => boxGo(true), boxcancel: () => { boxAsk = null; renderBox(); }, pw: savePw, files: showFiles, report: copyReport,
   toask: toAsk, mic: micToggle, pick: () => $("#pick").click(), picoff: picOff, picopen: picOpen,
-  asknew: askNew, newgo: newTalk,
+  asknew: askNew, newgo: newTalk, aloud: aloudTurn, again: aloudAgain, aloudset: aloudSet,
   retire: retireMate, bringback: bringBack, askdelete: askDelete, delgo: deleteMate, delcancel: closeDialog,
   knowedit: e => knowOpen(e, false), knowarm: e => knowOpen(e, true), knowsave: knowSave, knowgo: knowGo, knowcancel: knowClose,
   tolearn: toLearn, totalk: () => helpPart("#help-talk"), clip: turnClip, sharedarm: sharedOpen, sharedgo: sharedGo, sharedcancel: sharedClose, websearch: setWebsearch,
@@ -6940,7 +7109,7 @@ function famTurn() {
   if (S && (view === "start" || view === "helfer" || !mayView(view))) go(mayView(view) ? view : "start", null, false);
 }
 function forgetAll() {
-  S = FAM = KNOWN = SHARED = VINE = FEW = SK = SENT = null; PICS = {n: "", list: [], err: ""}; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: []}; POST.clear(); stateShown = stateAsked + 1;
+  S = FAM = KNOWN = SHARED = VINE = FEW = SK = SENT = null; PICS = {n: "", list: [], err: ""}; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: []}; POST.clear(); stateShown = stateAsked + 1; ALOUD.known = {}; ALOUD.now = ALOUD.later = null;
   Object.assign(FV, {who: "", add: false, draft: null, all: false}); Object.assign(FK, {who: "", open: "", mode: "", err: "", level: "mine"});
   ["#chips", "#scene-wide", "#scene-stack", "#hlist", "#retired", "#steps", "#v-helfer", "#v-familie", "#v-tuer", "#know", "#know3", "#shared", "#vine", "#keys", "#harnesses", "#versions", "#ts", "#fam-wish", "#fam-me", "#costline", "#langname", "#rep-text"].forEach(q => { const e = $(q); if (e) { e.innerHTML = ""; e._h = null; e.value = ""; } });
   famTurn();
@@ -7002,7 +7171,7 @@ async function showWho(said) {
   const was = !!S; whoAt = true; WHO = r.persons; whoPick = r.persons.length === 1 ? r.persons[0].who : ""; whoPin = ""; whoUntil = 0; whoBusy = whoBad = false;
   whoSays = said || (was ? t("fm_out_now") : "");
   if ($(".dlg")) dropDialog();
-  micDrop(); forgetAll(); document.documentElement.classList.add("atdoor"); $("#src").href = SOURCE; $("#who").hidden = false; renderWho();
+  micDrop(); aloudStop(); forgetAll(); document.documentElement.classList.add("atdoor"); $("#src").href = SOURCE; $("#who").hidden = false; renderWho();
   const h = $("#who h1"); if (h) h.focus({preventScroll: true});
 }
 function hideWho() { if (!whoAt) return; whoAt = false; whoPin = ""; WHO = null; $("#who").hidden = true; $("#who").innerHTML = ""; $("#who")._h = null; document.documentElement.classList.remove("atdoor"); }
@@ -7094,13 +7263,34 @@ function famScene() {
   [["#scene-wide", L.wide], ["#scene-stack", L.stack]].forEach(([q, draw]) => {
     const el = $(q), p = draw(B, o); if (setHTML(el, p.html)) el.style.aspectRatio = p.ratio;
     el.classList.toggle("tight", !!p.tight); el.classList.toggle("row", !!p.row); if (p.row) el.style.setProperty("--w", p.row);
-    const [w, h] = p.ratio.split("/").map(Number); el.style.maxWidth = q === "#scene-wide" && together() ? Math.max(560, Math.round(window.innerHeight * .46 * w / h)) + "px" : "";   // the conversation under it stays in sight el.setAttribute("aria-label", t("fm_scene"));
+    const [w, h] = p.ratio.split("/").map(Number); el.style.maxWidth = !together() ? "" : q === "#scene-wide" ? Math.max(560, Math.round(window.innerHeight * .46 * w / h)) + "px"   // the conversation under it stays in sight
+      : Math.round(Math.min(480, Math.max(260, (window.innerHeight - el.getBoundingClientRect().top - window.scrollY - 16) * w / h))) + "px";   // beside the conversation: all of it in sight, where that does not make it tiny
+    el.setAttribute("aria-label", t("fm_scene"));
     el._way = (i, j) => { const a = S.agents[i], b = S.agents[j]; return p.way(a ? a.name : "", b ? b.name : ""); };
   });
 }
 function together() { return kid() && window.innerWidth >= 700; }   // a child sees its burrow and the conversation on one page, where there is room for both
-let wasTogether = false;
-window.addEventListener("resize", () => { if (kid()) famScene(); if (kid() && together() !== wasTogether) go(view === "helfer" && !together() ? "start" : view, null, false); });
+let wasTogether = false, sideW = 0, sideH = 0;
+// Side by side where the screen is wider than high. A keyboard that takes a part of the page's height does not turn the screen:
+// while somebody writes, the width stays and the page is lower than before, all stays where it is. True: a keyboard is there.
+function sides() {
+  const c = document.documentElement.classList, w = window.innerWidth, h = window.innerHeight;
+  if (w === sideW && h < sideH && document.activeElement === $("#say") && c.contains("together")) return true;
+  sideW = w; sideH = h; c.toggle("beside", c.contains("together") && w > h);
+  // On such a page a keyboard on the glass makes the page lower where the browser knows how (Android), so the conversation ends above it.
+  const m = $('meta[name="viewport"]'), v = "width=device-width, initial-scale=1" + (c.contains("together") ? ", interactive-widget=resizes-content" : ""); if (m && m.content !== v) m.content = v;
+  return false;
+}
+let viewAlone = "start";   // what a child looked at before a turn put the picture and the conversation on one page: there a turn back leads
+window.addEventListener("resize", () => {
+  if (!kid()) return;
+  let keys = false; if (together() !== wasTogether) {
+    if (together()) viewAlone = view === "helfer" ? "helfer" : "start"; else if ($("#say") && ($("#say").value || document.activeElement === $("#say"))) viewAlone = "helfer";   // it writes just now
+    go(view === "helfer" && !together() ? viewAlone : view, null, false); } else keys = sides();
+  if (!keys || !document.documentElement.classList.contains("beside")) famScene();   // the picture beside the conversation does not shrink for a keyboard
+  fitChat(); keepSay();
+});
+if (window.ResizeObserver) new ResizeObserver(() => { if (kid() && together()) fitChat(); }).observe($("#v-start"));   // what stands above the conversation has grown or shrunk
 
 // ---------- the start page ----------
 const putText = (sel, text) => { const e = $(sel); if (e && e.textContent !== text) e.textContent = text; };
@@ -7244,6 +7434,7 @@ function renderFamilie(force) {
       ${house || own ? "" : rz(t("fm_new"), segOf("new", typeof p.new === "number" ? "n" : p.new, [["no", t("fm_no")], ["ask", t("fm_new_ask", {name: p.name})], ["n", t("fm_new_n", {n: typeof p.new === "number" ? p.new : 3})]], t("fm_new")) + (typeof p.new === "number" ? `<div class="step"><button class="btn" type="button" data-fstep="new" data-d="-1" aria-label="${esc(t("fm_less"))}"${p.new <= 1 ? " disabled" : ""}>−</button><span aria-live="polite">${nMates(p.new)}</span><button class="btn" type="button" data-fstep="new" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>` : ""))}
       ${house || own ? "" : rz(t("fm_day_h"), `<div class="step"><button class="btn" type="button" data-fstep="messages" data-d="-1" aria-label="${esc(t("fm_less"))}"${day === 0 ? " disabled" : ""}>−</button><span aria-live="polite">${day ? t("fm_msgs", {n: day}) : t("fm_msgs_0")}</span><button class="btn" type="button" data-fstep="messages" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>${p.used != null ? `<small>${t("fm_used", {n: p.used})}</small>` : ""}`)}
       ${house ? "" : rz(t("fm_short"), segOf("short", p.short, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_short")) + (p.short ? `<small>${esc(t("fm_short_p", {name: p.name}))}</small>` : ""))}
+      ${house ? "" : rz(t("fm_aloud"), segOf("aloud", p.aloud, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_aloud")) + (p.aloud ? `<small>${esc(t("fm_aloud_p", {name: p.name}))}</small>` : ""))}
       ${house || own ? "" : rz(`<label for="fv-words">${esc(t("fm_words", {name: p.name}))}</label>`, `<textarea id="fv-words" rows="4" maxlength="4000" placeholder="${esc(t("fm_words_ph"))}">${esc(FV.draft != null ? FV.draft : p.words || "")}</textarea><div class="row"><button class="btn small" type="button" data-act="famwords">${t("save")}</button></div>`, " up")}
       ${house || own ? "" : `<div class="fest"><b>${t("fm_fest_b")}</b> ${esc(t("fm_fest", {name: p.name}))} ${t("fm_words_1")}</div>`}
       ${rz(t("fm_name"), `<div class="row nm"><input id="fv-rename" type="text" maxlength="40" value="${N}" aria-label="${esc(t("fm_name"))}"><button class="btn small" type="button" data-act="famname">${t("save")}</button></div>${own || house ? "" : `<div class="kindrow">${segOf("kind", p.kind, [["adult", t("fm_adult")], ["child", t("fm_child")]], t("fm_kind"))}</div>`}`, " up")}
@@ -7473,7 +7664,7 @@ document.addEventListener("click", ev => {
   if ((e = q("[data-door]"))) pickDoor(e.dataset.door);
   else if ((e = q("[data-digit]"))) pinKey(e.dataset.digit);
   else if ((e = q("[data-person]"))) famPick(e.dataset.person);
-  else if ((e = q("[data-fset]"))) { const k = e.dataset.fset, v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") famSet({[k]: k === "internet" || k === "short" ? v === "true" : k === "new" && v === "n" ? 3 : v}); }
+  else if ((e = q("[data-fset]"))) { const k = e.dataset.fset, v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") famSet({[k]: k === "internet" || k === "short" || k === "aloud" ? v === "true" : k === "new" && v === "n" ? 3 : v}); }
   else if ((e = q("[data-fstep]"))) famStep(e);
   else if ((e = q("[data-fmodel]"))) famModel(e.dataset.fmodel);
   else if ((e = q("[data-door-to]"))) { if (e.getAttribute("aria-pressed") !== "true") doorSet({door: e.dataset.doorTo}); }
