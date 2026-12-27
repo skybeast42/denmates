@@ -37,6 +37,13 @@ if (a < 0 || b < 0) { console.log("text table not found in the page"); process.e
 const block = page.slice(a, b) + "module.exports = {D, LANGS, NAMES};";
 const m = {exports: {}}; new Function("module", "$", block)(m, () => ({}));
 const D = m.exports.D, NAMES = m.exports.NAMES, ALL = ["de", "fr", "it", "en", "es"];
+// a key written twice in one language: the later one takes the place of the first without a word (ticket 39, "new_h")
+const twice = [];
+for (const l of ALL) {
+  const from = block.indexOf("\n" + l + ": {"), ends = ALL.map(x => block.indexOf("\n" + x + ": {")).filter(i => i > from), had = new Set();
+  if (from < 0) { console.log("the texts of " + l + " were not found"); process.exit(1); }
+  for (const x of block.slice(from, ends.length ? Math.min(...ends) : undefined).matchAll(/"((?:[^"\\]|\\.)*)"(\s*:)?/g)) if (x[2]) { if (had.has(x[1])) twice.push(l + " " + x[1]); had.add(x[1]); }
+}
 const used = new Set();
 for (const r of [/\bt\("((?:[^"\\]|\\.)*)"\s*[,)]/g, /\bt\('((?:[^'\\]|\\.)*)'\s*[,)]/g, /data-t[at]?="([^"]*)"/g]) for (const x of page.matchAll(r)) used.add(x[1]);
 // keys the page puts together while it runs, and the sentences the server sends
@@ -81,6 +88,7 @@ for (let i = 1; i <= WIT_N; i++) used.add("gv_wit_" + i);
 Object.values(NAMES).forEach(k => used.add(k));
 let bad = 0;
 const say = (...x) => { console.log(...x); bad++; };
+twice.forEach(x => say("a text has two entries, and the later one hides the first:", x));
 const CHOICE = m.exports.LANGS.map(x => x[0]).join(), WANTED = "Deutsch,Français,Italiano,English,Español,Nederlands";
 if (CHOICE !== WANTED) say("the languages stand in another order than " + WANTED + ":", CHOICE);
 if (Object.keys(D).sort().join() !== ALL.slice().sort().join()) say("the text table holds other languages than", ALL.join(), Object.keys(D).join());

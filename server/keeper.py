@@ -3,18 +3,19 @@
 """The keeper: the one part of the box that stays root (ticket 29). Standard library only.
 
 The box's server runs as the user den and cannot start a program as somebody else. It asks the keeper, which can do
-five things and nothing else:
+six things and nothing else:
   way      say how a run is kept to its Mate's folder on this computer ("" when no way holds: then no run starts)
   person   make a person's user, p0 to p99, with its home, its folder in DENMATES and the one for its Mates' door
   move     give a Mate that lies right in DENMATES, or the archive there, to a person
   net      let that user reach the internet, or only this computer itself
   run      start one of the PROGRAMS as that user in the folder of one of its Mates, and end it with everything it started
+  renew    get the newest version of Denmates, or let the box start again with it (server/renew.py; ticket 40)
 usage: python3 -I keeper.py <DENMATES in the box>          (image/entrypoint.sh starts it)
 
 It listens on a socket that only den may open, and asks the system who is calling. A request is one JSON object behind
 its length in four bytes, the answer one JSON object per line. Every value is held against a pattern, nothing goes to a
 shell, and nothing of a request is ever printed: it may hold a sign-in. In a box with one person nobody asks it
-anything, and it does nothing.
+anything but the last, and it does nothing else.
 """
 import ctypes, fcntl, json, os, pwd, re, select, shutil, signal, socket, stat, struct, subprocess, sys, time
 
@@ -519,6 +520,22 @@ def ask_run(req, fds, conn):
     return {"code": code}
 
 
+def ask_renew(req, conn):
+    """Bring the box up to date: `step` is fetch or switch. It takes a while, so a program of its own does it, and the keeper
+    goes on with the runs meanwhile. Whoever asks says nothing of what is fetched, nor from where."""
+    step = value(req, "step", "fetch|switch")
+    if os.fork():
+        return
+    try:
+        env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", **({"DEN_RELEASES": os.environ["DEN_RELEASES"]} if os.environ.get("DEN_RELEASES") else {})}
+        r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "renew.py"), step], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=1200)
+        tell(conn, json.loads(r.stdout.splitlines()[-1]))
+    except Exception as e:
+        tell(conn, {"error": type(e).__name__})
+    finally:
+        os._exit(0)
+
+
 def tell(conn, said):
     try:
         conn.sendall(json.dumps(said).encode() + b"\n")
@@ -541,6 +558,8 @@ def answer(conn):
                 break
             data += part
         req = json.loads(data)
+        if req.get("do") == "renew":
+            return ask_renew(req, conn)
         mode = os.stat(ROOT).st_mode & 0o7777
         if not mode & 0o001:         # the persons' users have to get through DENMATES to their own folder; that does not let them list it
             try:

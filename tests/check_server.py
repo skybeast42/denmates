@@ -172,7 +172,7 @@ first = den.post_message(helper, "Erste Nachricht")
 late = {}
 
 
-def works(harness, prompt, cwd, agent="test", session=None, extra_env=None, booked=0.0, model=None, on_step=None, done=None):
+def works(harness, prompt, cwd, agent="test", session=None, extra_env=None, booked=0.0, model=None, on_step=None, done=None, pictures=()):
     late["id"] = den.post_message(Path(cwd), "Zweite Nachricht, waehrend der Mate arbeitet")   # the person writes again
     late.setdefault("all", []).append(late["id"] + ".md")
     return {"ok": late.get("ok", True), "text": "I answered the message and committed.", "usd": 0.0, "secs": 1, "run": "x", "session_id": "s",
@@ -1245,6 +1245,28 @@ ok("\nNew entries:\n" + line("", "Wir essen sonntags bei Oma.") in news and "no 
    "a Mate that goes on with its conversation is handed the person's note as a new entry; a fresh start is told that an entry without a name is the person's own word")
 ok(all(f'"{k}"' in page_text for k in ("know_add", "know_add_ph", "know_same")) and '{add: text}' in page_text, "the page has the field's name, the button's word and the sentence for a note that is already there, and sends the note's words alone")
 den.run_program = no_program
+
+
+print("\nTicket 41: a subscription that is used up for now")
+VIBE_SAYS = "Your plan's monthly included Vibe usage is used up · resets 2027-01-01 00:00 UTC. Enable pay-as-you-go to keep going."
+soon = time.time() + 7200
+event = lambda status, at: json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": status, "resetsAt": at, "rateLimitType": "five_hour"}})
+real_time, time.time = time.time, lambda: 1798340000.0     # 2026-12-27, 02:53 UTC
+u = den.used_up("vibe", VIBE_SAYS, "")
+ok(u["kind"] == "used" and u["until"] == 1798761600.0 and u["service"] == "Mistral", "Vibe's words are known, with the day on which it goes on")
+late = den.used_up("vibe", VIBE_SAYS.replace("2027-01-01", "2029-01-01"), "")["until"], den.used_up("vibe", VIBE_SAYS.replace("2027-01-01 00:00 UTC", "soon"), "")["until"]
+time.time = real_time
+ok(late == (None, None), "a day that cannot be is not told")
+u = den.used_up("claude", "You've hit your session limit · resets 3pm (Europe/Zurich)", event("allowed", 1) + "\n" + event("rejected", soon) + "\nno json rate_limit_event\n")
+ok(u["until"] == soon and u["service"] == "Claude" and den.used_up("claude", "You've hit your weekly limit", "")["until"] is None, "Claude Code's event names the time; without one no time is told")
+ok(not any(den.used_up(h, t, event("rejected", soon)) for h in ("claude", "vibe") for t in ("Invalid API key", "", None, "the speed limit on this road")), "any other failure stays what it is")
+words = {l: den.fail_text({"problem": dict(u, until=soon)}, l) for l in ("Deutsch", "English", "Français", "Español", "Italiano")}
+hour = f"{datetime.datetime.fromtimestamp(soon):%H:%M}"
+ok(len(set(words.values())) == 5 and all("Claude" in w and hour in w and "{" not in w and "session limit" not in w for w in words.values()), "and the person reads it in each language, with the time")
+w = den.fail_text({"problem": dict(u, until=None)}, "Deutsch")
+ok("aufgebraucht. Schick mir" in w and "Läuft auf" in w, "without a time the sentence closes up")
+w = den.fail_text({"problem": dict(u, until=time.time() + 5 * 86400)}, "Deutsch")
+ok(re.search(r"Es geht am \d+\. [A-ZM]\w+ um \d\d:\d\d Uhr weiter", w), "a later day is named")
 
 print("\nproblems:", len(bad))
 sys.exit(1 if bad else 0)

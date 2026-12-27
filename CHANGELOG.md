@@ -4,6 +4,21 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.6.0 (2026-12-27)
+
+Pictures in the chat, a new conversation by a button, and new versions with one click.
+
+- Send your Mate pictures: choose them, paste them or drag them into the chat, up to four at a time. The page makes large ones smaller and leaves out what the camera wrote beside a photo, as the place. A Mate can cut a picture, turn it, brighten it, write on it, blur a part or put two together, and it draws plans and charts. What it made stands under its answer and opens large. It does not make photos or paintings.
+- When a Mate's model cannot see pictures the page says so before you send. Of the free models the box takes one that can.
+- "Stop" ends what a Mate is working on, at once. The Mate stays there and takes your next message.
+- "New conversation" empties the window: the messages are deleted, and the Mate begins fresh. Its notes go too if you want that. What it has made stays. In a family only the admin does it for a child.
+- Short, simple answers: at most three short sentences and one question at a time, more when asked. On for children from the start; under Family you set it for each person.
+- A Mate no longer tells what stands in its notes when it begins fresh, unless you ask.
+- New versions with one click: under Settings, "Version", the box says whether there is a newer one, what is new in it, and fetches it. The Mates, what they know, the sign-ins and the settings stay. If the new version does not come up, the one before runs again. Once a day the box asks GitHub. For this version itself you still need the installer once.
+- When a subscription is used up for now, the Mate says so, with the day and the hour from which it goes on, and not only that the run stopped.
+- On a phone the field to write in has a row of its own while you write.
+- Two messages sent in the same second keep their order.
+
 ## 0.5.2 (2026-12-26)
 
 Vibe answers a family at once again.

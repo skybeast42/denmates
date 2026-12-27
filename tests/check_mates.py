@@ -410,6 +410,31 @@ frame("p2", words="")
 r = tick("@Tom/reisen")[0]
 ok("Gruselgeschichten" not in r and "The person you work for is Tom." in r, "and only to that person's Mates")
 
+# short answers (ticket 39, row 4): a child's from the start, said once and again when it changes
+toml("@Mia/rechnen", 'harness = "claude"\nloop = false\n')
+den.session_file("@Mia/rechnen").unlink(missing_ok=True)
+t = [tick("@Mia/rechnen")[0], tick("@Mia/rechnen")[0]]
+frame("p2", short=False)
+t += [tick("@Mia/rechnen")[0], tick("@Mia/rechnen")[0]]
+frame("p2", short=True, words="Keine Gruselgeschichten.")
+t += [tick("@Mia/rechnen")[0]]
+frame("p2", words="Um acht ist Schluss.")
+t += [tick("@Mia/rechnen")[0]]
+frame("p2", words="")
+t += [tick("@Mia/rechnen")[0]]
+w = [("How you answer Mia: at most three short sentences" in x, "as long again" in x, "looks after this box, says" in x, "holds no longer" in x) for x in t]
+ok(w == [(True, False, False, False), (False,) * 4, (False, True, False, False), (False,) * 4, (True, False, True, False), (False, False, True, False), (False, False, False, True)],
+   "a child's Mates are told to answer shortly: at a fresh start, when it changes, and not with every message; the admin's words beside it, each by itself", w)
+s = json.loads(den.session_file("@Mia/rechnen").read_text())
+den.write_file(den.session_file("@Mia/rechnen"), json.dumps(dict(s, words="")))
+ok("How you answer Mia" in tick("@Mia/rechnen")[0], "a conversation from before this version is told too")
+ok("How you answer" not in tick("@Tom/reisen")[0] and "How you answer" not in den.frame_words(den.agent_dir("@Tom/reisen"), None)[0], "a grown-up's Mates are not, as they come")
+frame("p3", short=True)
+f = den.frame_words(den.agent_dir("@Familie/nutrition"), None)
+ok("How you answer Tom" in den.frame_words(den.agent_dir("@Tom/reisen"), None)[0] and "How you answer Mia or Tom:" in f[0], "a grown-up's on the admin's word; a Mate of the whole family answers those so for whom it is set", f)
+frame("p3", short=False)
+ok("How you answer Mia:" in den.frame_words(den.agent_dir("@Familie/nutrition"), f[1])[0], "and is told when that changes")
+
 clear()
 ANSWERS.update(none=True)
 a = question("@Mia/rechnen", "@Tom/reisen", "asked by Mia")

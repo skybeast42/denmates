@@ -370,8 +370,8 @@ if [ -n "$four" ] && [ "$today_number" = 5 ] && repo_env git -C "$here" archive 
   msg="$mates/searcher/talk/inbox/$(new_message searcher)"
   check "one message from the box tells that Mate so, naming the file; its rules are today's" \
     holds '[ "$(new_message searcher | grep -c .)" = 1 ] && [ "$(head -1 "$msg")" = "From: box" ] && has "$msg" "- $k/research/SKILL.md (the box'"'"'s version: $k/research/SKILL.md.box)" && cmp -s "$mates/searcher/AGENTS.md" "$t/AGENTS.md"'
-  check "the concierge keeps its own skill spawn beside the box's nine" \
-    holds '[ -f "$mates/concierge/$k/spawn/SKILL.md" ] && [ "$(ls "$mates/concierge/$k" | wc -l)" = 11 ]'
+  check "the concierge keeps its own skill spawn beside the box's ten" \
+    holds '[ -f "$mates/concierge/$k/spawn/SKILL.md" ] && [ "$(ls "$mates/concierge/$k" | wc -l)" = 12 ]'
   check "nothing is left uncommitted in any of them" holds '[ -z "$(for m in "$mates"/*/; do git -C "$m" status --porcelain; done)" ]'
   before="$(snapshot)"; update
   check "a second start prints nothing and changes nothing" [ -z "$out" -a "$before" = "$(snapshot)" ]

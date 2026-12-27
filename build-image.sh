@@ -294,6 +294,13 @@ build_one() {
 
   # what is in it: the licence, the notices, none of the three programs, every Python package in the notices
   bash tests/check_image.sh "$image" "linux/$arch" || die "linux/$arch: tests/check_image.sh found problems. Not counted as built."
+  # Denmates itself, as it lies in the image (/den/box): what a box fetches when it brings itself up to date (server/renew.py).
+  # The same for every kind of computer; the names and the times in it are fixed, so the same version gives the same file.
+  docker run --rm --platform "linux/$arch" --entrypoint tar "$image" -C /den/box --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . \
+    | gzip -9 -n > "$out/$base-app.tar.gz.new"
+  [ "$(tar -xzOf "$out/$base-app.tar.gz.new" ./VERSION)" = "$version" ] || die "linux/$arch: the file of Denmates itself does not hold version $version. Not counted as built."
+  mv "$out/$base-app.tar.gz.new" "$out/$base-app.tar.gz"
+  echo "linux/$arch: Denmates itself, $(stat -c %s "$out/$base-app.tar.gz") bytes: $out/$base-app.tar.gz"
   # the packages in it, to compare one build with another
   list="$out/$base-linux-$arch.packages.txt"
   # shellcheck disable=SC2016   # the dollars are for the shell inside the image

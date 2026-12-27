@@ -92,7 +92,7 @@ Look: add ?shot=1 to the address and nothing is touched after loading; ?view=sta
   that part. Ticket 22: shot=tech the help with the part for the technically curious open (not scrolled: take a
   high window). shot=run shows the concierge's conversation with a run going (the steps under the open message),
   shot=nofree the same conversation when no free model answers. Ticket 15: shot=ask a Mate with a marked question
-  (with ?view=start the start page, else its own view), shot=long a chat of forty messages, shot=model a Mate with
+  (with ?view=start the start page, else its own view), shot=long a chat of forty messages, shot=anew the question before a new conversation, shot=model a Mate with
   a model of its own (with ?view=einstellungen the services' cards), shot=sent a message just sent, shot=mic the
   field with the microphone, shot=listen the same while it listens. On a phone the chat comes first and is as
   high as the screen: take the phone's own size (--window-size=390,844); the Mate's card stands below it
@@ -211,6 +211,7 @@ state = {
  "install": "", "costs": {"today_usd": 5.0 if "--overcap" in flags else 0.42, "cap_usd": 5.0, "uncounted_usd": 1.8, "counted": [],
                           "per_agent": {"nutrition": 5.0 if "--overcap" in flags else 0.42} if count > 1 else {}},
  "version": "0.5.0",
+ "box": {"version": "0.5.0", "own": [], "looked": "2026-12-24T06:00:00+00:00", "step": "", "problem": "", "failed": "", "newer": "", "way": "", "news": []},   # ticket 40
  "update": {"versions": {"claude": "2.1.119 (Claude Code)", "vibe": "1.4.2", "opencode": "0.9.14"} if inst else {},
             "last": "2026-12-24T06:00:00+00:00", "running": False, "failed": None},
 }
@@ -427,7 +428,7 @@ BOX_JS = r"""
   window.__err = []; window.__calls = [];
   window.onerror = function (m, s, l, c) { __err.push("script error: " + m + " @" + l + ":" + c); };
   window.addEventListener("unhandledrejection", function (e) { __err.push("rejection: " + String(e.reason && e.reason.stack || e.reason)); });
-  var B = window.__box = __BOX__, term = {}; B.t0 = Date.now();
+  var B = window.__box = __BOX__, term = {}; B.t0 = Date.now(); B.haltSays = "Gestoppt. Schreib mir wieder, wenn es weitergehen soll.";
   // a browser that was offered the look before, except at the first start
   try { if (B.first) localStorage.removeItem("den-look-asked"); else localStorage.setItem("den-look-asked", "1"); } catch (e) {}
   var agent = function (n) { return B.state.agents.find(function (a) { return a.name === n; }); };
@@ -574,7 +575,7 @@ BOX_JS = r"""
     if ((m = path.match(/^\/api\/agents\/([a-z0-9]+)\/(\w+)$/))) {
       a = agent(m[1]); if (!a) return {error: "no such agent"};
       if (method === "GET" && m[2] === "talk") { rule();   // as the box: the conversation, and the helper as it is this second
-        return {talk: B.talk[a.name] || [], sent: (B.sent || {})[a.name] || [], open: [], mate: {state: a.state, hold: a.hold, until: a.until, busy: !!a.busy, open: a.open, now: a.now, question: a.question}}; }
+        return {talk: B.talk[a.name] || [], sent: (B.sent || {})[a.name] || [], open: [], anew: !!(B.begun || {})[a.name], mate: {state: a.state, hold: a.hold, until: a.until, busy: !!a.busy, open: a.open, now: a.now, question: a.question}}; }
       if (method === "GET" && m[2] === "pages") return {pages: a.name === "concierge" ? PAGES : []};
       if (method === "GET" && m[2] === "skills") {   // as SKILLS.view in bin/den-skills: the box's, its own, and what all Mates share
         if (B.skillsFail) return {error: "the box cannot say"};
@@ -596,6 +597,21 @@ BOX_JS = r"""
         var offers = a.harness === "opencode" ? s.opencode.models : (s.models[a.harness] || {}).list || [];
         if (body.model && offers.indexOf(body.model) < 0) return {error: "This service does not offer that model."};
         a.mine = body.model ? {model: body.model, lost: false, small: false} : null; return {ok: true}; }
+      // Ticket 37: the person stops the run that is going, as halt in server/den.py answers. B.haltFails: the box cannot, once.
+      if (method === "POST" && m[2] === "halt") {
+        if (Object.keys(body).length) __err.push("the page sent more than the Mate's name to stop its run: " + JSON.stringify(body));
+        if (B.haltFails) { B.haltFails = false; return {error: "no such agent"}; }
+        if (B.haltStill) { B.haltStill = false; return {ok: true, was: true, still: true}; }   // it has not ended yet, and will
+        var left = (B.talk[a.name] || []).filter(function (x) { return x.a == null; }), ran = !!a.busy || left.length > 0; a.busy = false; delete a.run;
+        left.forEach(function (x) { x.a = B.haltSays; }); a.open = 0;
+        return {ok: true, was: ran}; }
+      // Ticket 39: a new conversation, as anew in server/den.py answers. B.anewFail: the box cannot, once.
+      if (method === "POST" && m[2] === "anew") {
+        if (Object.keys(body).join() !== "notes" || typeof body.notes !== "boolean") __err.push("the page sent something else than whether the notes go: " + JSON.stringify(body));
+        if (B.anewFail) { B.anewFail = false; return {error: "x", code: "running"}; }
+        B.talk[a.name] = []; if (B.sent) B.sent[a.name] = [];
+        a.open = 0; a.busy = false; a.run = null; a.last = null; B.begun = B.begun || {}; B.begun[a.name] = true;
+        return {ok: true}; }
       if (method === "POST" && (m[2] === "start" || m[2] === "stop")) { a.loop = m[2] === "start"; return {ok: true}; }
     }
     if (method === "POST" && path === "/api/settings") {
@@ -613,6 +629,8 @@ BOX_JS = r"""
     if (method === "POST" && path === "/api/keys") { for (var k in body) if (k in s.keys) s.keys[k] = !!body[k]; return {ok: true}; }
     if (method === "POST" && path === "/api/password") {
       s.settings.password = !!body.password; return {ok: true}; }
+    if (method === "POST" && path === "/api/box/look") { s.box = Object.assign({}, s.box, B.newBox || {}, {step: ""}); return {ok: true, box: s.box}; }
+    if (method === "POST" && path === "/api/box/renew") { if (typeof body.now !== "boolean") window.__err.push("whether runs are ended is said with a yes or no"); if (B.boxBusy && !body.now) return {error: "working", names: B.boxBusy}; s.box = Object.assign({}, s.box, {step: "fetch"}); return {ok: true}; }
     if (method === "POST" && path === "/api/update") { s.update.running = true;
       setTimeout(function () { s.update.running = false; s.update.last = "2026-12-24T11:30:00+00:00"; }, 200); return {ok: true}; }
     if (method === "POST" && (m = path.match(/^\/api\/test\/(\w+)$/)) && s.harnesses[m[1]]) { s.harnesses[m[1]].test = {running: false, ok: true, secs: 3, text: "ready"}; return {ok: true}; }
@@ -809,7 +827,7 @@ RUN_JS = r"""
         await refresh(); await showAgent(shotMate.name, "talk"); await wait(80);
         var shotBox = $("#msgs"); if (shotBox) shotBox.scrollTop = shotBox.scrollHeight;
       }
-      if (["ask", "long", "model", "sent", "mic", "listen", "md"].indexOf(shot) >= 0) {   // ticket 15, on the first Mate; md: ticket 16
+      if (["ask", "long", "model", "anew", "sent", "mic", "listen", "md"].indexOf(shot) >= 0) {   // ticket 15, on the first Mate; md: ticket 16
         document.body.offsetHeight; await document.fonts.ready; await wait(80); await document.fonts.ready;   // the field's height follows its text: measure it in the page's own typeface
         var sm = B.state.agents[0], base = (B.talk[sm.name] || []).filter(function (m) { return m.a; });
         sm.open = 0; B.talk[sm.name] = base;
@@ -822,6 +840,7 @@ RUN_JS = r"""
         await refresh();
         if (q.get("view") && q.get("view") !== "helfer") go(q.get("view"), null, false);
         else { await showAgent(sm.name, "talk"); await wait(80);
+          if (shot === "anew") { click($("#hv-new"), "a new conversation"); await wait(40); }   // ticket 39: the question before a new conversation
           if (shot === "sent") { $("#say").value = "Was gibt es heute zu essen?"; window.fetch = function () { return new Promise(function () {}); }; $("#composer").requestSubmit(); }   // the box does not answer: the page shows what it shows at once
           if (shot === "listen") { $("#say").value = "Schon getippt."; click($("#mic"), "the microphone"); __Rec.made[__Rec.made.length - 1].hear([["und das hier ist gesprochen", false]]); }
           if (shot === "md" && q.get("at") === "top") { var mdTop = $$("#msgs .msg.them").pop(); $("#msgs").scrollTop += mdTop.getBoundingClientRect().top - $("#msgs").getBoundingClientRect().top - 12; } }
@@ -963,7 +982,7 @@ RUN_JS = r"""
       ok($('#nav-top [aria-current="page"]').dataset.go === v && $('#nav-bottom [aria-current="page"]').dataset.go === v, "the navigation marks " + v);
       await wait(20); fits("view " + v);
     }
-    ok($$("#help .qa > div").length === 13, "the help has thirteen questions");
+    ok($$("#help .qa > div").length === 16, "the help has sixteen questions");
     // ticket 22: Mates work without end. The plain answer stands open; the part for the technically curious is
     // folded away under it, names the setting by the settings view's own words and gives no number.
     go("hilfe", null, true);
@@ -1380,6 +1399,8 @@ RUN_JS = r"""
         ok(mate().state === "work" && !mate().question && !$("#msgs .ask") && !$("#hv-info .hask") && !card().querySelector(".hask"), "the box says the same: no question is open any more, before the Mate has answered");
         ok($$("#msgs .msg.them .txt").some(function (e) { return e.textContent.indexOf(asked) > 0; }), "the question's words stay in the chat, as plain text");
         ok(!!$("#msgs .msg.wait.is-work .dots") && line() === t("sent_wait", {name: who}), "until a run begins the bubble says that the message is taken up");
+        var stopB = function () { return $("#msgs [data-halt]"); };
+        ok(!!stopB() && !seen(stopB()), "and there is nothing to stop yet: the button is not shown");
         ba.busy = true; ba.run = {since: "2026-12-24T17:53:46+00:00", secs: 12, model: "opencode/deepseek-v4.1-flash-free", free: true, fresh: false, steps: [
           {t: 1, kind: "ask", model: "opencode/deepseek-v4.1-flash-free", svc: "opencode", free: true, fresh: false}, {t: 5, kind: "read", file: "ROLE.md"}]};
         await refresh(); await loadTalk(false);
@@ -1398,6 +1419,46 @@ RUN_JS = r"""
         var askMedia = window.matchMedia; window.matchMedia = function (x) { return /prefers-reduced-motion: reduce/.test(x) ? {matches: true} : askMedia.call(window, x); };
         ok(still() && !turn(), "nor does it when the device asks for less motion");
         window.matchMedia = askMedia; root.classList.toggle("calm", wasCalm);
+        // ticket 37: the button that stops this run. It stands with the running answer, it is not the pause, and it is pressed once
+        var halts = function () { return __calls.filter(function (c) { return c.indexOf("POST /api/agents/" + ba.name + "/halt") === 0; }); }, h0 = halts().length, sb = stopB(), pauseB = $("#hv-info [data-toggle]");
+        var keepRun = ba.run, newestOf = function () { return B.talk[ba.name][B.talk[ba.name].length - 1]; };
+        ok(!!sb && seen(sb) && !sb.disabled && sb.textContent === t("btn_halt") && $$("[data-halt]").filter(seen).length === 1 && sb.closest(".msg") === $("#msgs").lastElementChild,
+           "while the run goes one button to stop it stands with the running answer: " + (sb ? sb.textContent : "(none)"));
+        var sr = sb.getBoundingClientRect();
+        ok(sr.height >= 44 && sr.width >= 44 && inside(sb, $("#msgs")) && atEnd($("#msgs")), "it is large enough for a finger, and in sight without scrolling: " + Math.round(sr.width) + " x " + Math.round(sr.height) + " px");
+        ok(!!pauseB && pauseB.textContent === t("btn_pause") && pauseB.textContent !== sb.textContent && pauseB.querySelector("svg").innerHTML !== sb.querySelector("svg").innerHTML && !sb.closest("#hv-info"),
+           "it is not to be taken for the pause: another word, another sign, another place");
+        ok(!sb.closest('[aria-live="off"]') && sb.tabIndex === 0, "a keyboard and a screen reader reach it");
+        fits("the chat with the button to stop the run");
+        B.haltFails = true; click(sb, "stop"); await wait(120);
+        ok(halts().length === h0 + 1 && stopB() === sb && !sb.disabled && sb.textContent === t("halt_bad") && !!$("#msgs .msg.wait.is-work .dots"), "when the box cannot, the button says so and can be pressed once more: " + sb.textContent);
+        fits("the chat after the box could not stop the run");
+        var gone = []; window.fetch = function (u, opt) { return new Promise(function (res) { gone.push(function () { res(theBox(u, opt)); }); }); };
+        click(sb, "stop"); var asked37 = gone.length; sb.click();   // as a person's second press: a button that is switched off does not take it
+        ok(asked37 === 1 && gone.length === 1 && sb.disabled && sb.textContent === t("halting") && seen(sb), "pressed: it says at once that the run is being stopped, and a second press sends nothing: " + sb.textContent);
+        fits("the chat while the run is being stopped");
+        window.fetch = theBox; gone.splice(0).forEach(function (f) { f(); }); await wait(200);
+        ok(halts().length === h0 + 2 && halts().pop() === "POST /api/agents/" + ba.name + "/halt {}", "one request, with nothing in it but the Mate's name in the address: " + halts().pop());
+        var end37 = $("#msgs").lastElementChild;
+        ok(!stopB() && !$("#msgs .msg.wait") && !$("#msgs .dots") && end37.classList.contains("them") && end37.querySelector(".txt").textContent === B.haltSays && atEnd($("#msgs")),
+           "then the bubble is gone and the box's line stands as the answer: " + end37.textContent);
+        ok(mate().state === "rest" && mate().loop && $("#hv-info [data-toggle]").textContent === t("btn_pause") && !$("#say").disabled, "the Mate is not paused, and the next message can be written");
+        ok(!askMedia.call(window, "(hover: hover)").matches || document.activeElement === $("#say"), "with a mouse and keys the field to write in is ready at once");
+        // the run had ended by itself just as the button was pressed; and the run after it
+        newestOf().a = null; ba.open = 1; ba.busy = true; ba.run = keepRun; await refresh(); await loadTalk(false); sb = stopB();
+        ok(!!sb && seen(sb) && sb.textContent === t("btn_halt"), "(the message is open again and a run goes)");
+        ba.busy = false; delete ba.run; ba.open = 0; newestOf().a = "Beet ist fertig."; click(sb, "stop, too late"); await wait(120);
+        ok(!stopB() && $("#msgs").lastElementChild.querySelector(".txt").textContent === "Beet ist fertig.", "a run that had just ended by itself: no fault is named, and its answer stands");
+        newestOf().a = null; ba.open = 1; ba.busy = true; ba.run = keepRun; await refresh(); await loadTalk(false);
+        ok(seen(stopB()) && !stopB().disabled && stopB().textContent === t("btn_halt"), "the next run has a button that can be pressed");
+        // a run that takes long to end: the box says so, and the button waits with it
+        B.haltStill = true; click(stopB(), "stop, and it takes long"); await wait(120);
+        ok(seen(stopB()) && stopB().disabled && stopB().textContent === t("halting"), "a run that has not ended yet: the button goes on saying that it is being stopped: " + stopB().textContent);
+        ba.busy = false; delete ba.run; await refresh(); await loadTalk(false); ok(!seen(stopB()), "when it has ended there is nothing to stop");
+        ba.busy = true; ba.run = keepRun; await refresh(); await loadTalk(false);
+        ok(seen(stopB()) && !stopB().disabled && stopB().textContent === t("btn_halt"), "and the run after it has a button that can be pressed");
+        ok(stopB().getBoundingClientRect().width < Math.max(200, stopB().closest(".msg").getBoundingClientRect().width * .6), "the button is as wide as its word, no bar: " + Math.round(stopB().getBoundingClientRect().width) + " px");
+        ok(!$("#v-start [data-halt]"), "the start page has no such button");
         // the sign ends with the work: a state that holds the Mate back has its own sentence and no sign
         ba.busy = false; delete ba.run;
         B.state.free.wait_until = new Date(Date.now() + 40 * 60000).toISOString(); B.state.harnesses.opencode.test = null; await refresh(); await loadTalk(false);
@@ -1416,6 +1477,43 @@ RUN_JS = r"""
         ok(mate().state === "problem" && !$("#msgs .msg.wait") && !$("#msgs .dots"), "a run that failed: no bubble of work");
         newest.a = "Beet ist angelegt."; ba.last = null; await refresh(); await loadTalk(false);
         ok(mate().state === "rest" && !$("#msgs .msg.wait") && !$("#msgs .dots") && atEnd($("#msgs")), "the answer is there: the sign is gone, the answer stands in its place");
+
+        // ticket 39: a new conversation. The button stands above the chat, one question comes first, and the window is empty after it
+        var anews = function () { return __calls.filter(function (c) { return c.indexOf("POST /api/agents/" + ba.name + "/anew") === 0; }); }, a0 = anews().length, newB = $("#hv-new"), newD = function () { return $("#newdlg"); };
+        var goB = function () { return newD().querySelector("[data-act=newgo]"); }, noB = function () { return newD().querySelector("[data-act=delcancel]"); };
+        var keep39 = JSON.stringify(B.talk[ba.name]), sent39 = JSON.stringify((B.sent || {})[ba.name] || []);
+        ok(!!newB && seen(newB) && newB.querySelector("span").textContent === t("nt_btn") && newB.title === t("nt_btn") && !!newB.closest(".chat-head"), "above the conversation stands a button for a new one");
+        var nr = newB.getBoundingClientRect(), cr = $("#v-helfer .chat").getBoundingClientRect();
+        ok(nr.height >= 36 && nr.width >= 36 && nr.left >= cr.left && nr.right <= cr.right, "it can be pressed, and lies within the chat: " + Math.round(nr.width) + " x " + Math.round(nr.height) + " px");
+        fits("the chat with the button for a new conversation");
+        click(newB, "a new conversation"); await wait(30);
+        ok(!!newD() && anews().length === a0 && $("#newdlg-h").textContent === t("nt_h", {name: who}) && $("#newdlg-p").textContent === t("nt_p") && newD().textContent.indexOf(t("nt_kept", {name: who})) > 0,
+           "a question comes first: what goes, and what stays; nothing is sent yet");
+        var box39 = $("#newdlg-notes"), lab39 = box39.closest("label");
+        ok(!box39.checked && lab39.textContent.indexOf(t("nt_notes")) === 0 && lab39.textContent.indexOf(t("nt_notes_p")) > 0 && lab39.getBoundingClientRect().height >= 44, "the box to tick for the notes is there, and not ticked");
+        ok(document.activeElement === noB() && $("main").inert, "the keyboard stands on the button that changes nothing, and the page behind takes no key");
+        fits("the question before a new conversation");
+        click(noB(), "cancel"); await wait(20);
+        ok(!newD() && anews().length === a0 && $$("#msgs .msg").length > 0 && document.activeElement === newB && !$("main").inert, "cancel: nothing happened, and the keyboard is back where it was");
+        click(newB, "a new conversation"); B.anewFail = true; click(goB(), "start anew"); await wait(120);
+        ok(!!newD() && $("#newdlg-err").textContent === t("nt_err") && !goB().disabled && $$("#msgs .msg").length > 0, "when the box cannot, the question says so and stays, and so do the messages");
+        fits("the question after the box could not");
+        var slow39 = []; window.fetch = function (u, opt) { return new Promise(function (res) { slow39.push(function () { res(theBox(u, opt)); }); }); };
+        box39 = $("#newdlg-notes"); box39.checked = true; click(goB(), "start anew"); goB().click(); newTalk();
+        ok(slow39.length === 1 && $("#newdlg-say").textContent === t("nt_doing") && box39.disabled, "while it goes the question says so, and two presses are one request");
+        window.fetch = theBox; slow39.splice(0).forEach(function (f) { f(); }); await wait(200);
+        var way39 = "POST /api/agents/" + ba.name + "/anew ";
+        ok(anews().length === a0 + 2 && anews()[a0] === way39 + JSON.stringify({notes: false}) && anews()[a0 + 1] === way39 + JSON.stringify({notes: true}), "the box is told whether the notes go: only when the box was ticked");
+        ok(!newD() && !$("main").inert && !$$("#msgs .msg").length && $("#msgs .empty").textContent === t("chat_hello_0") && !seen($("#hv-new")), "then the window is empty, with the line for the first message, and there is nothing left to empty");
+        ok(!askMedia.call(window, "(hover: hover)").matches || document.activeElement === $("#say"), "with a mouse and keys the field to write in is ready");
+        ok(hello === true, "the first steps on the start page do not begin again");
+        fits("the chat after a new conversation");
+        B.talk[ba.name] = JSON.parse(keep39).concat([{id: "n39", q: "Und jetzt?", a: null, from: null, re: null}]); if (B.sent) B.sent[ba.name] = JSON.parse(sent39);
+        ba.open = 1; ba.busy = true; ba.run = keepRun; await refresh(); await loadTalk(false);
+        click($("#hv-new"), "a new conversation while the Mate works");
+        ok(!!newD() && $("#newdlg-p").textContent === t("nt_p") + " " + t("nt_run", {name: who}), "while the Mate works the question says that this is stopped");
+        document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); await wait(20); ok(!newD(), "Escape closes it");
+        ba.open = 0; ba.busy = false; delete ba.run; B.talk[ba.name] = JSON.parse(keep39); B.begun = {}; await refresh(); await loadTalk(false);
 
         // 7. a chat of forty messages (row 3): it scrolls inside its own area, the field stays in reach
         var many = []; for (var k = 1; k <= 40; k++) many.push({id: "m" + k, q: "Frage " + k + ": Was gibt es am " + k + ". Tag?",
@@ -1507,8 +1605,8 @@ RUN_JS = r"""
         ok(micCan() && !!mic() && !mic().hidden && seen(mic()) && mic().getAttribute("aria-label") === t("mic_start") && !pressed() && note().hidden && !!mic().querySelector("svg"),
            "where the browser can listen a button to speak stands in the field's row, with a name for a screen reader");
         var mr = mic().getBoundingClientRect(), sr = $("#composer button[type=submit]").getBoundingClientRect(), tr = $("#say").getBoundingClientRect();
-        ok(mr.width >= 44 && mr.height >= 44 && tr.right <= mr.left && mr.right <= sr.left && Math.abs(mr.bottom - sr.bottom) < 2 && tr.width >= 130,
-           "the field, the microphone and Send stand in one row; the field is " + Math.round(tr.width) + " px wide");
+        ok(mr.width >= 44 && mr.height >= 44 && ($("#composer").classList.contains("wide") && innerWidth < 800 ? tr.bottom <= mr.top && tr.width >= 250 : tr.right <= mr.left && tr.width >= 130) && mr.right <= sr.left && Math.abs(mr.bottom - sr.bottom) < 2,
+           "the field, the microphone and Send stand in one row, on a phone the field above them while one writes; the field is " + Math.round(tr.width) + " px wide");
         var idle = mic().innerHTML, made = __Rec.made.length; $("#say").value = "Schon getippt.";
         click(mic(), "the microphone");
         ok(__Rec.made.length === made + 1 && rec().on && rec().lang === {de: "de-DE", en: "en-US", fr: "fr-FR", es: "es-ES", it: "it-IT"}[B.code] && rec().interimResults === true && rec().continuous === micLasting(),
@@ -1828,6 +1926,19 @@ RUN_JS = r"""
     change($("#refresh"), "500"); await wait();
     ok(called('POST /api/settings {"refresh_tokens":500000}') && S.settings.refresh_tokens === 500000, "it can be set to 500 thousand");
     change($("#refresh"), "200"); await wait();
+    // ticket 40: the box's own version
+    var bv = function () { return $("#boxver").textContent; }, boxIs = async function (more) { B.state.box = Object.assign({}, B.state.box, more); await refresh(); };
+    var LINES = {en: ["One thing", "Another"], de: ["Eine Sache", "Noch eine"], fr: ["Une chose", "Une autre"], es: ["Una cosa", "Otra"], it: ["Una cosa", "Un'altra"]}, nl = LINES[LANG];
+    ok(!$("#boxcard").hidden && bv().includes("0.5.0") && !$("#boxver .newer") && $$("#boxver button").length === 1 && bv().includes(t("box_newest", {d: when(B.state.box.looked)})), "the version, and that there is no newer one: " + bv());
+    B.newBox = {newer: "0.6.0", way: "button", news: [{version: "0.6.0", lines: LINES}]}; click($('#boxver [data-act="boxlook"]'), "look for a new version"); await wait(60);
+    ok($("#boxver .newer") && bv().includes(t("box_there", {v: "0.6.0"})) && $$("#boxver .newer li").length === nl.length && $("#boxver .newer li").textContent === nl[0] && bv().includes(t("box_keep")), "a newer one is there, what is new in this language, and that everything stays"); fits("a newer version");
+    B.boxBusy = [S.agents[0].name]; click($('#boxver [data-act="boxgo"]'), "update"); await wait(60); ok(called('POST /api/box/renew {"now":false}') && $('#boxver [data-act="boxanyway"]') && $("#boxver .newer").textContent.includes(disp(S.agents[0].name)), "a Mate at work is named first"); fits("a Mate at work, before an update");
+    click($('#boxver [data-act="boxcancel"]'), "not now"); ok($('#boxver [data-act="boxgo"]') && !B.state.box.step, "one can wait"); click($('#boxver [data-act="boxgo"]'), "update"); await wait(60); click($('#boxver [data-act="boxanyway"]'), "update all the same"); await wait(60);
+    ok(called('POST /api/box/renew {"now":true}') && bv().includes(t("box_fetch", {v: "0.6.0"})) && !$$("#boxver button").length, "then it is fetched, and there is nothing to press"); await boxIs({step: "start"}); ok(bv().includes(t("box_start")), "and the box starts again"); fits("the box starts again");
+    await boxIs({step: "", problem: "sum"}); ok(bv().includes(t("box_e_go", {v: "0.5.0"})) && $('#boxver [data-act="boxgo"]'), "when it did not work it says so, and one can try again"); await boxIs({problem: "look"}); ok(bv().includes(t("box_e_look")), "no way to GitHub"); await boxIs({problem: "", failed: "0.6.0"}); ok(bv().includes(t("box_failed", {v: "0.6.0"})), "a version that did not start is named"); fits("a version that did not start");
+    await boxIs({failed: "", way: "installer"}); ok(!$('#boxver [data-act="boxgo"]') && $("#boxver .newer a").href === "https://skybeast.ch/denmates/" && bv().includes(t("box_inst", {v: "0.6.0"})), "one that needs the installer leads to the download"); fits("a version that needs the installer");
+    await boxIs({newer: "", way: "", news: [], version: "0.5.0-1a2b3c4", own: [{version: "0.5.0", lines: LINES}]}); ok(bv().includes("1a2b3c4") && $("#boxver details summary").textContent === t("box_new", {v: "0.5.0"}) && $$("#boxver details li").length === nl.length, "a build between two versions says so, and what is new in one's own can be opened");
+    ok(!boxOther(), "the same version loads nothing anew"); await boxIs({version: "0.5.0", own: []});
     click($("#upd"), "update now"); await wait(40);
     ok(called("POST /api/update") && $("#upd").disabled, "update now starts and the button waits");
     await wait(400); await refresh();
@@ -1851,7 +1962,7 @@ RUN_JS = r"""
     var other = B.code === "fr" ? "Español" : "Français", otherCode = B.code === "fr" ? "es" : "fr", before = $("#set-h").textContent;
     click($('#langdlg [data-lang="' + other + '"]'), other); await wait();
     ok(LANG === otherCode && $("#set-h").textContent !== before && !$("#langdlg"), "the page changes to " + other);
-    ok($$("#harnesses > li").length === 3 && !/\{\w+\}/.test(words()), "the texts are all there in " + other);
+    ok($$("#harnesses > li").length === 3 && !/\{\w+\}/.test(words()), "the texts are all there in " + other + " " + (words().match(/.{0,40}\{\w+\}.{0,20}/) || ""));
     showLangDialog(); $("#langother").value = "Nederlands"; click($("#langdlg [data-act=langother]"), "another language"); await wait();
     ok(S.settings.language === "Nederlands" && LANG === "en", "another language keeps the English page");
     await setLang(B.want); await wait();

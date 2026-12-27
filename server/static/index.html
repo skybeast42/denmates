@@ -48,6 +48,7 @@ main{padding:28px 0 56px;flex:1}
 .btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 .btn.primary:hover{background:var(--primary-h);border-color:var(--primary-h)}
 .btn.small{min-height:36px;padding:0 14px;font-size:14px;border-radius:10px}
+.btn.halt{margin-top:6px;min-height:44px;justify-self:start} .btn.halt[hidden]{display:none} .btn.halt svg{width:18px;height:18px;flex:none}
 .btn:disabled{opacity:.5;cursor:default}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow)}
 .state{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:14px;white-space:nowrap}
@@ -219,6 +220,12 @@ button.hask:hover{border-color:var(--st-need)}
 .retired-in .path{font-size:13.5px;margin-top:10px;overflow-wrap:anywhere}
 .retired-in .err{margin:0 0 4px}
 .dlg-box .gone{margin-top:10px}
+/* the version of the box, and the way to a newer one */
+#boxver{margin-top:6px} #boxver>*{margin:0} #boxver>*+*{margin-top:12px}
+#boxver ul{padding-left:20px;display:grid;gap:6px;line-height:1.45}
+#boxver .newer{padding:14px 16px;border-radius:14px;background:var(--inset);display:grid;gap:12px}
+#boxver .newer>*{margin:0}
+#boxver summary{cursor:pointer;font-weight:700;min-height:32px}
 .dlg-box .kept{margin-top:8px;font-size:14.5px;color:var(--ink-2)}
 /* The chat is as high as the screen leaves room for it (--chat-h, set by fitChat: from where the chat begins down to
    the lower edge of the screen, or to the bar at the bottom on a phone). The conversation scrolls inside it, so the
@@ -228,6 +235,11 @@ button.hask:hover{border-color:var(--st-need)}
 .chat-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex:none}
 .chat-state{margin-left:auto;display:none}
 .chat-head h2{font-size:20px;overflow-wrap:anywhere}
+.newtalk{margin-left:auto} .newtalk[hidden]{display:none} .newtalk svg{width:18px;height:18px;flex:none}
+.newtalk:not([hidden])+#hv-read .liest:not(.own){margin-left:0}
+.dlg-box .pick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 10px;align-items:center;margin-top:14px;min-height:44px;cursor:pointer}
+.dlg-box .pick input{width:24px;height:24px;margin:0;accent-color:var(--primary)}
+.dlg-box .pick small{grid-column:2;font-size:14px;color:var(--ink-2)}
 .chat-head .portrait{width:36px;height:36px}
 .msgs{flex:1;min-height:0;padding:20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;overscroll-behavior:contain;position:relative}
 .msgs>*{flex:none}
@@ -299,8 +311,22 @@ button.hask:hover{border-color:var(--st-need)}
 .composer textarea::placeholder{white-space:nowrap}
 .composer .btn{min-height:48px}
 /* speaking in place of typing: a small button beside Send. While it listens it shows another drawing and is pressed in. */
-.composer .mic{width:48px;padding:0;flex:none;position:relative}
-.composer .mic svg{width:22px;height:22px}
+.composer .mic,.composer .addpic{width:48px;padding:0;flex:none;position:relative}
+.composer .mic svg,.composer .addpic svg{width:22px;height:22px}
+/* pictures that go with the message, before it is sent, and those of a conversation: small, each opens large */
+.tray{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tray[hidden]{display:none}
+.tray .thumb{position:relative;display:block}
+.tray img{display:block;height:72px;max-width:150px;object-fit:cover;border-radius:10px;border:1px solid var(--line-2);background:#fff}
+.tray button{position:absolute;top:-8px;right:-8px;width:28px;height:28px;padding:0;border-radius:50%;border:1.5px solid var(--line-2);background:var(--surface);color:var(--ink);font:700 16px/1 var(--font-text);cursor:pointer}
+.chat.drop .composer{outline:3px dashed var(--focus);outline-offset:-6px}
+.pics{display:flex;flex-wrap:wrap;gap:8px}
+.msg.me .pics,.msg.kin .pics{justify-content:flex-end}
+.pics .pic{display:block;padding:0;border:1px solid var(--line-2);border-radius:14px;overflow:hidden;background:#fff;cursor:zoom-in;max-width:100%}
+.pics img{display:block;height:160px;min-width:44px;max-width:100%;object-fit:cover}
+.pics span.pic{cursor:default;opacity:.75}
+.picbox{display:flex;flex-direction:column;gap:14px;align-items:center;max-width:100%;max-height:100%}
+.picbox img{max-width:100%;max-height:calc(100vh - 120px);min-height:0;object-fit:contain;border-radius:10px;background:#fff}
 .composer .mic.on{background:var(--st-problem);border-color:var(--st-problem);color:var(--surface)}
 .composer .mic.on::after{content:"";position:absolute;inset:-5px;border-radius:inherit;border:2px solid var(--st-problem);opacity:.55}
 @keyframes mic-ring{from{transform:scale(.92);opacity:.7}to{transform:scale(1.12);opacity:0}}
@@ -602,10 +628,17 @@ html.tab-hidden *{animation-play-state:paused!important}
   .chat-head{padding:12px 16px}
   .chat-head h2{font-size:18px}
   .chat-state{display:inline-flex}
+  .chat-state+.newtalk{margin-left:0;min-height:44px}
   .msgs{padding:16px}
   .msg{max-width:88%}
   .composer{padding:10px 12px;gap:8px}
   .composer .btn.primary{padding:0 14px}
+  .composer textarea::placeholder{overflow:hidden;text-overflow:ellipsis}
+  .composer.wide textarea{flex:1 0 100%}   /* while one writes on a narrow screen the field has a row of its own, and the buttons stand below */
+  .composer.wide .addpic{order:1}
+  .composer.wide .mic{order:2}
+  .composer.wide .btn.primary{order:3;margin-left:auto}
+  .composer.wide .saynote{order:4}
   .cols,.hsgrid{grid-template-columns:minmax(0,1fr)}
   .hs.tall{grid-row:auto}
   .kitem{grid-template-columns:minmax(0,1fr)}
@@ -622,6 +655,7 @@ html.tab-hidden *{animation-play-state:paused!important}
   .vtxt{padding:10px 13px}
 }
 @media (max-width:520px){
+  .newtalk{padding:0;width:44px;justify-content:center} .newtalk span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .legend{grid-template-columns:minmax(0,1fr)}
   .hactions .btn{padding:0 12px}
   .ritem{grid-template-columns:minmax(0,1fr)}
@@ -897,6 +931,7 @@ html[data-look="c"] .how li::before{border-radius:9px}
 html[data-look="c"] .c-latin{display:block;margin-top:2px;font:italic 400 13.5px/1.3 var(--font-text);color:var(--ink-2)}
 html[data-look="c"] .hinfo .c-latin{margin-top:4px;font-size:14.5px}
 html[data-look="c"] .dlg{background:rgba(12,20,15,.62)}
+html[data-look="c"] .pics .pic,html[data-look="c"] .tray img{border-radius:4px}
 
 /* where the navigation sits: a rail on the left, on phones a bar on top and one at the bottom */
 html[data-look="c"] #lookdefs{position:absolute}
@@ -1544,6 +1579,10 @@ html[data-look="c"].fam .scene-wide.row{--u:calc(100cqw / var(--w,1100))}
             <input type="range" id="refresh" min="10" max="500" step="10" data-ta="refresh_h">
             <div class="ends"><span data-t="refresh_early"></span><span id="refreshsaved" role="status"></span><span data-t="refresh_late"></span></div></div>
         </div>
+        <div class="card panel" id="boxcard" hidden>
+          <h2 data-t="box_h"></h2>
+          <div id="boxver" aria-live="polite"></div>
+        </div>
         <div class="card panel">
           <h2 data-t="upd_h"></h2>
           <p data-t="upd_note"></p>
@@ -1717,13 +1756,13 @@ en: {
 "d_limit": "The daily limit is reached.", "d_need": "It needs your answer to go on.", "d_update": "Goes on after the update.",
 "msg_wait_1": "1 message waiting", "msg_wait_n": "{n} messages waiting",
 "conv": "Conversation", "today": "today", "runs_on": "Runs on",
-"btn_pause": "Pause", "btn_start": "Start", "btn_files": "Files",
+"btn_halt": "Stop", "halting": "Stopping ...", "halt_bad": "That did not work. Try once more.", "btn_pause": "Pause", "btn_start": "Start", "btn_files": "Files",
 "back_start": "Back to Home", "pick_mate": "Choose a {Mate}",
 "chat_h": "Chat with {name}", "say_ph": "Write to {name} ...", "you": "You",
 "works_on": "{name} is working on it ...", "wait_paused": "{name} is paused. Press Start.",
 "wait_cap": "The daily limit for API keys is reached. {name} goes on tomorrow. To go on today, raise the limit under Settings.", "answer": "answer",
 "wait_update": "The box is updating the AI programs. {name} goes on after that.",
-"chat_empty": "Write the first message.", "send": "Send",
+"chat_hello": "Hello {name}, what shall we do?", "chat_hello_0": "Hello! What shall we do?", "chat_empty": "Write the first message.", "send": "Send",
 "files_where": "On your computer in the folder DENMATES › {name}",
 "back": "Back", "close": "Close", "files_empty": "This folder is empty.", "files_err": "This cannot be opened.",
 "files_what": "Everything {name} has made for you. Each piece of work has its own folder, with the date first.",
@@ -1791,9 +1830,9 @@ en: {
 "upd_h": "Updates", "upd_note": "The box updates the AI programs once a day.", "upd_last": "Last update: {d}", "upd_running": "Updating ...", "upd_now": "Update now",
 "upd_failed": "The update on {d} did not work. The box tries again in about an hour. Your {Mates} go on with the programs as they are.", "upd_failed_p": "Not updated: {names}.",
 "q1": "What is {Denmates}?", "a1": "A box on your computer. Your {Mates} live in it. Each {Mate} has one job.",
-"q2": "How do I use it?", "a2": "Write to a {Mate}. It works on it and answers here. You can do something else in the meantime.",
+"q2": "How do I use it?", "a2": "Write to a {Mate}. It works on it and answers here. You can do something else in the meantime. Tell it, too, what it should help you with in the long run. You can ask it any time what it has in mind.",
 "q3": "How do I get a new {Mate}?", "a3": "Ask the concierge. For example: “I need someone for the garden.”",
-"q4": "How do I stop a {Mate}?", "a4": "Press Pause on its card. Press Start to wake it.",
+"q4": "How do I stop a {Mate}?", "a4": "To stop what it is working on, press Stop under its answer. To let it rest, press Pause on its card. Start wakes it.",
 "q5": "Where are the files of my {Mates}?", "a5": "In the folder DENMATES on your computer. They belong to you.",
 "q6": "What leaves my computer?", "a6": "A {Mate} sends your messages and the files it reads to its AI service. The files stay on your computer.",
 "q7": "What about my Claude connectors?", "a7": "If you sign in with Claude, your {Mates} can use what you connected to Claude. For example mail, calendar or files. They cannot send mail, invite anybody to an appointment or share a file. They write a draft or propose it. The last step is yours.",
@@ -1904,6 +1943,37 @@ en: {
 "away_err": "That did not work. Is a file of {name} still open in another program? Close it and try again.",
 "away_busy": "{name} is still working and could not be stopped. Try again in a moment.",
 "away_taken": "A folder named {name} already lies with your {Mates}. So {name} cannot come back.",
+"nt_btn": "New conversation", "nt_h": "New conversation with {name}?", "nt_go": "Start anew", "nt_doing": "One moment ...", "nt_err": "That did not work. Try once more.",
+"nt_p": "All messages in this conversation will be deleted. This cannot be undone.", "nt_kept": "What {name} has made stays as it is now.", "nt_run": "{name} is working right now. That will be stopped.",
+"nt_notes": "Delete its notes too", "nt_notes_p": "What all {Mates} know stays.",
+"pic_add": "Send a picture", "pic_n": "Picture {n}", "pic_off": "Leave out picture {n}", "pic_open": "Show it large", "pic_save": "Save", "pic_many": "Four pictures at most.",
+"pic_kind": "The browser cannot read this picture.", "pic_err": "The picture did not get through. Try again.",
+"pic_blind": "The model of {name} cannot see pictures. You choose another one on its card.",
+"box_h": "Version",
+"box_mine": "You have {Denmates} {v}.",
+"box_newest": "That is the newest. Last looked: {d}.",
+"box_there": "Version {v} is here.",
+"box_go": "Update now",
+"box_keep": "It takes less than a minute. Your {Mates}, what they know and your sign-ins stay.",
+"box_inst": "Version {v} is here. It needs the installer: download it and start it. Everything stays.",
+"box_dl": "To the download",
+"box_look": "Look for a new version",
+"box_looking": "Looking ...",
+"box_fetch": "Fetching version {v}. Your {Mates} go on working.",
+"box_start": "The box starts again. The page then loads by itself.",
+"box_e_look": "GitHub could not be reached. Try again later.",
+"box_e_go": "That did not work. You still have {v}.",
+"box_failed": "Version {v} did not start. The one before runs again.",
+"box_busy": "Working right now: {names}. That is interrupted, and they go on afterwards.",
+"box_anyway": "Update all the same",
+"box_new": "New in {v}",
+"box_between": "{v} and a bit more (in the works, {id})",
+"q34": "How do I get a new version?",
+"a34": "Open Settings. Under “Version” you see whether there is a new one, and with one click you have it. Your {Mates}, what they know and your sign-ins stay. Once a day the box asks GitHub whether there is a new version.",
+"q33": "Can I show a {Mate} a picture?",
+"a33": "Yes. Press the picture sign beside the field, paste it or drag it into the chat, up to four at a time. The page makes large ones smaller and leaves out where a photo was taken. The picture goes to the AI service of your {Mate}. It can also cut it, turn it, brighten it or write on it, and shows you the result in the chat. It does not make photos or paintings.",
+"q32": "How do I start over with a {Mate}?",
+"a32": "Press “New conversation” above the chat. The messages are deleted, and the {Mate} begins fresh. Its notes stay, unless you delete them too. What it has made stays as it is now. Earlier versions of it are gone. The AI programs on your computer may keep a copy of the messages in their records.",
 "q11": "What if I no longer need a {Mate}?",
 "a11": "Open it. On its card, under the model, stands “Retire or delete”. Once retired it does nothing and costs nothing. Nothing is lost: its folder rests in DENMATES › _archive, and on Home you bring it back. Or delete it for good, with everything it knows and has made. The concierge always stays. Do you miss a deleted {Mate}, for example Nutrition? The concierge sets up a new one.",
 "sk_h": "What {name} can do and knows", "sk_skills": "Skills", "sk_fields": "Knowledge", "sk_mark_box": "from the box", "sk_mark_own": "its own",
@@ -1915,7 +1985,7 @@ en: {
 "sk_kind_field": "Knowledge", "sk_back": "Take back", "sk_back_sure": "Take “{name}” back from all {Mates}?", "sk_back_done": "Taken back.",
 "sk_back_gone": "That was taken back just now. The list is up to date again.",
 "sk_all_kept": "Taking back removes it here only. The {Mate} it came from keeps its own.",
-"sk_box_page": "A page you open on the computer or the phone: a plan, a list to tick.", "sk_box_pdf": "A PDF to print or send: a letter, an overview.",
+"sk_box_page": "A page you open on the computer or the phone: a plan, a list to tick.", "sk_box_picture": "Changing a picture or drawing one: cutting, turning, brightening, writing on it.", "sk_box_pdf": "A PDF to print or send: a letter, an overview.",
 "sk_box_ground": "Reading up on a subject and keeping the source of every rule.",
 "sk_box_research": "Looking into a question on the web, reading several sources and naming them.",
 "sk_box_skill": "Writing down a new skill, or taking in one you give it.", "sk_box_learn-from": "Taking over what another {Mate} has learned.",
@@ -2129,7 +2199,7 @@ en: {
 "fm_add": "Add somebody",
 "fm_add_p": "Name, PIN, done",
 "fm_add_go": "Add",
-"fm_add_child": "A child begins with a narrow frame: nothing looked up on the internet, only its own part of the home, 40 messages a day. You change that right after. What it writes goes to the service behind the model. Some learn from it; it says so beside the model.",
+"fm_add_child": "A child begins with a narrow frame: nothing looked up on the internet, only its own part of the home, short answers, 40 messages a day. You change that right after. What it writes goes to the service behind the model. Some learn from it; it says so beside the model.",
 "fm_add_adult": "A grown-up begins with a wide frame: looking things up on the internet, everything in sight, no limit a day. You change that right after.",
 "fm_done": "{name} lives here now.",
 "fm_done_p": "{name} opens the same address on a device of their own, taps the door and enters the PIN. How other devices get here is under",
@@ -2171,10 +2241,12 @@ en: {
 "fm_used": "Today so far: {n}",
 "fm_less": "Fewer",
 "fm_more": "More",
+"fm_short": "Short, simple answers",
+"fm_short_p": "Three short sentences at most, and one question at a time. {name} gets more by asking.",
 "fm_words": "What {name} may do and what not",
 "fm_words_ph": "For example: help with homework, but do not solve it. No scary stories.",
 "fm_fest_b": "The box holds the switches.",
-"fm_fest": "The model follows your words as well as it can. {name} sees on every page that you can read along.",
+"fm_fest": "The model follows your words, and keeps answers short, as well as it can. {name} sees on every page that you can read along.",
 "fm_remove": "Take {name} out",
 "fm_remove_h": "Take {name} out?",
 "fm_remove_p": "{name} can then no longer sign in, and the {Mates} of {name} rest.",
@@ -2258,8 +2330,8 @@ en: {
 "fm_help_a_d": "Everybody has an entrance with their name. Behind it live their own {Mates}. Those of the others are closed doors: one sees the name, the animal and whether there is work going on, never on what.",
 "fm_help_a_c": "Everybody has rooms in their own colour. In them live their own {Mates}. Those of the others are closed doors: one sees the name, the figure and whether there is work going on, never on what.",
 "fm_help_b_h": "Who reads along",
-"fm_help_b": "{boss} can read all conversations and change the notes. It says so on every page, so that nobody forgets.",
-"fm_help_b_a": "You can read all conversations and change the notes. Every page of the others says that you can read along, so that nobody forgets.",
+"fm_help_b": "{boss} can read all conversations and change the notes. It says so on every page, so that nobody forgets. Only {boss} can delete a child's conversation.",
+"fm_help_b_a": "You can read all conversations and change the notes. Every page of the others says that you can read along, so that nobody forgets. Only you can delete a child's conversation.",
 "fm_help_c_h": "Who talks to whom",
 "fm_help_c": "Two {Mates} write to each other when both doors are open for it. How far a door opens you set on the card of your {Mate}, under “Who it talks to”.",
 "fm_help_d_h": "What belongs to everybody",
@@ -2299,13 +2371,13 @@ de: {
 "d_limit": "Das Tageslimit ist erreicht.", "d_need": "Braucht deine Antwort, um weiterzumachen.", "d_update": "Macht nach dem Update weiter.",
 "msg_wait_1": "1 Nachricht wartet", "msg_wait_n": "{n} Nachrichten warten",
 "conv": "Gespräch", "today": "heute", "runs_on": "Läuft auf",
-"btn_pause": "Pausieren", "btn_start": "Starten", "btn_files": "Dateien",
+"btn_halt": "Stoppen", "halting": "Wird gestoppt ...", "halt_bad": "Das hat nicht geklappt. Versuch es noch einmal.", "btn_pause": "Pausieren", "btn_start": "Starten", "btn_files": "Dateien",
 "back_start": "Zurück zum Start", "pick_mate": "{Mate} wählen",
 "chat_h": "Gespräch mit {name}", "say_ph": "Schreib an {name} ...", "you": "Du",
 "works_on": "{name} arbeitet daran ...", "wait_paused": "{name} ist pausiert. Drücke Starten.",
 "wait_cap": "Das Tageslimit für API-Keys ist erreicht. {name} macht morgen weiter. Soll es heute weitergehen, erhöhe das Limit unter Einstellungen.", "answer": "Antwort",
 "wait_update": "Die Box aktualisiert gerade die KI-Programme. {name} macht danach weiter.",
-"chat_empty": "Schreib die erste Nachricht.", "send": "Senden",
+"chat_hello": "Hallo {name}, was machen wir?", "chat_hello_0": "Hallo! Was machen wir?", "chat_empty": "Schreib die erste Nachricht.", "send": "Senden",
 "files_where": "Auf deinem Computer im Ordner DENMATES › {name}",
 "back": "Zurück", "close": "Schließen", "files_empty": "Dieser Ordner ist leer.", "files_err": "Das lässt sich nicht öffnen.",
 "files_what": "Alles, was {name} für dich gemacht hat. Jede Arbeit hat ihren Ordner, das Datum steht vorn.",
@@ -2373,9 +2445,9 @@ de: {
 "upd_h": "Aktualisierungen", "upd_note": "Die Box aktualisiert die KI-Programme einmal am Tag.", "upd_last": "Letztes Update: {d}", "upd_running": "Wird aktualisiert ...", "upd_now": "Jetzt aktualisieren",
 "upd_failed": "Das Update vom {d} hat nicht geklappt. Die Box versucht es in etwa einer Stunde noch einmal. Deine {Mates} arbeiten mit den Programmen weiter, wie sie sind.", "upd_failed_p": "Nicht aktualisiert: {names}.",
 "q1": "Was ist {Denmates}?", "a1": "Eine Box auf deinem Computer. Darin wohnen deine {Mates}. Jeder {Mate} hat eine Aufgabe.",
-"q2": "Wie benutze ich es?", "a2": "Schreib einem {Mate}. Er arbeitet daran und antwortet hier. Du kannst inzwischen etwas anderes tun.",
+"q2": "Wie benutze ich es?", "a2": "Schreib einem {Mate}. Er arbeitet daran und antwortet hier. Du kannst inzwischen etwas anderes tun. Sag ihm auch, wobei er dir auf Dauer helfen soll. Du kannst ihn jederzeit fragen, was er sich vorgenommen hat.",
 "q3": "Wie bekomme ich einen neuen {Mate}?", "a3": "Frag den Concierge. Zum Beispiel: „Ich brauche jemanden für den Garten.“",
-"q4": "Wie halte ich einen {Mate} an?", "a4": "Drücke Pausieren auf seiner Karte. Mit Starten weckst du ihn wieder.",
+"q4": "Wie halte ich einen {Mate} an?", "a4": "Woran er gerade arbeitet, beendest du mit Stoppen unter seiner Antwort. Soll er ganz ruhen, drücke Pausieren auf seiner Karte. Mit Starten weckst du ihn wieder.",
 "q5": "Wo sind die Dateien meiner {Mates}?", "a5": "Im Ordner DENMATES auf deinem Computer. Sie gehören dir.",
 "q6": "Was verlässt meinen Computer?", "a6": "Ein {Mate} schickt deine Nachrichten und die Dateien, die er liest, an seinen KI-Dienst. Die Dateien bleiben auf deinem Computer.",
 "q7": "Was ist mit meinen Claude-Verbindungen?", "a7": "Meldest du dich mit Claude an, können deine {Mates} nutzen, was du mit Claude verbunden hast. Zum Beispiel Mail, Kalender oder Dateien. Mails abschicken, zu einem Termin einladen oder eine Datei teilen können sie nicht. Sie schreiben einen Entwurf oder schlagen es vor. Den letzten Schritt machst du.",
@@ -2489,6 +2561,37 @@ de: {
 "away_err": "Das hat nicht geklappt. Ist noch eine Datei von {name} in einem anderen Programm offen? Schließ sie und versuch es noch einmal.",
 "away_busy": "{name} arbeitet noch und ließ sich nicht anhalten. Versuch es gleich noch einmal.",
 "away_taken": "Bei deinen {Mates} liegt schon ein Ordner namens {name}. Darum kann {name} nicht zurück.",
+"nt_btn": "Neues Gespräch", "nt_h": "Neues Gespräch mit {name}?", "nt_go": "Neu anfangen", "nt_doing": "Einen Moment ...", "nt_err": "Das hat nicht geklappt. Versuch es noch einmal.",
+"nt_p": "Alle Nachrichten in diesem Gespräch werden gelöscht. Das lässt sich nicht rückgängig machen.", "nt_kept": "Was {name} gemacht hat, bleibt, wie es jetzt ist.", "nt_run": "{name} arbeitet gerade. Das wird gestoppt.",
+"nt_notes": "Auch seine Notizen löschen", "nt_notes_p": "Was alle {Mates} wissen, bleibt.",
+"pic_add": "Bild mitschicken", "pic_n": "Bild {n}", "pic_off": "Bild {n} weglassen", "pic_open": "Groß zeigen", "pic_save": "Speichern", "pic_many": "Höchstens vier Bilder auf einmal.",
+"pic_kind": "Dieses Bild kann der Browser nicht lesen.", "pic_err": "Das Bild ging nicht durch. Versuch es noch einmal.",
+"pic_blind": "Das Modell von {name} sieht keine Bilder. Ein anderes wählst du auf seiner Karte.",
+"box_h": "Version",
+"box_mine": "Du hast {Denmates} {v}.",
+"box_newest": "Das ist die neueste. Zuletzt nachgesehen: {d}.",
+"box_there": "Version {v} ist da.",
+"box_go": "Jetzt aktualisieren",
+"box_keep": "Es dauert keine Minute. Deine {Mates}, ihr Wissen und deine Anmeldungen bleiben.",
+"box_inst": "Version {v} ist da. Sie braucht das Installationsprogramm: Lade es herunter und starte es. Alles bleibt.",
+"box_dl": "Zum Download",
+"box_look": "Nach neuer Version sehen",
+"box_looking": "Sehe nach ...",
+"box_fetch": "Version {v} wird geholt. Deine {Mates} arbeiten weiter.",
+"box_start": "Die Box startet neu. Danach lädt sich die Seite von selbst.",
+"box_e_look": "GitHub war nicht zu erreichen. Versuch es später noch einmal.",
+"box_e_go": "Das hat nicht geklappt. Du hast weiter {v}.",
+"box_failed": "Version {v} ließ sich nicht starten. Die vorige läuft wieder.",
+"box_busy": "Gerade bei der Arbeit: {names}. Das wird unterbrochen und geht danach weiter.",
+"box_anyway": "Trotzdem aktualisieren",
+"box_new": "Neu in {v}",
+"box_between": "{v} und etwas mehr (Zwischenstand {id})",
+"q34": "Wie bekomme ich eine neue Version?",
+"a34": "Öffne die Einstellungen. Unter „Version“ siehst du, ob es eine neue gibt, und mit einem Klick hast du sie. Deine {Mates}, ihr Wissen und deine Anmeldungen bleiben. Einmal am Tag fragt die Box bei GitHub, ob es eine neue Version gibt.",
+"q33": "Kann ich einem {Mate} ein Bild zeigen?",
+"a33": "Ja. Drück auf das Bildzeichen neben dem Feld, füg es ein oder zieh es ins Gespräch, bis zu vier auf einmal. Große macht die Seite kleiner, und wo ein Foto aufgenommen wurde, lässt sie weg. Das Bild geht an den KI-Dienst deines {Mates}. Er kann es auch zuschneiden, drehen, aufhellen oder beschriften und zeigt dir das Ergebnis im Gespräch. Fotos oder Gemälde macht er nicht.",
+"q32": "Wie fange ich mit einem {Mate} neu an?",
+"a32": "Drücke über dem Gespräch auf „Neues Gespräch“. Die Nachrichten werden gelöscht, und der {Mate} beginnt frisch. Seine Notizen bleiben, außer du löschst sie mit. Was er gemacht hat, bleibt, wie es jetzt ist. Frühere Fassungen davon sind weg. In den Aufzeichnungen der KI-Programme auf deinem Computer kann eine Kopie der Nachrichten bleiben.",
 "q11": "Was, wenn ich einen {Mate} nicht mehr brauche?",
 "a11": "Öffne ihn. Auf seiner Karte steht unter dem Modell „Ruhestand oder löschen“. Im Ruhestand tut er nichts und kostet nichts. Nichts geht verloren: Sein Ordner liegt in DENMATES › _archive, und auf Start holst du ihn zurück. Oder lösch ihn für immer, mit allem, was er weiß und gemacht hat. Der Concierge bleibt immer. Fehlt dir ein gelöschter {Mate}, zum Beispiel Nutrition? Der Concierge richtet dir einen neuen ein.",
 "sk_h": "Was {name} kann und weiß", "sk_skills": "Skills", "sk_fields": "Wissen", "sk_mark_box": "von der Box", "sk_mark_own": "eigenes",
@@ -2501,7 +2604,7 @@ de: {
 "sk_back_gone": "Das wurde gerade schon zurückgenommen. Die Liste ist wieder aktuell.",
 "sk_all_kept": "Zurücknehmen entfernt es nur hier. Der {Mate}, von dem es kommt, behält seins.",
 "sk_box_page": "Eine Seite, die du am Computer oder am Handy öffnest: ein Plan, eine Liste zum Abhaken.",
-"sk_box_pdf": "Ein PDF zum Drucken oder Verschicken: ein Brief, eine Übersicht.",
+"sk_box_picture": "Ein Bild bearbeiten oder zeichnen: zuschneiden, drehen, aufhellen, beschriften.", "sk_box_pdf": "Ein PDF zum Drucken oder Verschicken: ein Brief, eine Übersicht.",
 "sk_box_ground": "Sich in ein Gebiet einlesen und zu jeder Regel die Quelle behalten.",
 "sk_box_research": "Einer Frage im Internet nachgehen, mehrere Quellen lesen und sie nennen.",
 "sk_box_skill": "Einen neuen Skill aufschreiben, oder einen aufnehmen, den du ihm gibst.",
@@ -2718,7 +2821,7 @@ de: {
 "fm_add": "Jemanden dazuholen",
 "fm_add_p": "Name, PIN, fertig",
 "fm_add_go": "Dazuholen",
-"fm_add_child": "Ein Kind beginnt mit engem Rahmen: ohne Suche im Internet, nur der eigene Bereich, 40 Nachrichten am Tag. Du änderst das gleich danach. Was es schreibt, geht an den Dienst hinter dem Modell. Manche lernen daraus; das steht beim Modell.",
+"fm_add_child": "Ein Kind beginnt mit engem Rahmen: ohne Suche im Internet, nur der eigene Bereich, kurze Antworten, 40 Nachrichten am Tag. Du änderst das gleich danach. Was es schreibt, geht an den Dienst hinter dem Modell. Manche lernen daraus; das steht beim Modell.",
 "fm_add_adult": "Ein Erwachsener beginnt mit weitem Rahmen: mit Suche im Internet, alles sichtbar, ohne Grenze am Tag. Du änderst das gleich danach.",
 "fm_done": "{name} wohnt jetzt hier.",
 "fm_done_p": "{name} öffnet dieselbe Adresse auf dem eigenen Gerät, tippt auf die Tür und gibt die PIN ein. Wie andere Geräte hierher kommen, steht unter",
@@ -2760,10 +2863,12 @@ de: {
 "fm_used": "Heute bisher: {n}",
 "fm_less": "Weniger",
 "fm_more": "Mehr",
+"fm_short": "Kurze, einfache Antworten",
+"fm_short_p": "Höchstens drei kurze Sätze und eine Frage auf einmal. Fragt {name} nach, kommt mehr.",
 "fm_words": "Was {name} darf und was nicht",
 "fm_words_ph": "Zum Beispiel: Hilf bei den Hausaufgaben, aber löse sie nicht. Keine Gruselgeschichten.",
 "fm_fest_b": "Die Schalter hält die Box ein.",
-"fm_fest": "An deine Worte hält sich das Modell, so gut es kann. {name} sieht auf jeder Seite, dass du mitlesen kannst.",
+"fm_fest": "An deine Worte und an kurze Antworten hält sich das Modell, so gut es kann. {name} sieht auf jeder Seite, dass du mitlesen kannst.",
 "fm_remove": "{name} herausnehmen",
 "fm_remove_h": "{name} herausnehmen?",
 "fm_remove_p": "{name} kann sich dann nicht mehr anmelden, und die {Mates} von {name} ruhen.",
@@ -2847,8 +2952,8 @@ de: {
 "fm_help_a_d": "Jeder hat einen Eingang mit seinem Namen. Dahinter wohnen die eigenen {Mates}. Die der anderen sind geschlossene Türen: Man sieht den Namen, das Tier und ob gearbeitet wird, nie woran.",
 "fm_help_a_c": "Jeder hat Zimmer in seiner Farbe. Darin wohnen die eigenen {Mates}. Die der anderen sind geschlossene Türen: Man sieht den Namen, die Figur und ob gearbeitet wird, nie woran.",
 "fm_help_b_h": "Wer mitliest",
-"fm_help_b": "{boss} kann alle Gespräche lesen und die Notizen ändern. Dass mitgelesen werden kann, steht auf jeder Seite, damit es niemand vergisst.",
-"fm_help_b_a": "Du kannst alle Gespräche lesen und die Notizen ändern. Auf jeder Seite der anderen steht, dass du mitlesen kannst, damit es niemand vergisst.",
+"fm_help_b": "{boss} kann alle Gespräche lesen und die Notizen ändern. Dass mitgelesen werden kann, steht auf jeder Seite, damit es niemand vergisst. Das Gespräch eines Kindes kann nur {boss} löschen.",
+"fm_help_b_a": "Du kannst alle Gespräche lesen und die Notizen ändern. Auf jeder Seite der anderen steht, dass du mitlesen kannst, damit es niemand vergisst. Das Gespräch eines Kindes kannst nur du löschen.",
 "fm_help_c_h": "Wer mit wem redet",
 "fm_help_c": "Zwei {Mates} schreiben sich, wenn beide Türen dafür offen sind. Wie weit eine Tür aufgeht, stellst du auf der Karte deines {Mate} ein, unter „Mit wem er redet“.",
 "fm_help_d_h": "Was allen gehört",
@@ -2888,13 +2993,13 @@ fr: {
 "d_limit": "La limite du jour est atteinte.", "d_need": "A besoin de votre réponse pour continuer.", "d_update": "Reprend après la mise à jour.",
 "msg_wait_1": "1 message en attente", "msg_wait_n": "{n} messages en attente",
 "conv": "Conversation", "today": "aujourd'hui", "runs_on": "Tourne sur",
-"btn_pause": "Pause", "btn_start": "Démarrer", "btn_files": "Fichiers",
+"btn_halt": "Arrêter", "halting": "Arrêt en cours ...", "halt_bad": "Cela n'a pas fonctionné. Réessayez.", "btn_pause": "Pause", "btn_start": "Démarrer", "btn_files": "Fichiers",
 "back_start": "Retour à l'accueil", "pick_mate": "Choisir un {Mate}",
 "chat_h": "Conversation avec {name}", "say_ph": "Écrire à {name} ...", "you": "Vous",
 "works_on": "{name} y travaille ...", "wait_paused": "{name} est en pause. Appuyez sur Démarrer.",
 "wait_cap": "La limite du jour pour les clés API est atteinte. {name} reprend demain. Pour continuer aujourd'hui, augmentez la limite sous Réglages.", "answer": "réponse",
 "wait_update": "La boîte met à jour les programmes IA. {name} reprend ensuite.",
-"chat_empty": "Écrivez le premier message.", "send": "Envoyer",
+"chat_hello": "Bonjour {name}, on fait quoi ?", "chat_hello_0": "Bonjour ! On fait quoi ?", "chat_empty": "Écrivez le premier message.", "send": "Envoyer",
 "files_where": "Sur votre ordinateur, dans le dossier DENMATES › {name}",
 "back": "Retour", "close": "Fermer", "files_empty": "Ce dossier est vide.", "files_err": "Impossible d'ouvrir ceci.",
 "files_what": "Tout ce que {name} a fait pour vous. Chaque travail a son dossier, la date en premier.",
@@ -2962,9 +3067,9 @@ fr: {
 "upd_h": "Mises à jour", "upd_note": "La boîte met à jour les programmes IA une fois par jour.", "upd_last": "Dernière mise à jour : {d}", "upd_running": "Mise à jour ...", "upd_now": "Mettre à jour",
 "upd_failed": "La mise à jour du {d} n'a pas fonctionné. La boîte réessaie dans une heure environ. Vos {Mates} continuent avec les programmes tels qu'ils sont.", "upd_failed_p": "Non mis à jour : {names}.",
 "q1": "Qu'est-ce que {Denmates} ?", "a1": "Une boîte sur votre ordinateur. Vos {Mates} y vivent. Chaque {Mate} a une tâche.",
-"q2": "Comment l'utiliser ?", "a2": "Écrivez à un {Mate}. Il y travaille et répond ici. Vous pouvez faire autre chose pendant ce temps.",
+"q2": "Comment l'utiliser ?", "a2": "Écrivez à un {Mate}. Il y travaille et répond ici. Vous pouvez faire autre chose pendant ce temps. Dites-lui aussi en quoi il doit vous aider à la longue. Vous pouvez lui demander à tout moment ce qu'il a prévu.",
 "q3": "Comment avoir un nouveau {Mate} ?", "a3": "Demandez au concierge. Par exemple : « J'ai besoin de quelqu'un pour le jardin. »",
-"q4": "Comment arrêter un {Mate} ?", "a4": "Appuyez sur Pause sur sa carte. Appuyez sur Démarrer pour le réveiller.",
+"q4": "Comment arrêter un {Mate} ?", "a4": "Pour arrêter ce qu'il est en train de faire, appuyez sur Arrêter sous sa réponse. Pour le laisser se reposer, appuyez sur Pause sur sa carte. Démarrer le réveille.",
 "q5": "Où sont les fichiers de mes {Mates} ?", "a5": "Dans le dossier DENMATES sur votre ordinateur. Ils sont à vous.",
 "q6": "Qu'est-ce qui quitte mon ordinateur ?", "a6": "Un {Mate} envoie vos messages et les fichiers qu'il lit à son service IA. Les fichiers restent sur votre ordinateur.",
 "q7": "Et mes connecteurs Claude ?", "a7": "Si vous vous connectez avec Claude, vos {Mates} peuvent utiliser ce que vous avez relié à Claude. Par exemple le courrier, l'agenda ou les fichiers. Ils ne peuvent pas envoyer de courrier, inviter quelqu'un à un rendez-vous ou partager un fichier. Ils écrivent un brouillon ou le proposent. Le dernier pas, c'est vous qui le faites.",
@@ -3078,6 +3183,37 @@ fr: {
 "away_err": "Cela n'a pas marché. Un fichier de {name} est-il encore ouvert dans un autre programme ? Fermez-le et réessayez.",
 "away_busy": "{name} travaille encore et n'a pas pu être arrêté. Réessayez dans un instant.",
 "away_taken": "Un dossier nommé {name} se trouve déjà parmi vos {Mates}. {name} ne peut donc pas revenir.",
+"nt_btn": "Nouvelle conversation", "nt_h": "Nouvelle conversation avec {name} ?", "nt_go": "Recommencer", "nt_doing": "Un instant ...", "nt_err": "Cela n'a pas fonctionné. Réessayez.",
+"nt_p": "Tous les messages de cette conversation seront supprimés. Impossible de revenir en arrière.", "nt_kept": "Ce que {name} a fait reste tel qu'il est maintenant.", "nt_run": "{name} est en train de travailler. Ce travail sera arrêté.",
+"nt_notes": "Supprimer aussi ses notes", "nt_notes_p": "Ce que tous les {Mates} savent reste.",
+"pic_add": "Joindre une image", "pic_n": "Image {n}", "pic_off": "Retirer l'image {n}", "pic_open": "Voir en grand", "pic_save": "Enregistrer", "pic_many": "Quatre images au plus à la fois.",
+"pic_kind": "Le navigateur ne peut pas lire cette image.", "pic_err": "L'image n'est pas passée. Réessayez.",
+"pic_blind": "Le modèle de {name} ne voit pas les images. Vous en choisissez un autre sur sa carte.",
+"box_h": "Version",
+"box_mine": "Vous avez {Denmates} {v}.",
+"box_newest": "C'est la plus récente. Dernière vérification : {d}.",
+"box_there": "La version {v} est là.",
+"box_go": "Mettre à jour maintenant",
+"box_keep": "Cela prend moins d'une minute. Vos {Mates}, ce qu'ils savent et vos connexions restent.",
+"box_inst": "La version {v} est là. Il lui faut le programme d'installation : téléchargez-le et lancez-le. Tout reste.",
+"box_dl": "Vers le téléchargement",
+"box_look": "Chercher une nouvelle version",
+"box_looking": "Vérification ...",
+"box_fetch": "La version {v} arrive. Vos {Mates} continuent de travailler.",
+"box_start": "La boîte redémarre. Ensuite, la page se recharge toute seule.",
+"box_e_look": "GitHub n'était pas joignable. Réessayez plus tard.",
+"box_e_go": "Cela n'a pas fonctionné. Vous avez toujours {v}.",
+"box_failed": "La version {v} n'a pas démarré. La précédente tourne de nouveau.",
+"box_busy": "En plein travail : {names}. C'est interrompu et reprend ensuite.",
+"box_anyway": "Mettre à jour quand même",
+"box_new": "Nouveau dans {v}",
+"box_between": "{v} et un peu plus (version intermédiaire {id})",
+"q34": "Comment obtenir une nouvelle version ?",
+"a34": "Ouvrez les Réglages. Sous « Version », vous voyez s'il y en a une nouvelle, et en un clic vous l'avez. Vos {Mates}, ce qu'ils savent et vos connexions restent. Une fois par jour, la boîte demande à GitHub s'il y a une nouvelle version.",
+"q33": "Puis-je montrer une image à un {Mate} ?",
+"a33": "Oui. Appuyez sur le signe d'image à côté du champ, collez-la ou glissez-la dans la conversation, jusqu'à quatre à la fois. La page réduit les grandes et n'indique pas où une photo a été prise. L'image va au service d'IA de votre {Mate}. Il peut aussi la recadrer, la tourner, l'éclaircir ou écrire dessus, et vous montre le résultat dans la conversation. Il ne fait ni photos ni peintures.",
+"q32": "Comment repartir de zéro avec un {Mate} ?",
+"a32": "Appuyez sur « Nouvelle conversation » au-dessus de la conversation. Les messages sont supprimés, et le {Mate} repart à neuf. Ses notes restent, sauf si vous les supprimez aussi. Ce qu'il a fait reste tel qu'il est maintenant. Les versions précédentes disparaissent. Les programmes d'IA sur votre ordinateur peuvent garder une copie des messages dans leurs archives.",
 "q11": "Et si je n'ai plus besoin d'un {Mate} ?",
 "a11": "Ouvrez-le. Sur sa carte, sous le modèle, se trouve « Retraite ou suppression ». À la retraite, il ne fait rien et ne coûte rien. Rien n'est perdu : son dossier se trouve dans DENMATES › _archive, et sur l'accueil vous le faites revenir. Ou supprimez-le définitivement, avec tout ce qu'il sait et a fait. Le concierge reste toujours. Un {Mate} supprimé vous manque, par exemple Nutrition ? Le concierge vous en crée un nouveau.",
 "sk_h": "Ce que {name} sait faire et ce qu'il sait", "sk_skills": "Compétences", "sk_fields": "Connaissances", "sk_mark_box": "de la boîte",
@@ -3092,7 +3228,7 @@ fr: {
 "sk_back_gone": "Cela vient déjà d'être retiré. La liste est de nouveau à jour.",
 "sk_all_kept": "Retirer ne l'enlève qu'ici. Le {Mate} qui l'a partagé garde le sien.",
 "sk_box_page": "Une page que vous ouvrez sur l'ordinateur ou le téléphone : un planning, une liste à cocher.",
-"sk_box_pdf": "Un PDF à imprimer ou à envoyer : une lettre, un récapitulatif.",
+"sk_box_picture": "Retoucher ou dessiner une image : recadrer, tourner, éclaircir, écrire dessus.", "sk_box_pdf": "Un PDF à imprimer ou à envoyer : une lettre, un récapitulatif.",
 "sk_box_ground": "Se documenter sur un domaine et garder la source de chaque règle.",
 "sk_box_research": "Creuser une question sur Internet, lire plusieurs sources et les citer.",
 "sk_box_skill": "Écrire une nouvelle compétence, ou en adopter une que vous lui donnez.",
@@ -3313,7 +3449,7 @@ fr: {
 "fm_add": "Ajouter quelqu'un",
 "fm_add_p": "Prénom, code PIN, c'est tout",
 "fm_add_go": "Ajouter",
-"fm_add_child": "Un enfant commence avec un cadre étroit : sans recherche sur internet, seulement son propre espace, 40 messages par jour. Vous le changez juste après. Ce qu'il écrit va au service derrière le modèle. Certains en apprennent ; c'est indiqué à côté du modèle.",
+"fm_add_child": "Un enfant commence avec un cadre étroit : sans recherche sur internet, seulement son propre espace, des réponses courtes, 40 messages par jour. Vous le changez juste après. Ce qu'il écrit va au service derrière le modèle. Certains en apprennent ; c'est indiqué à côté du modèle.",
 "fm_add_adult": "Un adulte commence avec un cadre large : avec recherche sur internet, tout est visible, sans limite par jour. Vous le changez juste après.",
 "fm_done": "{name} vit ici maintenant.",
 "fm_done_p": "{name} ouvre la même adresse sur son appareil, touche sa porte et saisit le code PIN. Pour relier d'autres appareils, voyez",
@@ -3355,10 +3491,12 @@ fr: {
 "fm_used": "Aujourd'hui : {n}",
 "fm_less": "Moins",
 "fm_more": "Plus",
+"fm_short": "Réponses courtes et simples",
+"fm_short_p": "Trois phrases courtes au plus, et une question à la fois. Si {name} demande, il y en a plus.",
 "fm_words": "Ce que {name} peut faire ou non",
 "fm_words_ph": "Par exemple : aide pour les devoirs, mais ne les fais pas. Pas d'histoires qui font peur.",
 "fm_fest_b": "La box tient les réglages.",
-"fm_fest": "Le modèle suit vos mots du mieux qu'il peut. {name} voit sur chaque page que vous pouvez lire.",
+"fm_fest": "Le modèle suit vos mots, et répond court, du mieux qu'il peut. {name} voit sur chaque page que vous pouvez lire.",
 "fm_remove": "Retirer {name}",
 "fm_remove_h": "Retirer {name} ?",
 "fm_remove_p": "{name} ne peut alors plus se connecter, et les {Mates} de {name} se reposent.",
@@ -3442,8 +3580,8 @@ fr: {
 "fm_help_a_d": "Chacun a une entrée à son nom. Derrière vivent ses propres {Mates}. Ceux des autres sont des portes fermées : on voit le nom, l'animal et s'il y a du travail, jamais sur quoi.",
 "fm_help_a_c": "Chacun a des pièces à sa couleur. Ses propres {Mates} y vivent. Ceux des autres sont des portes fermées : on voit le nom, la figure et s'il y a du travail, jamais sur quoi.",
 "fm_help_b_h": "Qui peut lire",
-"fm_help_b": "{boss} peut lire toutes les conversations et changer les notes. Chaque page dit qu'on peut lire ici, pour que personne ne l'oublie.",
-"fm_help_b_a": "Vous pouvez lire toutes les conversations et changer les notes. Chaque page des autres dit que vous pouvez lire, pour que personne ne l'oublie.",
+"fm_help_b": "{boss} peut lire toutes les conversations et changer les notes. Chaque page dit qu'on peut lire ici, pour que personne ne l'oublie. La conversation d'un enfant, il n'y a que {boss} qui peut la supprimer.",
+"fm_help_b_a": "Vous pouvez lire toutes les conversations et changer les notes. Chaque page des autres dit que vous pouvez lire, pour que personne ne l'oublie. La conversation d'un enfant, il n'y a que vous qui pouvez la supprimer.",
 "fm_help_c_h": "Qui parle avec qui",
 "fm_help_c": "Deux {Mates} s'écrivent quand leurs deux portes sont ouvertes. Vous réglez l'ouverture d'une porte sur la carte de votre {Mate}, sous « Avec qui il parle ».",
 "fm_help_d_h": "Ce qui est à tous",
@@ -3483,13 +3621,13 @@ es: {
 "d_limit": "Se alcanzó el límite diario.", "d_need": "Necesita tu respuesta para seguir.", "d_update": "Sigue después de la actualización.",
 "msg_wait_1": "1 mensaje en espera", "msg_wait_n": "{n} mensajes en espera",
 "conv": "Conversación", "today": "hoy", "runs_on": "Funciona con",
-"btn_pause": "Pausar", "btn_start": "Iniciar", "btn_files": "Archivos",
+"btn_halt": "Detener", "halting": "Deteniendo ...", "halt_bad": "No ha funcionado. Inténtalo otra vez.", "btn_pause": "Pausar", "btn_start": "Iniciar", "btn_files": "Archivos",
 "back_start": "Volver al inicio", "pick_mate": "Elegir {Mate}",
 "chat_h": "Conversación con {name}", "say_ph": "Escribe a {name} ...", "you": "Tú",
 "works_on": "{name} está en ello ...", "wait_paused": "{name} está en pausa. Pulsa Iniciar.",
 "wait_cap": "Se alcanzó el límite diario de las claves API. {name} sigue mañana. Para seguir hoy, sube el límite en Ajustes.", "answer": "respuesta",
 "wait_update": "La caja está actualizando los programas de IA. {name} sigue después.",
-"chat_empty": "Escribe el primer mensaje.", "send": "Enviar",
+"chat_hello": "Hola, {name}, ¿qué hacemos?", "chat_hello_0": "¡Hola! ¿Qué hacemos?", "chat_empty": "Escribe el primer mensaje.", "send": "Enviar",
 "files_where": "En tu ordenador, en la carpeta DENMATES › {name}",
 "back": "Atrás", "close": "Cerrar", "files_empty": "Esta carpeta está vacía.", "files_err": "No se puede abrir.",
 "files_what": "Todo lo que {name} ha hecho para ti. Cada trabajo tiene su carpeta, con la fecha delante.",
@@ -3557,9 +3695,9 @@ es: {
 "upd_h": "Actualizaciones", "upd_note": "La caja actualiza los programas de IA una vez al día.", "upd_last": "Última actualización: {d}", "upd_running": "Actualizando ...", "upd_now": "Actualizar ahora",
 "upd_failed": "La actualización del {d} no funcionó. La caja lo intenta otra vez en una hora aproximadamente. Tus {Mates} siguen con los programas tal como están.", "upd_failed_p": "Sin actualizar: {names}.",
 "q1": "¿Qué es {Denmates}?", "a1": "Una caja en tu ordenador. En ella viven tus {Mates}. Cada {Mate} tiene una tarea.",
-"q2": "¿Cómo se usa?", "a2": "Escribe a un {Mate}. Trabaja en ello y responde aquí. Mientras tanto puedes hacer otra cosa.",
+"q2": "¿Cómo se usa?", "a2": "Escribe a un {Mate}. Trabaja en ello y responde aquí. Mientras tanto puedes hacer otra cosa. Dile también en qué debe ayudarte a la larga. Puedes preguntarle en cualquier momento qué tiene pensado.",
 "q3": "¿Cómo consigo un {Mate} nuevo?", "a3": "Pídeselo al concierge. Por ejemplo: «Necesito a alguien para el jardín.»",
-"q4": "¿Cómo paro a un {Mate}?", "a4": "Pulsa Pausar en su tarjeta. Pulsa Iniciar para despertarlo.",
+"q4": "¿Cómo paro a un {Mate}?", "a4": "Para detener lo que está haciendo, pulsa Detener debajo de su respuesta. Para que descanse, pulsa Pausar en su tarjeta. Con Iniciar lo despiertas.",
 "q5": "¿Dónde están los archivos de mis {Mates}?", "a5": "En la carpeta DENMATES de tu ordenador. Son tuyos.",
 "q6": "¿Qué sale de mi ordenador?", "a6": "Un {Mate} envía tus mensajes y los archivos que lee a su servicio de IA. Los archivos se quedan en tu ordenador.",
 "q7": "¿Y mis conectores de Claude?", "a7": "Si inicias sesión con Claude, tus {Mates} pueden usar lo que conectaste a Claude. Por ejemplo el correo, el calendario o los archivos. No pueden enviar correos, invitar a nadie a una cita ni compartir un archivo. Escriben un borrador o lo proponen. El último paso lo das tú.",
@@ -3673,6 +3811,37 @@ es: {
 "away_err": "No ha funcionado. ¿Sigue abierto un archivo de {name} en otro programa? Ciérralo e inténtalo de nuevo.",
 "away_busy": "{name} sigue trabajando y no se ha podido parar. Inténtalo de nuevo en un momento.",
 "away_taken": "Ya hay una carpeta llamada {name} entre tus {Mates}. Por eso {name} no puede volver.",
+"nt_btn": "Nueva conversación", "nt_h": "¿Nueva conversación con {name}?", "nt_go": "Empezar de nuevo", "nt_doing": "Un momento ...", "nt_err": "No ha funcionado. Inténtalo otra vez.",
+"nt_p": "Se borrarán todos los mensajes de esta conversación. No se puede deshacer.", "nt_kept": "Lo que {name} ha hecho se queda como está ahora.", "nt_run": "{name} está trabajando ahora. Eso se detendrá.",
+"nt_notes": "Borrar también sus notas", "nt_notes_p": "Lo que saben todos los {Mates} se queda.",
+"pic_add": "Enviar una imagen", "pic_n": "Imagen {n}", "pic_off": "Quitar la imagen {n}", "pic_open": "Ver en grande", "pic_save": "Guardar", "pic_many": "Cuatro imágenes como mucho.",
+"pic_kind": "El navegador no puede leer esta imagen.", "pic_err": "La imagen no ha llegado. Inténtalo otra vez.",
+"pic_blind": "El modelo de {name} no ve imágenes. Eliges otro en su tarjeta.",
+"box_h": "Versión",
+"box_mine": "Tienes {Denmates} {v}.",
+"box_newest": "Es la más reciente. Última comprobación: {d}.",
+"box_there": "Ya está la versión {v}.",
+"box_go": "Actualizar ahora",
+"box_keep": "Tarda menos de un minuto. Tus {Mates}, lo que saben y tus inicios de sesión se quedan.",
+"box_inst": "Ya está la versión {v}. Necesita el instalador: descárgalo e inícialo. Todo se queda.",
+"box_dl": "A la descarga",
+"box_look": "Buscar una versión nueva",
+"box_looking": "Buscando ...",
+"box_fetch": "Llega la versión {v}. Tus {Mates} siguen trabajando.",
+"box_start": "La caja se reinicia. Después la página se carga sola.",
+"box_e_look": "No se pudo llegar a GitHub. Inténtalo más tarde.",
+"box_e_go": "No ha funcionado. Sigues con {v}.",
+"box_failed": "La versión {v} no arrancó. Vuelve a funcionar la anterior.",
+"box_busy": "Trabajando ahora: {names}. Se interrumpe y sigue después.",
+"box_anyway": "Actualizar de todos modos",
+"box_new": "Nuevo en {v}",
+"box_between": "{v} y algo más (versión intermedia {id})",
+"q34": "¿Cómo consigo una versión nueva?",
+"a34": "Abre los Ajustes. En «Versión» ves si hay una nueva, y con un clic la tienes. Tus {Mates}, lo que saben y tus inicios de sesión se quedan. Una vez al día la caja pregunta a GitHub si hay una versión nueva.",
+"q33": "¿Puedo enseñarle una imagen a un {Mate}?",
+"a33": "Sí. Pulsa el signo de imagen junto al campo, pégala o arrástrala a la conversación, hasta cuatro a la vez. La página reduce las grandes y no dice dónde se hizo una foto. La imagen va al servicio de IA de tu {Mate}. También puede recortarla, girarla, aclararla o escribir encima, y te enseña el resultado en la conversación. No hace fotos ni pinturas.",
+"q32": "¿Cómo empiezo de nuevo con un {Mate}?",
+"a32": "Pulsa «Nueva conversación» encima de la conversación. Los mensajes se borran y el {Mate} empieza de cero. Sus notas se quedan, a no ser que las borres también. Lo que ha hecho se queda como está ahora. Las versiones anteriores desaparecen. Los programas de IA de tu ordenador pueden guardar una copia de los mensajes en sus registros.",
 "q11": "¿Y si ya no necesito a un {Mate}?",
 "a11": "Ábrelo. En su tarjeta, debajo del modelo, está «Jubilar o borrar». Una vez jubilado no hace nada y no cuesta nada. No se pierde nada: su carpeta está en DENMATES › _archive, y en Inicio lo traes de vuelta. O bórralo para siempre, con todo lo que sabe y ha hecho. El concierge se queda siempre. ¿Echas de menos un {Mate} borrado, por ejemplo Nutrition? El concierge te crea uno nuevo.",
 "sk_h": "Lo que {name} sabe hacer y lo que sabe", "sk_skills": "Habilidades", "sk_fields": "Conocimientos", "sk_mark_box": "de la caja",
@@ -3687,7 +3856,7 @@ es: {
 "sk_back_gone": "Eso ya se había retirado hace un momento. La lista vuelve a estar al día.",
 "sk_all_kept": "Retirar solo lo quita de aquí. El {Mate} que lo compartió conserva el suyo.",
 "sk_box_page": "Una página que abres en el ordenador o en el móvil: un plan, una lista para marcar.",
-"sk_box_pdf": "Un PDF para imprimir o enviar: una carta, un resumen.",
+"sk_box_picture": "Retocar o dibujar una imagen: recortar, girar, aclarar, escribir encima.", "sk_box_pdf": "Un PDF para imprimir o enviar: una carta, un resumen.",
 "sk_box_ground": "Documentarse sobre un tema y guardar la fuente de cada regla.",
 "sk_box_research": "Investigar una pregunta en internet, leer varias fuentes y citarlas.",
 "sk_box_skill": "Escribir una habilidad nueva, o incorporar una que tú le des.", "sk_box_learn-from": "Quedarse con lo que ha aprendido otro {Mate}.",
@@ -3902,7 +4071,7 @@ es: {
 "fm_add": "Añadir a alguien",
 "fm_add_p": "Nombre, PIN y listo",
 "fm_add_go": "Añadir",
-"fm_add_child": "Un niño empieza con un marco estrecho: sin buscar en internet, solo su propio espacio, 40 mensajes al día. Lo cambias justo después. Lo que escribe va al servicio que hay detrás del modelo. Algunos aprenden de ello; se indica junto al modelo.",
+"fm_add_child": "Un niño empieza con un marco estrecho: sin buscar en internet, solo su propio espacio, respuestas cortas, 40 mensajes al día. Lo cambias justo después. Lo que escribe va al servicio que hay detrás del modelo. Algunos aprenden de ello; se indica junto al modelo.",
 "fm_add_adult": "Un adulto empieza con un marco amplio: con búsqueda en internet, todo a la vista, sin límite al día. Lo cambias justo después.",
 "fm_done": "{name} ya vive aquí.",
 "fm_done_p": "{name} abre la misma dirección en su dispositivo, toca su puerta y escribe el PIN. Cómo llegan otros dispositivos está en",
@@ -3944,10 +4113,12 @@ es: {
 "fm_used": "Hoy hasta ahora: {n}",
 "fm_less": "Menos",
 "fm_more": "Más",
+"fm_short": "Respuestas cortas y sencillas",
+"fm_short_p": "Tres frases cortas como mucho, y una pregunta cada vez. Si {name} pregunta, hay más.",
 "fm_words": "Lo que {name} puede hacer y lo que no",
 "fm_words_ph": "Por ejemplo: ayuda con los deberes, pero no los resuelvas. Nada de historias de miedo.",
 "fm_fest_b": "La caja cumple los ajustes.",
-"fm_fest": "El modelo sigue tus palabras lo mejor que puede. {name} ve en cada página que puedes leer.",
+"fm_fest": "El modelo sigue tus palabras, y responde corto, lo mejor que puede. {name} ve en cada página que puedes leer.",
 "fm_remove": "Quitar a {name}",
 "fm_remove_h": "¿Quitar a {name}?",
 "fm_remove_p": "{name} ya no podrá entrar, y los {Mates} de {name} descansan.",
@@ -4031,8 +4202,8 @@ es: {
 "fm_help_a_d": "Cada uno tiene una entrada con su nombre. Detrás viven sus propios {Mates}. Los de los demás son puertas cerradas: se ve el nombre, el animal y si trabaja, nunca en qué.",
 "fm_help_a_c": "Cada uno tiene cuartos de su color. Allí viven sus propios {Mates}. Los de los demás son puertas cerradas: se ve el nombre, la figura y si trabaja, nunca en qué.",
 "fm_help_b_h": "Quién puede leer",
-"fm_help_b": "{boss} puede leer todas las conversaciones y cambiar las notas. Cada página dice quién puede leer, para que nadie lo olvide.",
-"fm_help_b_a": "Puedes leer todas las conversaciones y cambiar las notas. Cada página de los demás dice que puedes leer, para que nadie lo olvide.",
+"fm_help_b": "{boss} puede leer todas las conversaciones y cambiar las notas. Cada página dice quién puede leer, para que nadie lo olvide. Solo {boss} puede borrar la conversación de un niño.",
+"fm_help_b_a": "Puedes leer todas las conversaciones y cambiar las notas. Cada página de los demás dice que puedes leer, para que nadie lo olvide. Solo tú puedes borrar la conversación de un niño.",
 "fm_help_c_h": "Quién habla con quién",
 "fm_help_c": "Dos {Mates} se escriben cuando las dos puertas están abiertas. Hasta dónde se abre una puerta lo pones en la tarjeta de tu {Mate}, en «Con quién habla».",
 "fm_help_d_h": "Lo que es de todos",
@@ -4072,13 +4243,13 @@ it: {
 "d_limit": "Il limite di oggi è raggiunto.", "d_need": "Per continuare gli serve la tua risposta.", "d_update": "Riprende dopo l'aggiornamento.",
 "msg_wait_1": "1 messaggio in attesa", "msg_wait_n": "{n} messaggi in attesa",
 "conv": "Conversazione", "today": "oggi", "runs_on": "Gira su",
-"btn_pause": "Pausa", "btn_start": "Avvia", "btn_files": "File",
+"btn_halt": "Ferma", "halting": "Sto fermando ...", "halt_bad": "Non ha funzionato. Riprova.", "btn_pause": "Pausa", "btn_start": "Avvia", "btn_files": "File",
 "back_start": "Torna alla Home", "pick_mate": "Scegli un {Mate}",
 "chat_h": "Chat con {name}", "say_ph": "Scrivi a {name} ...", "you": "Tu",
 "works_on": "{name} ci sta lavorando ...", "wait_paused": "{name} è in pausa. Premi Avvia.",
 "wait_cap": "Il limite di oggi per le chiavi API è raggiunto. {name} riprende domani. Per continuare oggi, alza il limite in Impostazioni.", "answer": "risposta",
 "wait_update": "La scatola sta aggiornando i programmi IA. Poi {name} riprende.",
-"chat_empty": "Scrivi il primo messaggio.", "send": "Invia",
+"chat_hello": "Ciao {name}, che cosa facciamo?", "chat_hello_0": "Ciao! Che cosa facciamo?", "chat_empty": "Scrivi il primo messaggio.", "send": "Invia",
 "files_where": "Sul tuo computer, nella cartella DENMATES › {name}",
 "back": "Indietro", "close": "Chiudi", "files_empty": "Questa cartella è vuota.", "files_err": "Questo non si può aprire.",
 "files_what": "Tutto quello che {name} ha fatto per te. Ogni lavoro ha la sua cartella, con la data davanti.",
@@ -4146,9 +4317,9 @@ it: {
 "upd_h": "Aggiornamenti", "upd_note": "La scatola aggiorna i programmi IA una volta al giorno.", "upd_last": "Ultimo aggiornamento: {d}", "upd_running": "Aggiornamento in corso ...", "upd_now": "Aggiorna adesso",
 "upd_failed": "L'ultimo aggiornamento non è riuscito ({d}). La scatola riprova tra un'ora circa. I tuoi {Mates} continuano con i programmi così come sono.", "upd_failed_p": "Non aggiornati: {names}.",
 "q1": "Che cos'è {Denmates}?", "a1": "Una scatola sul tuo computer. Dentro vivono i tuoi {Mates}. Ogni {Mate} ha un compito.",
-"q2": "Come si usa?", "a2": "Scrivi a un {Mate}. Lui ci lavora e risponde qui. Intanto puoi fare altro.",
+"q2": "Come si usa?", "a2": "Scrivi a un {Mate}. Lui ci lavora e risponde qui. Intanto puoi fare altro. Digli anche in che cosa deve aiutarti a lungo andare. Puoi chiedergli quando vuoi che cosa ha in mente.",
 "q3": "Come faccio ad avere un nuovo {Mate}?", "a3": "Chiedi al concierge. Per esempio: «Mi serve qualcuno per il giardino.»",
-"q4": "Come fermo un {Mate}?", "a4": "Premi Pausa sulla sua scheda. Con Avvia lo svegli.",
+"q4": "Come fermo un {Mate}?", "a4": "Per fermare quello che sta facendo, premi Ferma sotto la sua risposta. Per farlo riposare, premi Pausa sulla sua scheda. Con Avvia lo svegli.",
 "q5": "Dove sono i file dei miei {Mates}?", "a5": "Nella cartella DENMATES sul tuo computer. Sono tuoi.",
 "q6": "Che cosa esce dal mio computer?", "a6": "Un {Mate} manda i tuoi messaggi e i file che legge al suo servizio IA. I file restano sul tuo computer.",
 "q7": "E i miei connettori di Claude?", "a7": "Se accedi con Claude, i tuoi {Mates} possono usare quello che hai collegato a Claude. Per esempio la posta, il calendario o i file. Non possono spedire e-mail, invitare qualcuno a un appuntamento o condividere un file. Scrivono una bozza o lo propongono. L'ultimo passo lo fai tu.",
@@ -4262,6 +4433,37 @@ it: {
 "away_err": "Non ha funzionato. C'è ancora un file di {name} aperto in un altro programma? Chiudilo e riprova.",
 "away_busy": "{name} sta ancora lavorando e non si è fermato. Riprova tra un attimo.",
 "away_taken": "Tra i tuoi {Mates} c'è già una cartella di nome {name}. Per questo {name} non può tornare.",
+"nt_btn": "Nuova conversazione", "nt_h": "Nuova conversazione con {name}?", "nt_go": "Ricomincia", "nt_doing": "Un momento ...", "nt_err": "Non ha funzionato. Riprova.",
+"nt_p": "Tutti i messaggi di questa conversazione saranno eliminati. Non si può tornare indietro.", "nt_kept": "Quello che {name} ha fatto resta com'è adesso.", "nt_run": "{name} sta lavorando. Il lavoro sarà fermato.",
+"nt_notes": "Elimina anche i suoi appunti", "nt_notes_p": "Quello che sanno tutti i {Mates} resta.",
+"pic_add": "Invia un'immagine", "pic_n": "Immagine {n}", "pic_off": "Togli l'immagine {n}", "pic_open": "Mostra in grande", "pic_save": "Salva", "pic_many": "Al massimo quattro immagini alla volta.",
+"pic_kind": "Il browser non riesce a leggere questa immagine.", "pic_err": "L'immagine non è arrivata. Riprova.",
+"pic_blind": "Il modello di {name} non vede le immagini. Ne scegli un altro sulla sua scheda.",
+"box_h": "Versione",
+"box_mine": "Hai {Denmates} {v}.",
+"box_newest": "È la più recente. Ultimo controllo: {d}.",
+"box_there": "È arrivata la versione {v}.",
+"box_go": "Aggiorna adesso",
+"box_keep": "Ci vuole meno di un minuto. I tuoi {Mates}, quello che sanno e i tuoi accessi restano.",
+"box_inst": "È arrivata la versione {v}. Le serve il programma d'installazione: scaricalo e avvialo. Tutto resta.",
+"box_dl": "Al download",
+"box_look": "Cerca una nuova versione",
+"box_looking": "Controllo ...",
+"box_fetch": "Arriva la versione {v}. I tuoi {Mates} continuano a lavorare.",
+"box_start": "La scatola si riavvia. Poi la pagina si ricarica da sola.",
+"box_e_look": "GitHub non era raggiungibile. Riprova più tardi.",
+"box_e_go": "Non ha funzionato. Hai ancora la {v}.",
+"box_failed": "La versione {v} non si è avviata. È tornata quella di prima.",
+"box_busy": "Al lavoro adesso: {names}. Si interrompe e poi riprende.",
+"box_anyway": "Aggiorna lo stesso",
+"box_new": "Novità della {v}",
+"box_between": "{v} e qualcosa in più (versione intermedia {id})",
+"q34": "Come ottengo una nuova versione?",
+"a34": "Apri le Impostazioni. Sotto «Versione» vedi se ce n'è una nuova, e con un clic ce l'hai. I tuoi {Mates}, quello che sanno e i tuoi accessi restano. Una volta al giorno la scatola chiede a GitHub se c'è una nuova versione.",
+"q33": "Posso mostrare un'immagine a un {Mate}?",
+"a33": "Sì. Premi il segno dell'immagine accanto al campo, incollala o trascinala nella conversazione, fino a quattro alla volta. La pagina rimpicciolisce quelle grandi e non dice dove è stata scattata una foto. L'immagine va al servizio di IA del tuo {Mate}. Può anche ritagliarla, girarla, schiarirla o scriverci sopra, e ti mostra il risultato nella conversazione. Non fa foto né dipinti.",
+"q32": "Come ricomincio da capo con un {Mate}?",
+"a32": "Premi «Nuova conversazione» sopra la conversazione. I messaggi vengono eliminati e il {Mate} riparte da zero. I suoi appunti restano, a meno che tu non elimini anche quelli. Quello che ha fatto resta com'è adesso. Le versioni precedenti spariscono. I programmi di IA sul tuo computer possono conservare una copia dei messaggi nei loro registri.",
 "q11": "E se un {Mate} non mi serve più?",
 "a11": "Aprilo. Sulla sua scheda, sotto il modello, c'è «Manda in pensione o elimina». In pensione non fa niente e non costa niente. Non si perde nulla: la sua cartella è in DENMATES › _archive, e dalla Home lo fai tornare. Oppure eliminalo per sempre, con tutto quello che sa e ha fatto. Il concierge resta sempre. Ti manca un {Mate} eliminato, per esempio Nutrition? Il concierge te ne prepara uno nuovo.",
 "sk_h": "Che cosa sa e sa fare {name}", "sk_skills": "Abilità", "sk_fields": "Conoscenze", "sk_mark_box": "della scatola", "sk_mark_own": "sua",
@@ -4274,7 +4476,7 @@ it: {
 "sk_back_gone": "È già stato ritirato un attimo fa. Ora la lista è di nuovo aggiornata.",
 "sk_all_kept": "Ritirare lo toglie solo da qui. Il {Mate} da cui viene conserva la sua copia.",
 "sk_box_page": "Una pagina da aprire al computer o al telefono: un piano, una lista da spuntare.",
-"sk_box_pdf": "Un PDF da stampare o spedire: una lettera, un riepilogo.",
+"sk_box_picture": "Ritoccare o disegnare un'immagine: ritagliare, girare, schiarire, scriverci sopra.", "sk_box_pdf": "Un PDF da stampare o spedire: una lettera, un riepilogo.",
 "sk_box_ground": "Studiare un argomento e tenere la fonte di ogni regola.",
 "sk_box_research": "Andare a fondo di una domanda su internet, leggere più fonti e citarle.",
 "sk_box_skill": "Mettere per iscritto una nuova abilità, o prenderne una che gli dai tu.",
@@ -4491,7 +4693,7 @@ it: {
 "fm_add": "Aggiungi una persona",
 "fm_add_p": "Nome, PIN, fatto",
 "fm_add_go": "Aggiungi",
-"fm_add_child": "Un bambino comincia con limiti stretti: niente ricerche su internet, solo il suo spazio, 40 messaggi al giorno. Subito dopo puoi cambiarli. Quello che scrive va al servizio dietro il modello. Alcuni imparano da quello che si scrive: è indicato accanto al modello.",
+"fm_add_child": "Un bambino comincia con limiti stretti: niente ricerche su internet, solo il suo spazio, risposte brevi, 40 messaggi al giorno. Subito dopo puoi cambiarli. Quello che scrive va al servizio dietro il modello. Alcuni imparano da quello che si scrive: è indicato accanto al modello.",
 "fm_add_adult": "Un adulto comincia con limiti larghi: ricerche su internet, vede tutte le stanze, messaggi al giorno senza limite. Subito dopo puoi cambiarli.",
 "fm_done": "Ora {name} vive qui.",
 "fm_done_p": "{name} apre lo stesso indirizzo sul suo dispositivo, tocca la porta e inserisce il PIN. Come arrivare qui da altri dispositivi, lo vedi in",
@@ -4533,10 +4735,12 @@ it: {
 "fm_used": "Oggi finora: {n}",
 "fm_less": "Meno",
 "fm_more": "Più",
+"fm_short": "Risposte brevi e semplici",
+"fm_short_p": "Al massimo tre frasi brevi, e una domanda alla volta. Se {name} chiede, c'è di più.",
 "fm_words": "Che cosa può fare {name} e che cosa no",
 "fm_words_ph": "Per esempio: aiuta con i compiti, ma non farli tu. Niente storie di paura.",
 "fm_fest_b": "La scatola rispetta gli interruttori.",
-"fm_fest": "Il modello segue le tue parole come meglio può. {name} vede su ogni pagina che puoi leggere.",
+"fm_fest": "Il modello segue le tue parole, e risponde in breve, come meglio può. {name} vede su ogni pagina che puoi leggere.",
 "fm_remove": "Togli {name}",
 "fm_remove_h": "Togliere {name}?",
 "fm_remove_p": "{name} non potrà più accedere, e i {Mates} di {name} andranno a riposo.",
@@ -4620,8 +4824,8 @@ it: {
 "fm_help_a_d": "Ognuno ha un'entrata con il suo nome. Dietro vivono i suoi {Mates}. Quelli degli altri sono porte chiuse: si vede il nome, l'animale e se stanno lavorando, mai a che cosa.",
 "fm_help_a_c": "Ognuno ha le stanze del suo colore. Lì vivono i suoi {Mates}. Quelli degli altri sono porte chiuse: si vede il nome, la figura e se stanno lavorando, mai a che cosa.",
 "fm_help_b_h": "Chi può leggere",
-"fm_help_b": "{boss} può leggere tutte le conversazioni e cambiare le note. Ogni pagina dice chi può leggere, così nessuno se ne dimentica.",
-"fm_help_b_a": "Puoi leggere tutte le conversazioni e cambiare le note. Ogni pagina degli altri dice che puoi leggere, così nessuno se ne dimentica.",
+"fm_help_b": "{boss} può leggere tutte le conversazioni e cambiare le note. Ogni pagina dice chi può leggere, così nessuno se ne dimentica. Solo {boss} può eliminare la conversazione di un bambino.",
+"fm_help_b_a": "Puoi leggere tutte le conversazioni e cambiare le note. Ogni pagina degli altri dice che puoi leggere, così nessuno se ne dimentica. Solo tu puoi eliminare la conversazione di un bambino.",
 "fm_help_c_h": "Chi parla con chi",
 "fm_help_c": "Due {Mates} si scrivono se tutte e due le porte sono aperte. Quanto si apre una porta, lo scegli sulla scheda del tuo {Mate}, in «Con chi parla».",
 "fm_help_d_h": "Che cosa è di tutti",
@@ -4666,6 +4870,7 @@ const IC = {
  moon:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 12.2A7.4 7.4 0 0 1 7.8 3a7.5 7.5 0 1 0 9.2 9.2z" fill="currentColor"/></svg>',
  back:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  play:'<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5.5 3.6v10.8L14.5 9z" fill="currentColor"/></svg>',
+ haltbtn:'<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4.2" y="4.2" width="9.6" height="9.6" rx="1.8" fill="currentColor"/></svg>',
  pausebtn:'<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4.5" y="3.6" width="3" height="10.8" rx="1" fill="currentColor"/><rect x="10.5" y="3.6" width="3" height="10.8" rx="1" fill="currentColor"/></svg>',
  folder:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.6l1.8 2H16a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
  file:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 2.5H12l4 4V16a1.5 1.5 0 0 1-1.5 1.500H5.500A1.5 1.5 0 0 1 4 16V4a1.5 1.5 0 0 1 1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.500 10h5.500M7.500 13h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
@@ -4674,7 +4879,9 @@ const IC = {
  vine:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 5.200h11.200a1.200 1.200 0 0 1 1.200 1.200v7a1.200 1.200 0 0 1-1.200 1.200H2.600a1.200 1.200 0 0 1-1.200-1.200v-7a1.200 1.200 0 0 1 1.200-1.200z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M1.800 6l6.400 4.700L14.600 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M17.400 6.600c1.100 1.900 1.100 4.700 0 6.600" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
  arr:'<svg viewBox="0 0 18 12" aria-hidden="true"><path d="M1.500 6h14M11.500 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  reply:'<svg viewBox="0 0 14 12" aria-hidden="true"><path d="M2 1.500v3a3 3 0 0 0 3 3h7M9 4.500l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ newtalk:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.8 9.600V13a1.500 1.500 0 0 1-1.500 1.500H8.200L4.700 17.300V14.500H4.200A1.500 1.500 0 0 1 2.700 13V5.700a1.500 1.500 0 0 1 1.500-1.500h6.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M15.300 2.300v5.400M12.600 5h5.400" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
  chip:'<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 2.5V5M12 2.5V5M8 15v2.5M12 15v2.5M2.5 8H5M2.5 12H5M15 8h2.5M15 12h2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+ pic:'<svg viewBox="0 0 22 22" aria-hidden="true"><rect x="2.8" y="4" width="16.4" height="14" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7.6" cy="8.6" r="1.6" fill="currentColor"/><path d="M4 16.2l4.6-4.6 3.2 3.2 2.6-2.6 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  mic:'<svg viewBox="0 0 22 22" aria-hidden="true"><rect x="8" y="2.6" width="6" height="10.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 10.6a6.2 6.2 0 0 0 12.4 0M11 16.8v2.9M7.6 19.7h6.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  micstop:'<svg viewBox="0 0 22 22" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2" fill="currentColor"/></svg>',
  globe:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.6 10h14.800M10 2.400c2.400 2.200 3.500 4.700 3.500 7.600s-1.100 5.400-3.500 7.600M10 2.400C7.600 4.600 6.500 7.100 6.500 10s1.100 5.400 3.500 7.600" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
@@ -4887,6 +5094,8 @@ function mateModel(a) {
 // there unchanged when the helper has one of its own. The model is named below, in mateModel and modelLine.
 const runsOn = a => `<label class="runs">${t("runs_on")} <select class="sel-s" data-harness="${esc(a.name)}">${programs(a).map(h =>
   `<option value="${h}"${h === a.harness ? " selected" : ""}>${esc((S.harnesses[h] || {title: h}).title)}</option>`).join("")}</select></label>`;
+// Beside the running answer: it ends this run and nothing else. The pause (toggleBtn) lets no new run begin and stands elsewhere.
+const haltBtn = n => `<button class="btn small halt" type="button" data-halt="${esc(n)}" hidden>${IC.haltbtn}<span>${t("btn_halt")}</span></button>`;
 const toggleBtn = (a, cls) => `<button class="btn ${cls}" type="button" data-toggle="${esc(a.name)}" data-on="${a.loop ? 0 : 1}">${a.loop ? IC.pausebtn + t("btn_pause") : IC.play + t("btn_start")}</button>`;
 
 // ---------- navigation ----------
@@ -5353,6 +5562,42 @@ async function deleteMate() {
   }
 }
 
+// ---------- a new conversation with a Mate (ticket 39) ----------
+// The button stands above the conversation once there is one. In a family it is for whoever may set something for the Mate, and
+// not for a child: who reads along there would find nothing. One question before: what goes, what stays, and whether the notes go too.
+let newBusy = false;
+const mayEmpty = n => runsIt(n) && !kid();
+function paintNew(n) { const b = $("#hv-new"); if (b) b.hidden = !(mayEmpty(n) && LIVE.n === n && (LIVE.talk.length || LIVE.sent.length)); }
+function askNew(e) {
+  const n = cur; if (!n || newBusy || $(".dlg") || !mayEmpty(n)) return;
+  const name = esc(disp(n)), a = liveOf(n), d = document.createElement("div");
+  d.id = "newdlg"; d.className = "dlg"; d.dataset.n = n;
+  d.innerHTML = `<div class="card dlg-box" role="alertdialog" aria-modal="true" aria-labelledby="newdlg-h" aria-describedby="newdlg-p"><h2 id="newdlg-h">${t("nt_h", {name})}</h2>
+    <p class="gone" id="newdlg-p">${t("nt_p")}${a && a.busy ? " " + t("nt_run", {name}) : ""}</p><p class="kept">${t("nt_kept", {name})}</p>
+    <label class="pick"><input type="checkbox" id="newdlg-notes"><span>${t("nt_notes")}</span><small>${t("nt_notes_p")}</small></label>
+    <p class="err" role="alert" id="newdlg-err"></p><p class="muted" role="status" id="newdlg-say"></p>
+    <div class="row"><button class="btn primary" type="button" data-act="newgo">${t("nt_go")}</button><button class="btn" type="button" data-act="delcancel">${t("know_cancel")}</button></div></div>`;
+  dlgFrom = e && e.focus ? e : document.activeElement;
+  document.body.appendChild(d); behind(true);
+  d.querySelector('[data-act="delcancel"]').focus();
+}
+async function newTalk() {
+  const d = $("#newdlg"); if (!d || newBusy) return;
+  const n = d.dataset.n, lock = on => $$("#newdlg button, #newdlg input").forEach(b => { b.disabled = on; });
+  newBusy = true; $("#newdlg-err").textContent = ""; $("#newdlg-say").textContent = t("nt_doing"); lock(true);
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/anew`, {notes: $("#newdlg-notes").checked}); } catch (e) {}
+  newBusy = false;
+  if (r && r.ok) {
+    if (SENT && SENT.n === n) SENT = null;
+    if ($("#newdlg")) { dlgFrom = null; dropDialog(); }   // the button it came from is gone with the conversation
+    await refresh(); if (cur === n) await loadTalk(true);
+    if (cur === n && matchMedia("(hover: hover)").matches) $("#say")?.focus({preventScroll: true});
+  } else {
+    if ($("#newdlg")) { $("#newdlg-say").textContent = ""; $("#newdlg-err").textContent = t("nt_err"); lock(false); }
+    await refresh(); if (cur === n) await loadTalk(false);
+  }
+}
+
 // ---------- one helper: chat, files, pause and start, the AI service it runs on ----------
 function renderHelper(reload) {
   const sec = $("#v-helfer"); if (!S) return;
@@ -5375,14 +5620,16 @@ function renderHelper(reload) {
         <div class="card files" id="pages" hidden></div>
         <div class="card files" id="files"></div>
         <div class="card skills" id="skills" hidden></div></div>
-      <div class="card chat"><div class="chat-head"><span id="hv-face" style="display:contents"></span><h2>${t("chat_h", {name: esc(h.name)})}</h2><span class="chat-state" id="hv-state"></span><div id="hv-read"></div></div>
+      <div class="card chat"><div class="chat-head"><span id="hv-face" style="display:contents"></span><h2>${t("chat_h", {name: esc(h.name)})}</h2><span class="chat-state" id="hv-state"></span><button class="btn small newtalk" type="button" id="hv-new" data-act="asknew" title="${esc(t("nt_btn"))}" hidden>${IC.newtalk}<span>${t("nt_btn")}</span></button><div id="hv-read"></div></div>
         <div class="msgs" id="msgs" aria-live="polite"></div>
-        <form class="composer" id="composer"><textarea id="say" rows="1" aria-label="${esc(t("say_ph", {name: h.name}))}" placeholder="${esc(t("say_ph", {name: h.name}))}"></textarea>
+        <form class="composer" id="composer"><div class="tray" id="tray" hidden></div><input type="file" id="pick" accept="image/*" multiple hidden aria-label="${esc(t("pic_add"))}">
+          <button class="btn addpic" type="button" data-act="pick" aria-label="${esc(t("pic_add"))}" title="${esc(t("pic_add"))}">${IC.pic}</button><textarea id="say" rows="1" aria-label="${esc(t("say_ph", {name: h.name}))}" placeholder="${esc(t("say_ph", {name: h.name}))}"></textarea>
           <button class="btn mic" type="button" id="mic" data-act="mic" aria-pressed="false" aria-label="${esc(t("mic_start"))}" title="${esc(t("mic_start"))}"${micCan() ? "" : " hidden"}>${IC.mic}</button>
           <button class="btn primary" type="submit">${t("send")}</button>
           <p class="saynote" id="saynote" role="status" hidden></p></form></div></div>`;
     micDrop(); SENT = null;
-    setTitle(); fitChat();
+    if (PICS.n !== cur) PICS = {n: cur, list: [], err: ""};
+    setTitle(); paintPics(); fitChat();
   }
   setHTML($("#hv-switch"), S.agents.map(vm).map(x => `<a ${x.go}${x.id === cur ? ' aria-current="true"' : ""}>${portrait(x)}${esc(whose(x.id))}<span class="s-${x.state}" style="display:inline-flex">${x.icon.replace("<svg ", '<svg class="sti" ')}</span><span class="sr">${x.word}</span></a>`).join(""));
   setHTML($("#hv-vig"), LOOKS[LOOK].vignette(drawn(h))); setHTML($("#hv-face"), portrait(h)); setHTML($("#hv-state"), stateHTML(h));
@@ -5778,22 +6025,22 @@ function msgsHTML(n, talk, sent) {
   const a = liveOf(n), name = esc(disp(n));
   SRC = [];
   const byMate = (cls, text) => `<div class="${cls} md" data-src="${SRC.push(text) - 1}">${md(text)}</div>`;
-  if (SENT && SENT.n === n) talk = talk.concat([{id: "sent", q: SENT.text, a: null, sent: true}]);
+  if (SENT && SENT.n === n) talk = talk.concat([{id: "sent", q: SENT.text, pics: SENT.pics, a: null, sent: true}]);
   sent = (sent || []).slice().sort((x, y) => (x.at || 0) - (y.at || 0));
-  if (!talk.length && !sent.length) return `<p class="empty">${t("chat_empty")}</p>`;
+  if (!talk.length && !sent.length) return `<p class="empty">${!fam() ? t("chat_hello_0") : placeOf(n) === S.me.place || a.common ? esc(t("chat_hello", {name: S.me.name})) : t("chat_empty")}</p>`;   // whoever looks into another's conversation is not greeted
   const st = stateOf(a), open = talk.filter(m => m.a == null && !m.held), newest = open[open.length - 1];
   const asked = !SENT && a.question ? a.question.id : null;   // once the person has written, nothing is marked as asked any more
   // The newest open message is the one the person looks at. While the helper works on it (say() takes a helper that
   // nothing holds back for working from the moment a message is sent), it gets the sign of work and a place for
   // what the run is doing (paintTalk fills it). In any other state it gets that state's own sentence, without a
   // sign, and an older open message the plain sentence.
-  const waits = m => m === newest && st === "work" ? `<span class="sr">${t("works_on", {name})}</span><div class="txt" aria-live="off">${BUSY}<div data-run></div></div>`
+  const waits = m => m === newest && st === "work" ? `<span class="sr">${t("works_on", {name})}</span><div class="txt" aria-live="off">${BUSY}<div data-run></div></div>${haltBtn(n)}`
     : `<div class="txt">${m !== newest ? waitLine(a, name) : st === "wait" ? noFreeHTML(a, name) : waitLine(a, name)}</div>`;
-  const answer = m => { const body = String(m.a || "").trim(), q = String(m.ask || "").trim(), mark = q && m.id === asked, text = mark ? body : [body, q].filter(Boolean).join("\n\n");
+  const answer = m => { const body = String(m.a || "").trim(), q = String(m.ask || "").trim(), mark = q && m.id === asked, text = plainPics(mark ? body : [body, q].filter(Boolean).join("\n\n"), m.shows);
     const back = m.from && !m.re && m.from !== "box";   // this answer went to the Mate that asked
-    return `<div class="msg them${back ? " aside" : ""}"><span class="who">${back ? `${IC.vine}${name} → ${esc(whose(m.from))} (${t("answer")})` : name}</span>${text || !mark ? byMate("txt", text) : ""}` +
+    return `<div class="msg them${back ? " aside" : ""}"><span class="who">${back ? `${IC.vine}${name} → ${esc(whose(m.from))} (${t("answer")})` : name}</span>${text || !mark ? byMate("txt", text) : ""}${picsHTML(n, m.shows)}` +
       (mark ? `<div class="ask" id="ask-open" tabindex="-1"><span class="ask-l">${icon("need")}${askWord(n)}</span>${byMate("ask-q", q)}</div>` : "") + `</div>`; };
-  const said = m => { const q = String(m.q || "").trim(); return famSaid(m) ? `<div class="txt">${famSaid(m)}</div>` : m.from ? byMate("txt", q) : `<div class="txt">${esc(q)}</div>`; };
+  const said = m => { const q = String(m.q || "").trim(); return famSaid(m) ? `<div class="txt">${famSaid(m)}</div>` : m.from ? byMate("txt", q) : (q || !m.pics ? `<div class="txt">${esc(q)}</div>` : "") + picsHTML(n, m.pics); };
   // where each of its own notes stands: before everything (-1), between message i and its answer (i), after that answer (i + .5)
   const spot = x => { let i = -1; talk.forEach((m, k) => { if (m.at != null && m.at <= x.at) i = k; }); const m = talk[i]; return m && m.a != null && m.done != null && m.done <= x.at ? i + .5 : i; };
   const own = sent.map(x => [spot(x), x]), slips = i => own.filter(o => o[0] === i).map(([, x]) => `<div class="msg slip"><span class="who">${IC.vine}${name} → ${esc(whose(x.to))}</span><div class="txt">${
@@ -5801,6 +6048,20 @@ function msgsHTML(n, talk, sent) {
   return slips(-1) + talk.map((m, i) => `<div class="msg ${m.from ? "peer" : famOther(m, n) ? `kin" style="--who:${famHue(m, n)}` : "me"}"><span class="who">${m.from ? `${m.from === "box" ? "" : IC.vine}${esc(whose(m.from))} → ${name}${m.re ? " (" + t("answer") + ")" : ""}` : famWriter(m, n)}</span>${said(m)}</div>` + slips(i) +
     (m.a != null ? answer(m) : m.held ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("fm_held")}</div></div>` : `<div class="msg them wait${m === newest && st === "work" ? " is-work" : ""}"><span class="who">${name}</span>${waits(m)}</div>`) + slips(i + .5)).join("");
 }
+// Pictures of a conversation (ticket 38): those that came with a message (pics) and those an answer names (shows). The box
+// serves each at an address of its own; one that was just sent shows the small copy this page made of it.
+const picURL = (n, x) => `/api/agents/${pathOf(n)}/picture?path=${encodeURIComponent(x.path)}&v=${x.mark}`;
+const picsHTML = (n, list) => !list || !list.length ? "" : `<div class="pics">${list.map((x, i) => { const alt = esc(t("pic_n", {n: i + 1})); return x.path ?
+  `<button type="button" class="pic" data-act="picopen" data-pic="${esc(picURL(n, x))}" data-name="${esc(x.path.split("/").pop())}" title="${esc(t("pic_open"))}"><img src="${esc(picURL(n, x))}" alt="${alt}" loading="lazy"></button>` : `<span class="pic"><img src="${x.thumb}" alt="${alt}"></span>`; }).join("")}</div>`;
+// Where a picture stands below, its text needs neither what Markdown writes for a picture nor a line that is only its path.
+const plainPics = (text, shows) => shows && shows.length ? text.replace(/!\[([^\]\n]{0,200})\]\([^)\n]{1,400}\)/g, "$1").split("\n").filter(l => !shows.some(x => l.replace(/^[\s`*_<(-]+|[\s`*_>).]+$/g, "") === x.path)).join("\n").replace(/\n{3,}/g, "\n\n").trim() : text;
+function picOpen(e) {
+  if ($(".dlg")) return;
+  const d = document.createElement("div"); d.id = "picdlg"; d.className = "dlg";
+  d.innerHTML = `<div class="picbox" role="dialog" aria-modal="true" aria-label="${esc(e.querySelector("img").alt)}"><img src="${esc(e.dataset.pic)}" alt=""><div class="row"><a class="btn" href="${esc(e.dataset.pic)}" download="${esc(e.dataset.name)}">${t("pic_save")}</a><button class="btn primary" type="button" data-act="langclose">${t("close")}</button></div></div>`;
+  dlgFrom = e; document.body.appendChild(d); behind(true); d.querySelector('[data-act="langclose"]').focus();
+}
+
 // The conversation scrolls inside its own area. It opens at the newest message, or at the question the helper waits
 // on when there is one, and it stays at the newest when one arrives, unless the person has scrolled up to read.
 const nearEnd = el => el.scrollHeight - el.scrollTop - el.clientHeight < 80;
@@ -5820,9 +6081,14 @@ function paintTalk(n, bottom) {
   if (place) {   // the run's steps and seconds once a run is going; before that, that the message is sent and is taken up
     const filled = setHTML(place, now ? runHTML(now, name) : `<p class="runhead">${sentLine(n, name)}</p>`);
     if (now) place.querySelector(".runhead").innerHTML = runHead(now, name);
+    const stop = el.querySelector("[data-halt]");
+    if (stop && stop.hidden === !!now) {   // there is something to stop only while a run is going; each run begins with a button that was not pressed yet
+      stop.hidden = !now; stop.disabled = false; stop.querySelector("span").textContent = t("btn_halt");
+      if (now && (bottom || near)) el.scrollTop = el.scrollHeight;
+    }
     if (filled && (bottom || near)) el.scrollTop = el.scrollHeight;
   }
-  paintBusy();
+  paintBusy(); paintNew(n); if (PICS.list.length) paintPics();   // its model may be another one now
   if (bottom || (changed && near)) toNewest(el, bottom);
   return changed;
 }
@@ -5830,7 +6096,7 @@ async function loadTalk(bottom) {
   const n = cur; if (!n) return;
   let r; try { r = await api(`/api/agents/${pathOf(n)}/talk`); } catch (e) { return; }
   if (!r || !r.talk) return;
-  if (n === "concierge") sawHello(r.talk);
+  if (n === "concierge") sawHello(r.talk, r.anew);
   if (n !== cur || !$("#msgs")) return;
   if (SENT && SENT.n === n && SENT.id && r.talk.some(m => m.id === SENT.id)) SENT = null;   // the box lists the message now
   LIVE = {n, mate: r.mate || null, talk: r.talk, sent: r.sent || []};
@@ -5915,11 +6181,12 @@ function keepSay() {
 window.addEventListener("resize", () => { fitChat(); fitSay(); keepSay(); });   // a turned phone: the field's height follows its new width
 if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { fitChat(); keepSay(); });
 document.addEventListener("focusin", ev => { if (ev.target.id === "say") { keepSay(); setTimeout(keepSay, 350); } });
-function sawHello(talk) { const h = talk.some(m => !m.from); if (h !== hello) { hello = h; if (S) renderSteps(); } }
+function sawHello(talk, anew) { const h = !!anew || talk.some(m => !m.from);   // `anew`: the person emptied the conversation once, so they have written before
+  if (h !== hello) { hello = h; if (S) renderSteps(); } }
 async function askHello() {  // has the person written to the concierge yet? Asked once, for the first steps.
   if (helloAsked || !S.agents.some(a => a.name === "concierge")) return;
   helloAsked = true;
-  try { const r = await api("/api/agents/concierge/talk"); if (r && r.talk) sawHello(r.talk); } catch (e) { helloAsked = false; }
+  try { const r = await api("/api/agents/concierge/talk"); if (r && r.talk) sawHello(r.talk, r.anew); } catch (e) { helloAsked = false; }
 }
 function size(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " kB" : (b / 1048576).toLocaleString(LANG || "en", {maximumFractionDigits: 1}) + " MB"; }
 const WORK = "work";  // of a helper's folder the page shows this part: what it made
@@ -5967,15 +6234,69 @@ function showFiles() {
 // not paused, not at the daily limit, not waiting for the free model or for an update) will take the message up:
 // the page shows it as working from this moment, with the bubble of work under the message. A helper that is held
 // back keeps its state, and the bubble says that state's own sentence. What the box says next decides either way.
+// Pictures that go with the next message: chosen, pasted or dragged into the conversation. Drawn anew at most PIC_EDGE wide or
+// high, so they are light, every kind the browser can read becomes one that the box takes, and what a camera writes into
+// a photo beside the picture (the place, the time) stays here. They wait in the tray until the message is sent.
+const PIC_MOST = 4, PIC_EDGE = 2048, PIC_BYTES = 1700000;
+let PICS = {n: "", list: [], err: ""}, picJob = Promise.resolve(), picWork = 0, picId = 0;
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight, big = s => (s.length - s.indexOf(",") - 1) * .75 > PIC_BYTES; if (!w || !h) throw new Error("no size");
+    const draw = (edge, white) => { const f = Math.min(1, edge / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * f)); c.height = Math.max(1, Math.round(h * f));
+      const x = c.getContext("2d"); if (white) { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); } x.drawImage(img, 0, 0, c.width, c.height); return c; };
+    let data = /png|gif|webp|svg/.test(file.type) ? draw(PIC_EDGE).toDataURL("image/png") : "";   // a drawing or a screen stays sharp, if it is not too heavy
+    if (!data || big(data)) for (const q of [.86, .72, .5, .3]) { data = draw(PIC_EDGE, true).toDataURL("image/jpeg", q); if (!big(data)) break; }
+    return {id: ++picId, data: data.slice(data.indexOf(",") + 1), thumb: draw(400, true).toDataURL("image/jpeg", .7)};
+  } finally { URL.revokeObjectURL(url); }
+}
+function addPics(files) {
+  const n = cur; files = [...files]; if (!files.length || !n || PICS.n !== n) return;
+  picWork++;
+  picJob = picJob.then(async () => {
+    for (const f of files) {
+      if (PICS.n !== n) return;
+      if (PICS.list.length >= PIC_MOST) { PICS.err = t("pic_many"); break; }
+      PICS.err = "";
+      let p = null; try { p = await shrink(f); } catch (e) {}
+      if (PICS.n !== n) return;
+      if (p) PICS.list.push(p); else PICS.err = t("pic_kind");
+    }
+    paintPics(); const e = $("#say"); if (e && matchMedia("(hover: hover)").matches) e.focus({preventScroll: true});
+  }).finally(() => { picWork--; });
+}
+function paintPics() {
+  const e = $("#tray"), m = $("#msgs"); if (!e) return; const near = m && nearEnd(m), on = PICS.list;
+  const note = PICS.err || (on.length && liveOf(cur).eyes === false ? t("pic_blind", {name: esc(disp(cur))}) : "");
+  setHTML(e, on.map((p, i) => `<span class="thumb"><img src="${p.thumb}" alt="${esc(t("pic_n", {n: i + 1}))}"><button type="button" data-act="picoff" data-id="${p.id}" aria-label="${esc(t("pic_off", {n: i + 1}))}">×</button></span>`).join("") + (note ? `<p class="saynote${PICS.err ? " bad" : ""}" role="status">${note}</p>` : ""));
+  e.hidden = !on.length && !note; if (near) m.scrollTop = m.scrollHeight;
+}
+function picOff(e) { PICS.list = PICS.list.filter(p => p.id !== Number(e.dataset.id)); PICS.err = ""; paintPics(); $("#say")?.focus({preventScroll: true}); }
+// On a narrow screen the field takes a row of its own while one writes. It goes back a moment after the last word is gone and
+// the finger with it: at once, and the button one is just tapping would move away under it.
+function sayWide() { const f = $("#composer"), e = $("#say"); if (!f || !e) return; const on = document.activeElement === e || !!e.value; if (f.classList.contains("wide") !== on) { f.classList.toggle("wide", on); fitSay(); } }
+document.addEventListener("focusin", ev => { if (ev.target.id === "say") sayWide(); });
+document.addEventListener("focusout", ev => { if (ev.target.id === "say") setTimeout(sayWide, 400); });
+const isPic = f => /^image\//.test(f.type);
+const hasFiles = ev => ev.dataTransfer && [...ev.dataTransfer.types].includes("Files");
+document.addEventListener("paste", ev => {   // words that were copied go into the field as ever, also when the program they come from lays a picture of them beside them
+  const c = ev.clipboardData, f = c && view === "helfer" && !$(".dlg") && ![...c.types].includes("text/plain") ? [...c.files].filter(isPic) : []; if (f.length) { ev.preventDefault(); addPics(f); }
+});
+document.addEventListener("dragover", ev => { if (!hasFiles(ev)) return; ev.preventDefault(); $("#v-helfer .chat")?.classList.toggle("drop", !!ev.target.closest?.("#v-helfer .chat")); });
+document.addEventListener("dragleave", ev => { if (!ev.relatedTarget) $("#v-helfer .chat")?.classList.remove("drop"); });
+document.addEventListener("drop", ev => { if (!hasFiles(ev)) return; ev.preventDefault(); $("#v-helfer .chat")?.classList.remove("drop"); if (ev.target.closest?.("#v-helfer .chat")) addPics(ev.dataTransfer.files); });   // dropped beside it, the browser would leave the page for the file
+
 async function say(n) {
   if (MIC) { if (!MIC.send) MIC.send = () => say(n); return micStop(); }   // the last words first, then this again
-  const i = $("#say"), text = (i ? i.value : "").trim(); if (!text || !n) return;
-  i.value = ""; fitSay();
-  const sent = SENT = {n, text, id: ""}, takes = x => x && !["pause", "limit", "wait"].includes(stateOf(x)) && !(S.update && S.update.running);
+  if (picWork) await picJob;   // a picture that was just chosen goes along
+  const i = $("#say"), text = (i ? i.value : "").trim(), pics = PICS.n === n ? PICS.list : []; if (!text && !pics.length || !n || cur !== n) return;
+  i.value = ""; fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
+  const sent = SENT = {n, text, pics: pics.length ? pics : undefined, id: ""}, takes = x => x && !["pause", "limit", "wait"].includes(stateOf(x)) && !(S.update && S.update.running);
   [S.agents.find(x => x.name === n), LIVE.n === n ? LIVE.mate : null].forEach(x => { if (!x) return; x.question = null; if (takes(x)) { x.state = "work"; x.hold = null; } });
   paintTalk(n, true); renderHelper(false); renderStart();
-  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/message`, {text}); } catch (e) {}
-  if (!r || r.error || !r.id) { if (SENT === sent) SENT = null; if (!r || r.error) { i.value = text; fitSay(); if (r && r.error === "day") micNote(t("fm_too_many"), true); } }
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/message`, pics.length ? {text, pictures: pics.map(p => p.data)} : {text}); } catch (e) {}
+  if (!r || r.error || !r.id) { if (SENT === sent) SENT = null; if (!r || r.error) { i.value = text; fitSay(); if (pics.length && PICS.n === n) { PICS = {n, list: pics.concat(PICS.list).slice(0, PIC_MOST), err: r && r.error === "day" ? "" : t("pic_err")}; paintPics(); } if (r && r.error === "day") micNote(t("fm_too_many"), true); } }
   else sent.id = r.id;   // the bubble goes when the box lists this message (loadTalk)
   await loadTalk(true); refresh();
 }
@@ -6064,6 +6385,15 @@ function micDrop() { const m = MIC; if (!m) return; m.over = true; m.err = ""; t
 // The person types while the page listens: their text stands, and what is said from the next sentence on follows it.
 function micTyped() { const m = MIC, box = $("#say"); if (m && box) { m.base = box.value; m.from = m.seen; } }
 function micToggle() { if (MIC) micStop(); else micStart(); }
+// The person stops the run that is going. The box answers when it has ended; its answer is then in the conversation.
+async function halt(b) {
+  const n = b.dataset.halt, word = b.querySelector("span"); b.disabled = true; word.textContent = t("halting");
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/halt`, {}); } catch (e) {}
+  await refresh(); if (cur === n) await loadTalk();
+  if (b.isConnected && !(r && r.ok && r.was)) { b.disabled = false; word.textContent = t(r && r.ok ? "btn_halt" : "halt_bad"); }   // ok without `was`: that run had just ended by itself
+  // The button is gone with its run: a keyboard goes on in the field. On a phone that would open the keys over the answer.
+  if (cur === n && !b.isConnected && matchMedia("(hover: hover)").matches) $("#say")?.focus({preventScroll: true});
+}
 async function toggle(n, on) { await api(`/api/agents/${pathOf(n)}/${on ? "start" : "stop"}`, {}); refresh(); }
 
 // ---------- settings: the AI services and their sign-in ----------
@@ -6197,7 +6527,7 @@ function renderCosts() {
   $("#refresh-out").textContent = t("refresh_out", {n: r.value});
   $("#langname").textContent = lang;
   const v = S && S.version || "";   // the source of this very version (AGPL, section 13); of a build between two versions the source as a whole
-  $("#src-name").textContent = t("src_name", {v: v.split("-")[0]}).replace("  ", " ");
+  $("#src-name").textContent = t("src_name", {v: verName(v)}).replace("  ", " ");
   $("#src").href = SOURCE + (/^\d+\.\d+\.\d+$/.test(v) ? "/tree/v" + v : "");
   setHTML($("#foot-lang"), IC.globe + `<span>${esc(lang || "Sprache · Langue · Lingua · Language · Idioma")}</span>`);
 }
@@ -6219,6 +6549,34 @@ function renderUpdate() {
   setHTML(fail, f ? IC.ring + `<span>${t("upd_failed", {d: esc(when(f.at))})}${names.length ? " " + t("upd_failed_p", {names: esc(names.join(", "))}) : ""}</span>` : "");
 }
 async function updateNow() { await api("/api/update", {}); refresh(); }
+// The version of the box (ticket 40): what one has, whether there is a newer one, and the click that brings it. Of a build between
+// two versions it says so. When the box comes back as another version the page loads itself again, on every device where nothing
+// is being written: an old page would speak with a new box.
+const verName = v => { const m = /^(\d+\.\d+\.\d+)-(.+)$/.exec(v || ""); return m ? t("box_between", {v: m[1], id: m[2]}) : v || ""; };
+const DOWNLOAD = "https://skybeast.ch/denmates/";
+let boxAsk = null, boxSays = "", pageOf = "";   // boxAsk: the Mates that work while one wants the new version
+const newsHTML = x => { const l = x.lines[LANG] || x.lines.en || []; return l.length ? `<ul>${l.map(y => `<li>${esc(y)}</li>`).join("")}</ul>` : ""; };
+function renderBox() {
+  const b = S.box, card = $("#boxcard"); if (!card) return; card.hidden = !b || !boss(); if (!b) return;
+  const at = {v: esc(b.newer)}, mine = esc(verName(b.version)), many = b.news.length > 1, list = b.news.map(x => (many ? `<p><b>${esc(x.version)}</b></p>` : "") + newsHTML(x)).join("");
+  const wrong = b.step ? "" : b.problem === "look" ? t("box_e_look") : b.problem || boxSays ? t("box_e_go", {v: mine}) : b.failed ? t("box_failed", {v: esc(b.failed)}) : "";
+  const go = boxAsk ? `<p>${t("box_busy", {names: esc(boxAsk.map(whose).join(", "))})}</p><div class="row"><button class="btn primary" type="button" data-act="boxanyway">${t("box_anyway")}</button><button class="btn" type="button" data-act="boxcancel">${t("know_cancel")}</button></div>`
+    : `<div class="row"><button class="btn primary" type="button" data-act="boxgo">${t("box_go")}</button></div>`;
+  const newer = b.step === "fetch" ? `<p class="newer">${t("box_fetch", at)}</p>` : b.step === "start" ? `<p class="newer">${t("box_start")}</p>` : !b.newer ? "" :
+    b.way === "button" ? `<div class="newer"><p><b>${t("box_there", at)}</b></p>${list}<p class="small">${t("box_keep")}</p>${go}</div>` :
+    `<div class="newer"><p>${t("box_inst", at)}</p>${list}<div class="row"><a class="btn primary" href="${DOWNLOAD}" target="_blank" rel="noopener">${t("box_dl")}</a></div></div>`;
+  const own = b.own.length ? `<details><summary>${t("box_new", {v: esc(b.own[0].version)})}</summary>${newsHTML(b.own[0])}</details>` : "";
+  setHTML($("#boxver"), `<p>${t("box_mine", {v: mine})}${!newer && b.looked && !b.step ? " " + t("box_newest", {d: esc(when(b.looked))}) : ""}</p>${newer}${wrong ? `<p class="notice" role="alert">${IC.ring}<span>${wrong}</span></p>` : ""}${own}` +
+    (b.step === "fetch" || b.step === "start" ? "" : `<div class="row"><button class="btn${b.newer ? " small" : ""}" type="button" data-act="boxlook"${b.step ? " disabled" : ""}>${t(b.step ? "box_looking" : "box_look")}</button></div>`));
+}
+async function boxLook() { boxAsk = null; boxSays = ""; S.box.step = "look"; renderBox(); try { const r = await api("/api/box/look", {}); if (r && r.box) S.box = r.box; } catch (e) { S.box.step = ""; } renderBox(); }
+async function boxGo(now) {
+  boxSays = ""; let r = null; try { r = await api("/api/box/renew", {now}); } catch (e) {}
+  boxAsk = r && r.error === "working" ? r.names : null;
+  if (r && r.ok) S.box.step = "fetch"; else if (!boxAsk) boxSays = "no";
+  renderBox(); if (r && r.ok) { const again = setInterval(() => { if (S.box && !S.box.step) clearInterval(again); refresh(); }, 3000); }
+}
+const boxOther = () => { if (!pageOf) pageOf = S.version || ""; if (!S.version || S.version === pageOf || ($("#say") || {}).value || PICS.list.length || $(".dlg")) return false; location.reload(); return true; };
 function showLangDialog() {
   if ($(".dlg")) return;
   const must = !(S && S.settings.language), d = document.createElement("div");
@@ -6272,7 +6630,7 @@ function renderHelp() {
     part(t("ht_d_h"), P(t("ht_d_1"))) +
     part(t("ht_e_h", {n}), P(t("ht_e_1", {n}))) +
     part(t("ht_f_h"), P(t("ht_f_1", {where: t("gv_h")})), `<p><a class="btn small" href="?view=flurfunk" data-go="flurfunk">${IC.vine}${t("gv_h")}</a></p>`) + "</div></div>";
-  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 3, 4, 11]) + qa([10, 5, 6, 7, 8]) + learn + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
+  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 33, 3, 4, 32, 11]) + qa([10, 5, 6, 7, 8, 34]) + learn + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
     Object.keys(says).map(s => `<li><span class="state s-${s}">${icon(s)}${word[s]}</span><span class="d">${says[s]}</span></li>`).join("") + "</ul></div>" +
     `<div class="card panel wide" id="rep"><h2>${t("rep_h")}</h2><p>${t("rep_p")}</p>
       <div class="row"><button class="btn primary" type="button" data-act="report">${t("rep_btn")}</button><span id="rep-st" class="muted" role="status"></span></div>
@@ -6404,7 +6762,7 @@ function showLookDialog() {
   d.querySelector("[data-act]").focus();
 }
 function renderAll() {
-  famTurn(); if (boss()) { renderHarnesses(); renderUpdate(); renderNetwork(); renderKeys(); } renderCosts(); renderStart();
+  famTurn(); if (boss()) { renderHarnesses(); renderUpdate(); renderBox(); renderNetwork(); renderKeys(); } renderCosts(); renderStart();
   if (view === "helfer") { renderHelper(false); loadTalk(false); loadPages(); if (runsIt(cur)) loadSkills(); }
   if (helpFor !== helpKey()) renderHelp();   // the help lists the skills of the box as the box names them
   // the notes are read again when the box says the file changed (a Mate noted something), never while one is open
@@ -6427,7 +6785,7 @@ async function refresh() {
   $("#offline").textContent = s && s.error && !s.settings ? t(s.error) : t("offline");
   if (!s || !s.settings || moving) return;
   S = famState(s);
-  if (toThen()) return;
+  if (boxOther() || toThen()) return;
   hideWho();
   const fresh = mine >= lookSince, boxLook = LOOKS[S.settings.look] ? S.settings.look : "d", look = lookURL || (fresh ? boxLook : LOOK);
   if (fresh && boxLook !== lookKept) { lookKept = boxLook; keep("den-look", boxLook); }
@@ -6442,8 +6800,9 @@ async function refresh() {
 
 const ACTS = {
   lang: showLangDialog, langclose: closeDialog, lookskip: closeDialog, langother: () => setLang($("#langother").value),
-  keys: saveKeys, capless: () => capStep(-1), capmore: () => capStep(1), update: updateNow, pw: savePw, files: showFiles, report: copyReport,
-  toask: toAsk, mic: micToggle,
+  keys: saveKeys, capless: () => capStep(-1), capmore: () => capStep(1), update: updateNow, boxlook: boxLook, boxgo: () => boxGo(false), boxanyway: () => boxGo(true), boxcancel: () => { boxAsk = null; renderBox(); }, pw: savePw, files: showFiles, report: copyReport,
+  toask: toAsk, mic: micToggle, pick: () => $("#pick").click(), picoff: picOff, picopen: picOpen,
+  asknew: askNew, newgo: newTalk,
   retire: retireMate, bringback: bringBack, askdelete: askDelete, delgo: deleteMate, delcancel: closeDialog,
   knowedit: e => knowOpen(e, false), knowarm: e => knowOpen(e, true), knowsave: knowSave, knowgo: knowGo, knowcancel: knowClose,
   tolearn: toLearn, totalk: () => helpPart("#help-talk"), clip: turnClip, sharedarm: sharedOpen, sharedgo: sharedGo, sharedcancel: sharedClose, websearch: setWebsearch,
@@ -6452,6 +6811,7 @@ const ACTS = {
 document.addEventListener("click", ev => {
   const q = s => ev.target.closest(s); let e;
   if ((e = q("[data-go]"))) { ev.preventDefault(); go(e.dataset.go, e.dataset.h, true); }
+  else if ((e = q("[data-halt]"))) halt(e);
   else if ((e = q("[data-toggle]"))) toggle(e.dataset.toggle, e.dataset.on === "1");
   else if ((e = q("[data-file]"))) loadFiles(e.dataset.file);
   else if ((e = q("[data-login]"))) startLogin(e.dataset.login, e.dataset.opt ? JSON.parse(e.dataset.opt) : undefined);
@@ -6473,6 +6833,7 @@ document.addEventListener("change", ev => {
   if (e.dataset.harness) { e.blur(); setH(e.dataset.harness, e.value); }
   else if (e.dataset.mmodel) { e.blur(); setMateModel(e.dataset.mmodel, e.value); }
   else if (e.dataset.model !== undefined) { e.blur(); setModel(e.dataset.model, e.value); }
+  else if (e.id === "pick") { addPics(e.files); e.value = ""; }
   else if (e.id === "cap") saveCap();
   else if (e.id === "refresh") saveRefresh();
 });
@@ -6579,7 +6940,7 @@ function famTurn() {
   if (S && (view === "start" || view === "helfer" || !mayView(view))) go(mayView(view) ? view : "start", null, false);
 }
 function forgetAll() {
-  S = FAM = KNOWN = SHARED = VINE = FEW = SK = SENT = null; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: []}; POST.clear(); stateShown = stateAsked + 1;
+  S = FAM = KNOWN = SHARED = VINE = FEW = SK = SENT = null; PICS = {n: "", list: [], err: ""}; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: []}; POST.clear(); stateShown = stateAsked + 1;
   Object.assign(FV, {who: "", add: false, draft: null, all: false}); Object.assign(FK, {who: "", open: "", mode: "", err: "", level: "mine"});
   ["#chips", "#scene-wide", "#scene-stack", "#hlist", "#retired", "#steps", "#v-helfer", "#v-familie", "#v-tuer", "#know", "#know3", "#shared", "#vine", "#keys", "#harnesses", "#versions", "#ts", "#fam-wish", "#fam-me", "#costline", "#langname", "#rep-text"].forEach(q => { const e = $(q); if (e) { e.innerHTML = ""; e._h = null; e.value = ""; } });
   famTurn();
@@ -6882,6 +7243,7 @@ function renderFamilie(force) {
       ${rz(esc(t("fm_doors", {of: ofName(p.name)})), segOf("doors", p.doors, [["none", t("fm_doors_none")], ["mine", t("fm_doors_mine", {of: ofName(p.name)})], ["all", t("fm_doors_all")]], t("fm_doors", {of: ofName(p.name)})) + `<small>${own || house ? t("fm_doors_p_own") : esc(t("fm_doors_p", {name: p.name}))}</small>`)}
       ${house || own ? "" : rz(t("fm_new"), segOf("new", typeof p.new === "number" ? "n" : p.new, [["no", t("fm_no")], ["ask", t("fm_new_ask", {name: p.name})], ["n", t("fm_new_n", {n: typeof p.new === "number" ? p.new : 3})]], t("fm_new")) + (typeof p.new === "number" ? `<div class="step"><button class="btn" type="button" data-fstep="new" data-d="-1" aria-label="${esc(t("fm_less"))}"${p.new <= 1 ? " disabled" : ""}>−</button><span aria-live="polite">${nMates(p.new)}</span><button class="btn" type="button" data-fstep="new" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>` : ""))}
       ${house || own ? "" : rz(t("fm_day_h"), `<div class="step"><button class="btn" type="button" data-fstep="messages" data-d="-1" aria-label="${esc(t("fm_less"))}"${day === 0 ? " disabled" : ""}>−</button><span aria-live="polite">${day ? t("fm_msgs", {n: day}) : t("fm_msgs_0")}</span><button class="btn" type="button" data-fstep="messages" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>${p.used != null ? `<small>${t("fm_used", {n: p.used})}</small>` : ""}`)}
+      ${house ? "" : rz(t("fm_short"), segOf("short", p.short, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_short")) + (p.short ? `<small>${esc(t("fm_short_p", {name: p.name}))}</small>` : ""))}
       ${house || own ? "" : rz(`<label for="fv-words">${esc(t("fm_words", {name: p.name}))}</label>`, `<textarea id="fv-words" rows="4" maxlength="4000" placeholder="${esc(t("fm_words_ph"))}">${esc(FV.draft != null ? FV.draft : p.words || "")}</textarea><div class="row"><button class="btn small" type="button" data-act="famwords">${t("save")}</button></div>`, " up")}
       ${house || own ? "" : `<div class="fest"><b>${t("fm_fest_b")}</b> ${esc(t("fm_fest", {name: p.name}))} ${t("fm_words_1")}</div>`}
       ${rz(t("fm_name"), `<div class="row nm"><input id="fv-rename" type="text" maxlength="40" value="${N}" aria-label="${esc(t("fm_name"))}"><button class="btn small" type="button" data-act="famname">${t("save")}</button></div>${own || house ? "" : `<div class="kindrow">${segOf("kind", p.kind, [["adult", t("fm_adult")], ["child", t("fm_child")]], t("fm_kind"))}</div>`}`, " up")}
@@ -7111,7 +7473,7 @@ document.addEventListener("click", ev => {
   if ((e = q("[data-door]"))) pickDoor(e.dataset.door);
   else if ((e = q("[data-digit]"))) pinKey(e.dataset.digit);
   else if ((e = q("[data-person]"))) famPick(e.dataset.person);
-  else if ((e = q("[data-fset]"))) { const k = e.dataset.fset, v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") famSet({[k]: k === "internet" ? v === "true" : k === "new" && v === "n" ? 3 : v}); }
+  else if ((e = q("[data-fset]"))) { const k = e.dataset.fset, v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") famSet({[k]: k === "internet" || k === "short" ? v === "true" : k === "new" && v === "n" ? 3 : v}); }
   else if ((e = q("[data-fstep]"))) famStep(e);
   else if ((e = q("[data-fmodel]"))) famModel(e.dataset.fmodel);
   else if ((e = q("[data-door-to]"))) { if (e.getAttribute("aria-pressed") !== "true") doorSet({door: e.dataset.doorTo}); }

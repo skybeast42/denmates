@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""den-picture <picture>                                       its size and kind
+den-picture <picture> <step> [<step> ...] -o work/<folder>/<name>.jpg     a changed copy; the picture itself stays as it is
+
+Steps, done in the order they stand in. A place or a size is in pixels, or in percent with a % sign.
+  --cut LEFT,TOP,WIDTH,HEIGHT   keep only this part, as --cut 10%,0,80%,100%
+  --trim                        cut off a border of one colour
+  --turn 90                     turn it clockwise by so many degrees
+  --mirror                      left becomes right
+  --width 1200                  so wide, the height goes along (--height 800 the other way round)
+  --light 1.3                   brighter above 1, darker below
+  --contrast 1.2                more above 1, less below
+  --colour 1.2                  stronger above 1, paler below; 0 is black and white
+  --sharp                       a little sharper
+  --blur LEFT,TOP,WIDTH,HEIGHT  make this part unreadable, as a number plate
+  --text "WORDS"                write on it; before it, if wanted: --at top, middle, bottom or LEFT,TOP; --size 40; --ink white
+  --border 20                   a border of so many pixels, in the colour of --ink
+  --beside <picture>            put another one to the right of it (--below: under it), as high (as wide) as this one
+"""
+import os, sys
+from pathlib import Path
+
+try:
+    from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+except ImportError:
+    tool = os.environ.get("DEN_PICTURE_PYTHON", "/opt/den-pdf/bin/python")   # the box's own Python for PDFs brings Pillow along
+    if os.environ.get("DEN_PICTURE_AGAIN") or not os.access(tool, os.X_OK):
+        sys.exit("this box has no tool for pictures. Tell the person so.")
+    os.execve(tool, [tool, "-I", os.path.abspath(__file__), *sys.argv[1:]], dict(os.environ, DEN_PICTURE_AGAIN="1"))
+
+KINDS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP", ".gif": "GIF"}
+FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf")
+MOST = 12_000   # pixels of a side
+
+
+def stop(why):
+    sys.exit(f"den-picture: {why}\nHow to use it: den-picture --help")
+
+
+def load(name):
+    try:
+        img = Image.open(name)
+        img.load()
+        return ImageOps.exif_transpose(img)   # as the camera was held
+    except FileNotFoundError:
+        stop(f"there is no file {name}")
+    except Exception as e:
+        stop(f"{name} is no picture it can read ({type(e).__name__})")
+
+
+def number(x, whole, what):
+    try:
+        v = float(x[:-1]) * whole / 100 if x.endswith("%") else float(x)
+    except ValueError:
+        stop(f"{what}: {x!r} is no number")
+    if v != v or abs(v) > 1e6:
+        stop(f"{what}: {x!r} is no number it can use")
+    return v
+
+
+def part(x, img, what):
+    """LEFT,TOP,WIDTH,HEIGHT as a box inside the picture."""
+    v = x.split(",")
+    if len(v) != 4:
+        stop(f"{what} needs four numbers: LEFT,TOP,WIDTH,HEIGHT")
+    l, t, w, h = (number(a.strip(), img.width if i % 2 == 0 else img.height, what) for i, a in enumerate(v))
+    box = (max(0, round(l)), max(0, round(t)), min(img.width, round(l + w)), min(img.height, round(t + h)))
+    if box[2] <= box[0] or box[3] <= box[1]:
+        stop(f"{what} {x}: nothing of the picture lies there (it is {img.width}x{img.height})")
+    return box
+
+
+def sized(img, w, h):
+    w, h = max(1, round(w)), max(1, round(h))
+    if max(w, h) > MOST:
+        stop(f"{w}x{h} is too large: {MOST} pixels a side at most")
+    return img.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def factor(x, what):
+    v = number(x, 1, what)
+    if not 0 <= v <= 10:
+        stop(f"{what} goes from 0 to 10, and 1 is as it was")
+    return v
+
+
+def ink_of(x):
+    try:
+        return ImageColor.getrgb(x)[:3]
+    except ValueError:
+        stop(f"--ink: {x!r} is no colour. Use white, black, red or #c04020")
+
+
+def write(img, words, at, size, ink):
+    """Words on the picture, broken where they would leave it, with an edge that keeps them readable on any ground."""
+    size = round(number(size, img.height, "--size")) if size else max(14, img.height // 12)
+    font = next((ImageFont.truetype(f, size) for f in FONTS if f.startswith("/") and os.path.exists(f)), None)
+    if font is None:
+        try:
+            font = ImageFont.truetype(FONTS[1], size)
+        except OSError:
+            font = ImageFont.load_default(size)
+    draw, edge, room = ImageDraw.Draw(img), max(1, size // 14), img.width - size
+    lines = []
+    for piece in words.replace("\\n", "\n").split("\n"):
+        line = ""
+        for w in piece.split():
+            if line and draw.textlength(f"{line} {w}", font=font) > room:
+                lines.append(line)
+                line = w
+            else:
+                line = f"{line} {w}".strip()
+        lines.append(line)
+    text, dark = "\n".join(lines), sum(ink) < 380
+    box = draw.multiline_textbbox((0, 0), text, font=font, stroke_width=edge, align="center")
+    w, h = box[2] - box[0], box[3] - box[1]
+    if at in ("top", "middle", "bottom"):
+        x, y = (img.width - w) / 2, {"top": size / 2, "middle": (img.height - h) / 2, "bottom": img.height - h - size / 2}[at]
+    else:
+        v = at.split(",")
+        if len(v) != 2:
+            stop("--at is top, middle, bottom or LEFT,TOP")
+        x, y = number(v[0], img.width, "--at"), number(v[1], img.height, "--at")
+    draw.multiline_text((x - box[0], y - box[1]), text, font=font, fill=ink, stroke_width=edge, stroke_fill=(255, 255, 255) if dark else (20, 20, 20), align="center")
+    return img
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    src, args = args[0], args[1:]
+    img = load(src)
+    if not args:
+        print(f"{src}: {img.width}x{img.height} pixels, {Image.open(src).format}, {max(1, os.path.getsize(src) // 1024)} kB")
+        return
+    clear = img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info
+    img = img.convert("RGBA" if clear else "RGB")
+    out, at, size, ink = "", "bottom", "", (255, 255, 255)
+    alone = {"--trim", "--mirror", "--sharp"}
+    while args:
+        step = args.pop(0)
+        if step not in alone and not args:
+            stop(f"{step} needs something behind it")
+        x = "" if step in alone else args.pop(0)
+        if step in ("-o", "--out"):
+            out = x
+        elif step == "--cut":
+            img = img.crop(part(x, img, step))
+        elif step == "--trim":
+            flat = img.convert("RGB")
+            ground = Image.new("RGB", img.size, flat.getpixel((0, 0)))
+            box = ImageChops.difference(flat, ground).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
+            img = img.crop(box) if box else img
+        elif step == "--turn":
+            d = number(x, 360, step) % 360
+            img = img.transpose({90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}[d]) if d in (90, 180, 270) else \
+                img.rotate(-d, Image.Resampling.BICUBIC, expand=True, fillcolor=(0, 0, 0, 0) if img.mode == "RGBA" else (255, 255, 255)) if d else img
+        elif step == "--mirror":
+            img = ImageOps.mirror(img)
+        elif step in ("--width", "--height"):
+            v = number(x, img.width if step == "--width" else img.height, step)
+            f = v / (img.width if step == "--width" else img.height)
+            if f <= 0:
+                stop(f"{step} must be above 0")
+            img = sized(img, img.width * f, img.height * f)
+        elif step in ("--light", "--contrast", "--colour", "--color"):
+            kind = {"--light": ImageEnhance.Brightness, "--contrast": ImageEnhance.Contrast}.get(step, ImageEnhance.Color)
+            img = kind(img).enhance(factor(x, step))
+        elif step == "--sharp":
+            img = img.filter(ImageFilter.UnsharpMask(2, 120, 2))
+        elif step == "--blur":
+            box = part(x, img, step)
+            piece, few = img.crop(box), 8      # first to few squares, so that nothing can be brought back, then soft
+            piece = piece.resize((min(few, piece.width), min(few, piece.height)), Image.Resampling.BOX).resize(piece.size, Image.Resampling.BICUBIC)
+            img.paste(piece, box[:2])
+        elif step == "--at":
+            at = x
+        elif step == "--size":
+            size = x
+        elif step == "--ink":
+            ink = ink_of(x)
+        elif step == "--text":
+            img = write(img, x, at, size, ink)
+        elif step == "--border":
+            n = round(number(x, img.width, step))
+            if not 0 < n < MOST // 4:
+                stop("--border must be above 0")
+            img = ImageOps.expand(img, n, ink)
+        elif step in ("--beside", "--below"):
+            other = load(x).convert("RGBA")
+            other = sized(other, other.width * img.height / other.height, img.height) if step == "--beside" else sized(other, img.width, other.height * img.width / other.width)
+            both = Image.new("RGBA", (img.width + other.width, img.height) if step == "--beside" else (img.width, img.height + other.height), (255, 255, 255, 255))
+            both.paste(img, (0, 0))
+            both.alpha_composite(other, (img.width, 0) if step == "--beside" else (0, img.height))
+            img = both.convert("RGB")
+        else:
+            stop(f"there is no step {step}")
+        if max(img.size) > MOST:
+            stop(f"{img.width}x{img.height} is too large: {MOST} pixels a side at most")
+    if not out:
+        stop("say where the new picture goes: -o work/<folder>/<name>.jpg")
+    kind, to = KINDS.get(Path(out).suffix.lower()), Path(out)
+    if not kind:
+        stop(f"{out}: the name must end with .jpg, .png or .webp")
+    if to.exists() and to.resolve() == Path(src).resolve():
+        stop("the new picture needs a name of its own: the one you were given stays as it is")
+    to.parent.mkdir(parents=True, exist_ok=True)
+    if kind == "JPEG" and img.mode != "RGB":
+        ground = Image.new("RGB", img.size, (255, 255, 255))
+        ground.paste(img, mask=img.getchannel("A"))
+        img = ground
+    img.save(to, kind, **({"quality": 90} if kind in ("JPEG", "WEBP") else {}))   # without what the camera wrote beside it
+    print(f"made: {out} ({img.width}x{img.height} pixels, {max(1, to.stat().st_size // 1024)} kB)")
+    if to.resolve().is_relative_to(Path("work").resolve()):
+        print(f"Name it in your answer, and the person sees it in the conversation: {out}")
+    else:
+        print("It does not lie in work/: there the person cannot see it.")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

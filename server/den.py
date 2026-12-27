@@ -37,11 +37,12 @@ TEST_PROMPT = "Answer with one word only: ready"
 
 
 def task_tail(lang=None):
-    """What every task is told beside the prompt: today's date (a work folder starts with it) and the language."""
+    """What every task is told beside the prompt: today's date (a work folder starts with it), the language, and that an
+    answer is no report: at a fresh start a Mate has just read its files, and told the person what stands in them."""
     tail = f" Today is {datetime.date.today().isoformat()}."
     if lang:
         tail += f" The person's language is {lang}: write every answer and every file for the person in {lang}."
-    return tail
+    return tail + " Answer what the message asks and no more: do not tell what stands in your files or what you did before, unless it is asked."
 
 HARNESSES = {
     "claude": {"title": "Claude Code", "bin": "claude", "login": ["claude", "auth", "login"],
@@ -384,11 +385,13 @@ def mate_model(d, harness, conf=None):
             "model": fixed or (own if own and not lost else settings().get(harness + "_model") or "")}
 
 
-def harness_cmd(harness, rundir, cwd, session=None, model=None):
+def harness_cmd(harness, rundir, cwd, session=None, model=None, pictures=()):
     """One headless run. With `session`, the harness continues that conversation instead of starting a new one.
     `model`: the model to ask ("" = the program's own choice; None: the model set for the service).
     The task is not in the command line, which every user of the box can read: each of the three programs takes it
-    from its standard input when none is named here (run_program hands it over)."""
+    from its standard input when none is named here (run_program hands it over).
+    `pictures`: those that came with the messages, by their paths in the Mate's folder. The task names them, and a Mate opens
+    them with its program's own tool for reading; OpenCode takes them beside the task as well, so a weak model has them at once."""
     if harness == "claude":
         # stream-json: one line per step while the run goes, and as the last line the same result object that
         # "json" prints alone (cost, tokens, session). The box reads the steps for the page and the result as before.
@@ -412,7 +415,7 @@ def harness_cmd(harness, rundir, cwd, session=None, model=None):
         model = opencode_model() if model is None else model
         if model:
             cmd += ["-m", model]
-        return cmd
+        return cmd + [x for p in pictures for x in ("--file", p)]
     raise ValueError(harness)
 
 
@@ -576,18 +579,21 @@ def opencode_model(refresh=True):
     return next((m for m in c if m not in b), c[0] if c else "")
 
 
-def free_model(held=None, refresh=True):
+def free_model(held=None, refresh=True, seeing=False):
     """The free model a Mate's run asks now. None when every free model the box accepts is refused for now: a
     model the box knows to be refused is not asked before its time. "" when OpenCode lists no free model (it then
     takes its own default). `held` is the model the Mate's conversation is on: it stays there while that model
     answers and no model of a better kind (free_class) can be asked. A faster model of the same kind is taken
-    at the next fresh start: after a change the new model has to read the whole conversation first."""
+    at the next fresh start: after a change the new model has to read the whole conversation first.
+    `seeing`: a picture came with the message, so one that is known to be blind is asked only when there is no other."""
     c, b = free_candidates(refresh), free_blocked()
     if not c:
         return None if b else ""  # just started, the list not read yet: what was refused still is
     free = [m for m in c if m not in b]
     if not free:
         return None
+    if seeing:
+        free = [m for m in free if eyes("opencode", m) is not False] or free
     if held in free and not any(free_class(m) < free_class(held) for m in free):
         return held
     return free[0]
@@ -628,7 +634,7 @@ def claude_models(refresh=True):
     return [m for m in _CL_MODELS["list"] if not too_small("claude", m["value"])]
 
 
-_VIBE = {"at": 0.0, "list": [], "windows": {}}
+_VIBE = {"at": 0.0, "list": [], "windows": {}, "eyes": {}}
 
 
 def vibe_models(small=False):
@@ -649,6 +655,7 @@ def vibe_models(small=False):
             found = find(json.loads((HOME / ".vibe" / "model_catalog_cache.json").read_text())) or []
             _VIBE["list"] = [m["id"] for m in found if re.fullmatch(r"[A-Za-z0-9][\w.:@/#-]*", str(m.get("id") or ""))]
             _VIBE["windows"] = {m["id"]: int(m["max_context_length"]) for m in found if str(m.get("max_context_length") or "").isdigit()}
+            _VIBE["eyes"] = {m["id"]: m["capabilities"]["vision"] is True for m in found if "vision" in (m.get("capabilities") or {})}
         except Exception:
             pass
     accepted = seen_models().get("vibe_list") or []   # the names Vibe's last run accepted: the catalogue lists more
@@ -704,6 +711,31 @@ def too_small(harness, model):
     return bool(w and w < MIN_WINDOW)
 
 
+def eyes(harness, model):
+    """Can this model see a picture? None where the box cannot tell. Claude's all can; Vibe's own catalogue says it of each
+    ("" is the one Vibe took last by itself), and models.dev of OpenCode's."""
+    if harness == "claude":
+        return True
+    if harness == "vibe":
+        return _VIBE["eyes"].get(model or seen_models().get("vibe") or "")
+    model_window(model, fetch=False)   # reads the list from the disk, if that was not done yet
+    try:
+        prov, name = model.split("/", 1)
+        return "image" in _MD["data"][prov]["models"][name]["modalities"]["input"]
+    except Exception:
+        return None
+
+
+def mate_eyes(harness, model):
+    """Can the model a Mate runs on see a picture? `model`: as in mate_model. Where the box chooses among the free ones, it takes
+    one that can for a message with a picture (free_model), so one that is there is enough."""
+    if harness != "opencode" or model:
+        return eyes(harness, model)
+    found, b = free_candidates(), free_blocked()
+    found = [eyes("opencode", m) for m in [m for m in found if m not in b] or found]
+    return True if True in found else None if None in found or not found else False
+
+
 def model_window(provider_model, fetch=True):
     """Context window of an OpenCode model ("provider/model") from the public catalogue models.dev, which
     OpenCode itself uses. Fetched at most once a day and kept in the box; None when unknown. With fetch=False
@@ -756,6 +788,7 @@ FRAME = {   # what the admin sets for a person: what it is for a grown-up and fo
     "new": ("ask", "ask", lambda v: v in ("no", "ask") or type(v) is int and 0 < v <= MATES_MAX),   # new Mates: none, the admin says yes to each, up to a number
     "messages": (0, 40, lambda v: type(v) is int and 0 <= v <= 10_000),      # a day; 0: no limit
     "words": ("", "", lambda v: isinstance(v, str) and len(v) <= 4000),      # what is allowed and what is not, in the admin's words
+    "short": (False, True, lambda v: isinstance(v, bool)),      # its Mates answer in a few short, simple sentences (short_words)
 }
 
 
@@ -781,7 +814,7 @@ def everybody():
         found = json.loads(FAMILY.read_text())
         if not found or not all({"name", "place", "admin", "internet", "signin"} <= set(p) for p in found.values()):
             raise ValueError
-        return {who: {"kind": "adult", **{k: v[0] for k, v in FRAME.items()}, **p} for who, p in found.items()}
+        return {who: {"kind": "adult", **{k: v[p.get("kind") == "child"] for k, v in FRAME.items()}, **p} for who, p in found.items()}   # what an older box did not write down yet
     except FileNotFoundError:
         return {}
     except Exception as e:   # never taken for "one person": every Mate would then run as the box's own user
@@ -861,11 +894,11 @@ def person_of(d):
     raise NotKept("this Mate belongs to no person of the family")
 
 
-def keeper(req, fds=()):
-    """Ask the keeper. Returns its first answer and the connection's further lines (Kept), or says why it did not do it."""
+def keeper(req, fds=(), secs=60):
+    """Ask the keeper, and wait `secs` for it at most. Returns its first answer and the connection's further lines (Kept), or says why it did not do it."""
     conn = socket.socket(socket.AF_UNIX)
     try:
-        conn.settimeout(60)
+        conn.settimeout(secs)
         conn.connect(KEEPER)
         data = json.dumps(req).encode()
         socket.send_fds(conn, [len(data).to_bytes(4, "big")], fds)
@@ -1309,6 +1342,12 @@ def read_pass(harness, links):
     return {}, {}, float("inf")
 
 
+def stopped_here():
+    """The person stopped this run, or puts its Mate away, before its program was started (ENDING): no program is started for it."""
+    if getattr(RUNNER, "mate", None) in ENDING:
+        raise NotKept("stopped")
+
+
 def fresh_pass(harness, links):
     """The pass for a run, and how many seconds the run may take with it. One that ends before the longest run would is
     renewed first: the box's own program is asked for one word. The programs renew only near a pass's end, Vibe in the
@@ -1320,12 +1359,19 @@ def fresh_pass(harness, links):
             ends = read_pass(harness, links)[2]
             if left() > RUN_TIMEOUT or (left() > SHORT and (again or ASKED.get(harness) == ends)):
                 break   # after asking, any pass that lasts will do: Vibe's lasts 15 minutes when it is new
-            if again:
-                time.sleep(max(0, left()) + 1)
+            until = time.time() + max(0, left()) + 1 if again else 0
+            while time.time() < until:
+                time.sleep(min(1, max(0.01, until - time.time())))
+                stopped_here()
             d = CONF / "testdir"
             d.mkdir(parents=True, exist_ok=True)
-            run_program(harness_cmd(harness, d, d, None, "haiku" if harness == "claude" else ""), d, run_env(), 120, None, TEST_PROMPT)
+            mate, RUNNER.mate = getattr(RUNNER, "mate", None), None   # not the Mate's own program: whoever stops the run must not cut a sign-in off while it is renewed
+            try:
+                run_program(harness_cmd(harness, d, d, None, "haiku" if harness == "claude" else ""), d, run_env(), 120, None, TEST_PROMPT)
+            finally:
+                RUNNER.mate = mate
             ASKED[harness] = ends
+            stopped_here()
         env, files, ends = read_pass(harness, links)
     if ends - time.time() < SHORT:
         raise NotKept(f"the box's sign-in of {HARNESSES[harness]['title']} has run out and could not be renewed")
@@ -1384,7 +1430,7 @@ class GateDoor(BaseHTTPRequestHandler):
         pass
 
 
-def person_run(who, p, harness, model, session, d, run, extra_env):
+def person_run(who, p, harness, model, session, d, run, extra_env, pictures=()):
     """One run of a person's Mate: (what the keeper is asked, seconds it may take, the gate or None)."""
     own, internet = p["signin"] == "own", p["internet"] is True
     links = internet and (own or p["admin"] is True)   # the connections of an account are its owner's alone
@@ -1395,7 +1441,7 @@ def person_run(who, p, harness, model, session, d, run, extra_env):
         ("" if opencode_free(model) else PROVIDER_KEY.get((model or "").split("/", 1)[0], ""))
     key = "" if own else key if read_keys().get(key) else ""
     given, files, limit = ({}, None, RUN_TIMEOUT) if own else ({key: read_keys()[key]}, {}, RUN_TIMEOUT) if key else fresh_pass(harness, links)
-    cmd = harness_cmd(harness, Path(said["home"], "tmp", run), d, session, model)
+    cmd = harness_cmd(harness, Path(said["home"], "tmp", run), d, session, model, pictures)
     env = {k: os.environ[k] for k in ("PATH", "LANG", "TZ", "VIBE_TOKEN_STORE") if k in os.environ}
     env.update(DEN_BEASTS=str(BEASTS), DEN_APP=str(APP), PWD=str(d), DISABLE_AUTOUPDATER="1", OPENCODE_DISABLE_AUTOUPDATE="1", VIBE_ENABLE_UPDATE_CHECKS="false")
     git = {"user.name": "DEN agent", "user.email": "agent@den.local", "init.defaultBranch": "main", "safe.directory": "*"}   # as entrypoint.sh sets it for den
@@ -1475,6 +1521,7 @@ def run_program(cmd, cwd, env, timeout, on_line=None, task=""):
     error in it, changes nothing about the run or its result.
     While the run of a Mate goes (tick names the Mate for its thread, RUNNER), its program is noted under the
     Mate's name (PROCS), so that the box can end it when the person retires or deletes the Mate."""
+    stopped_here()
     p = Kept(cmd) if isinstance(cmd, dict) else \
         subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
     mate = getattr(RUNNER, "mate", None)
@@ -1593,7 +1640,7 @@ INPUT_CANCELLED = re.compile(r"cancell?ed a request for input", re.I)
 
 
 def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None, booked=0.0, model=None, on_step=None,
-                done=None):
+                done=None, pictures=()):
     """Run one headless turn. Returns dict(ok, text, usd, secs, run, session_id, context_tokens, window):
     the conversation's id to continue it, about how many tokens it holds now, and the model's context window.
     `usd` is the figure the program names. A continued Claude Code session names its cost summed over the whole
@@ -1624,9 +1671,9 @@ def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None
         model = (opencode_model() if harness == "opencode" else chosen_model(harness)) if asked is None else asked
         who, person = person_of(cwd)   # in a family the run goes through the keeper
         if person:
-            cmd, limit, gate = person_run(who, person, harness, model, session, Path(cwd), rundir.name, extra_env)
+            cmd, limit, gate = person_run(who, person, harness, model, session, Path(cwd), rundir.name, extra_env, pictures)
         else:
-            cmd = harness_cmd(harness, rundir, cwd, session, model)
+            cmd = harness_cmd(harness, rundir, cwd, session, model, pictures)
         out, err, code = run_program(cmd, cwd, env, limit, on_line if on_step else None, prompt)
         ok = code == 0
         if code is None:
@@ -1739,6 +1786,8 @@ def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None
                 problem = {"kind": "error", "message": form, "wait_secs": None, "free": False}
         text = texts[-1] if texts else (problem["message"] if problem else out)
         window = model_window(model) if model else None
+    if not ok and harness in SUBSCRIPTION and (used := used_up(harness, text if code is not None else "", out)):
+        problem = used
     usd = usd if 0 <= usd < 1e6 else 0.0   # a program's word, and "NaN" is one: no sum of the day would be a number any more
     if person and not re.fullmatch(r"\w[\w-]{0,99}", str(sid)):   # so is the conversation's name, and the next run is started with it
         sid = None
@@ -1756,48 +1805,114 @@ def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None
             "cost": cost, "paid": paid}
 
 
+# A subscription has an allowance: Claude's for five hours and for a week, Mistral's for a month. When it is used up, sending the
+# message again helps nothing before its day (ticket 41). Claude Code tells of it in an event with the time, Vibe in words.
+SUBSCRIPTION = {"claude": ("Claude", re.compile(r"hit your [\w' ]{0,40}limit|usage limit reached", re.I)), "vibe": ("Mistral", re.compile(r"usage is used up", re.I))}
+
+
+def used_up(harness, text, out):
+    """The problem of a run that the service refused because the subscription is used up for now; None for any other failure.
+    `until`: when it goes on, in seconds, if the program said it."""
+    if not SUBSCRIPTION[harness][1].search(str(text or "")[:2000]):
+        return None
+    until = None
+    for line in (out or "").splitlines() if harness == "claude" else ():
+        with contextlib.suppress(ValueError, TypeError, AttributeError):
+            info = json.loads(line)["rate_limit_info"] if '"rate_limit_event"' in line else {}
+            until = float(info["resetsAt"]) if info.get("status") == "rejected" else until
+    if harness == "vibe" and (m := re.search(r"resets (\d{4}-\d\d-\d\d)(?: (\d\d:\d\d))? UTC", text)):
+        with contextlib.suppress(ValueError):
+            until = datetime.datetime.fromisoformat(f"{m[1]}T{m[2] or '00:00'}+00:00").timestamp()
+    return {"kind": "used", "message": " ".join(text.split())[:400], "wait_secs": None, "free": False, "service": SUBSCRIPTION[harness][0],
+            "until": until if until and time.time() < until < time.time() + 40 * 86400 else None}
+
+
+def when(until, lang=None):
+    """A time as the person reads it, in the box's own time: today only the hour, else with the day."""
+    at, today = datetime.datetime.fromtimestamp(until).astimezone(), datetime.datetime.now().astimezone().date()
+    T, clock = FAIL[lang_code(lang)], f"{at:%H:%M}"
+    return T["today"].format(time=clock) if at.date() == today else T["day"].format(time=clock, d=at.day, m=T["months"].split()[at.month - 1])
+
+
 # What the person reads when a run failed. Written by the box into the answer, so in the box's language.
 FAIL = {
     "de": {"limit": "Das freie Modell hat für jetzt sein Limit erreicht.{wait} Schick mir deine Nachricht dann noch "
                     "einmal. Wenn du gleich weitermachen willst, verbinde unter Einstellungen einen Dienst.",
            "busy": "Der Dienst nimmt gerade keine Anfragen mehr an.{wait} Schick mir deine Nachricht dann noch einmal.",
            "wait": " In etwa {n} Minuten geht es wieder.",
+           "used": "Das Abo bei {service} ist für jetzt aufgebraucht.{until} Schick mir deine Nachricht dann noch einmal. Wenn du gleich weitermachen willst, wähle auf meiner Karte bei „Läuft auf“ einen anderen Dienst.",
+           "today": " Es geht heute um {time} Uhr weiter.", "day": " Es geht am {d}. {m} um {time} Uhr weiter.",
+           "months": "Januar Februar März April Mai Juni Juli August September Oktober November Dezember",
            "error": "Das hat nicht geklappt: der Lauf ist abgebrochen. Schick mir die Nachricht bitte noch einmal. "
                     "Das meldet die Box dazu:"},
     "en": {"limit": "The free model has reached its limit for now.{wait} Send me your message again then. To go on "
                     "right away, connect a service under Settings.",
            "busy": "The service is not taking requests right now.{wait} Send me your message again then.",
            "wait": " It works again in about {n} minutes.",
+           "used": "The {service} subscription is used up for now.{until} Send me your message again then. To go on right away, choose another service on my card, at “Runs on”.",
+           "today": " It goes on today at {time}.", "day": " It goes on again on {d} {m} at {time}.",
+           "months": "January February March April May June July August September October November December",
            "error": "That did not work: the run stopped. Please send me the message again. This is what the box reports:"},
     "fr": {"limit": "Le modèle gratuit a atteint sa limite pour le moment.{wait} Renvoyez-moi alors votre message. "
                     "Pour continuer tout de suite, connectez un service dans les Réglages.",
            "busy": "Le service n'accepte plus de demandes pour le moment.{wait} Renvoyez-moi alors votre message.",
            "wait": " Il fonctionnera de nouveau dans environ {n} minutes.",
+           "used": "L'abonnement chez {service} est épuisé pour le moment.{until} Renvoyez-moi alors votre message. Pour continuer tout de suite, choisissez un autre service sur ma carte, à « Tourne sur ».",
+           "today": " Il reprend aujourd'hui à {time}.", "day": " Il reprend le {d} {m} à {time}.",
+           "months": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre",
            "error": "Cela n'a pas fonctionné : l'exécution s'est arrêtée. Renvoyez-moi le message, s'il vous plaît. "
                     "Voici ce que la box signale :"},
     "es": {"limit": "El modelo gratuito ha llegado a su límite por ahora.{wait} Envíame entonces tu mensaje otra vez. "
                     "Para seguir ya, conecta un servicio en Ajustes.",
            "busy": "El servicio no acepta más peticiones por ahora.{wait} Envíame entonces tu mensaje otra vez.",
            "wait": " Volverá a funcionar en unos {n} minutos.",
+           "used": "La suscripción de {service} está agotada por ahora.{until} Envíame entonces tu mensaje otra vez. Para seguir ya, elige otro servicio en mi tarjeta, en «Funciona con».",
+           "today": " Vuelve hoy a las {time}.", "day": " Vuelve el {d} de {m} a las {time}.",
+           "months": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre",
            "error": "No ha funcionado: la ejecución se ha parado. Envíame el mensaje otra vez, por favor. "
                     "Esto es lo que indica la box:"},
     "it": {"limit": "Il modello gratuito per ora ha raggiunto il suo limite.{wait} Più tardi mandami di nuovo il messaggio. "
                     "Per continuare subito, collega un servizio in Impostazioni.",
            "busy": "Il servizio per ora non accetta altre richieste.{wait} Più tardi mandami di nuovo il messaggio.",
            "wait": " Riprende tra circa {n} min.",
+           "used": "L'abbonamento a {service} per ora è esaurito.{until} Più tardi mandami di nuovo il messaggio. Per continuare subito, scegli un altro servizio sulla mia scheda, in «Gira su».",
+           "today": " Riprende oggi alle {time}.", "day": " Riprende il {d} {m} alle {time}.",
+           "months": "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre",
            "error": "Non ha funzionato: il lavoro si è interrotto. Mandami di nuovo il messaggio, per favore. "
                     "Ecco che cosa segnala la scatola:"},
 }
 
 
+# What stands as the answer when the person stopped the run.
+HALT_TEXT = {"de": "Gestoppt. Schreib mir wieder, wenn es weitergehen soll.", "en": "Stopped. Write to me again when you want to go on.",
+             "fr": "Arrêté. Écrivez-moi de nouveau quand vous voulez continuer.", "es": "Detenido. Escríbeme otra vez cuando quieras seguir.",
+             "it": "Fermato. Scrivimi di nuovo quando vuoi continuare."}
+
+
+def lang_code(lang):
+    """de, fr, es, it or en for the name or the code of a language; English where the box has none."""
+    w = str(lang or "").strip().lower()
+    return next((c for c, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "sp")), ("it", ("it",))) if w.startswith(starts)), "en")
+
+
+def lang_of(d):
+    """The language a Mate's person chose, in a family; else the box's."""
+    return next((p.get("language") for p in persons().values() if p["place"] == d.parent.name), None) or settings().get("language")
+
+
+def halt_text(lang=None):
+    return HALT_TEXT[lang_code(lang)] + "\n"
+
+
 def fail_text(r, lang=None):
     """The answer the box writes for a run that failed, in the box's language (English where it has none)."""
-    w = str(lang or "").strip().lower()
-    T = FAIL[next((c for c, starts in (("de", ("de", "ger")), ("fr", ("fr",)), ("es", ("es", "sp")), ("it", ("it",))) if w.startswith(starts)), "en")]
+    T = FAIL[lang_code(lang)]
     pr = r.get("problem") or {}
     if pr.get("kind") == "limit":
         wait = T["wait"].format(n=max(1, round(pr["wait_secs"] / 60))) if pr.get("wait_secs") else ""
         return T["limit" if pr.get("free") else "busy"].format(wait=wait) + "\n"
+    if pr.get("kind") == "used":
+        return T["used"].format(service=pr["service"], until=when(pr["until"], lang) if pr.get("until") else "") + "\n"
     return T["error"] + "\n\n" + (r.get("text") or "").strip()[-1500:] + "\n"
 
 
@@ -2091,8 +2206,9 @@ BOX_STEPS = ("ask", "limit", "slow", "again")
 # named in MOVING, and nothing of the box writes into its folder or starts a run for it: a folder that moves must
 # not be made anew by a write that comes a moment late.
 GATE = threading.RLock()   # held where the box starts a run or writes into a Mate's folder for the page, and where MOVING changes
-MOVING = {}                # Mate -> "retire", "restore" or "delete", from the request's start to its end
-ENDING = set()             # Mates whose run is being ended because the person retires or deletes them (end_run, tick)
+MOVING = {}                # Mate -> "retire", "restore", "delete" or "anew", from the request's start to its end
+ENDING = set()             # Mates whose run is being ended because the person stops it, or retires or deletes them (end_run, tick)
+HALTED = {}                # those of them whose run the person stopped with the button (halt) -> the messages open at that moment: they get an answer, HALT_TEXT
 PROCS = {}                 # Mate -> the program of the run that is going (run_program)
 RUNNER = threading.local() # .mate: the Mate whose run this thread is making (tick sets it; a test of a service has none)
 END_TERM, END_WAIT = 6, 30   # seconds a run's programs get to end by themselves; seconds until the box gives up waiting for the run
@@ -2337,6 +2453,7 @@ def mate_now(d):
     state, hold = mate_state(d, harness, bool(c["loop"]), busy, opened, r.get("last"), None, wait or 0,
                              costs_money(harness, model or None))
     return {"state": state, "hold": hold, "busy": busy, "open": opened, "now": run_view(address(d)), "question": asks(d),
+            "eyes": mate_eyes(harness, model),
             "until": datetime.datetime.fromtimestamp(wait, datetime.timezone.utc).isoformat(timespec="seconds")
             if state == "wait" and wait else None}
 
@@ -2984,14 +3101,15 @@ def tick(name, harness, d):
 
     A run the box ends because the person retires or deletes the Mate (end_run; the Mate's name is in ENDING) is no
     failure: no further model is asked, no words about a failure are written as the answer, the message stays
-    open and the conversation is kept, so that a Mate that comes back goes on where it was."""
+    open and the conversation is kept, so that a Mate that comes back goes on where it was. Where the person stopped
+    the run (HALTED) the same holds, but its messages are answered with one line of the box: else it began anew."""
     stop = threading.Event()
     RUNNER.mate = name   # the programs this thread starts are this Mate's run (run_program notes them)
     try:
         if not ((RUNS.get(name) or {}).get("running") and (RUNS.get(name) or {}).get("now")):
             run_begin(name)  # called directly, not by the loop
         t_tick = RUNS[name]["now"]["t0"]
-        lang = next((p.get("language") for p in persons().values() if p["place"] == d.parent.name), None) or settings().get("language")
+        lang = lang_of(d)
         tail = task_tail(lang)
         sess = load_session(name) or {}
         born = beast_conf(d).get("born") or ""
@@ -3004,6 +3122,7 @@ def tick(name, harness, d):
         asked = f"{harness}:{mine['model']}"
         usable = bool(sess.get("id") and sess.get("harness") == harness and sess.get("born", "") == born and (not isinstance(d, Inside) or sess.get("asked") == asked))
         before = open_messages(d)  # what this run is for; a message that comes in while it runs gets a run of its own
+        pictures = [p for m in before for p in with_message(letter(d / "talk" / "inbox" / m), d, m[:-3])[1]]
         headers = [head_of(d, m) for m in before]
         hops = max([hops_of(h) for h in headers if h.get("hops")] or [0])
         env = {"DEN_AGENT": name, "DEN_HOPS": str(hops), "DEN_MAX_HOPS": str(MAX_HOPS)}
@@ -3042,7 +3161,7 @@ def tick(name, harness, d):
                 ended = True
                 break
             if free:
-                model = free_model(sess.get("model") if usable else None)
+                model = free_model(sess.get("model") if usable else None, seeing=bool(pictures))
                 if model is None:  # every free model is refused for now: the message stays open, the loop waits
                     waiting = True
                     break
@@ -3069,7 +3188,7 @@ def tick(name, harness, d):
             r = run_harness(harness, task, d, agent=name, session=sess["id"] if cont else None,
                             extra_env=env, booked=float(sess.get("cost_total") or 0) if cont and harness == "claude" else 0.0,
                             model=model, on_step=lambda s: run_step(name, **s),
-                            done=lambda: bool(before) and not [m for m in before if m in open_messages(d)])
+                            done=lambda: bool(before) and not [m for m in before if m in open_messages(d)], pictures=pictures)
             if name in ENDING and not r["ok"]:  # the box ended this run itself
                 ended = True
                 break
@@ -3148,8 +3267,13 @@ def tick(name, harness, d):
             last["answer_secs"], last["answer_wait"] = answers[0]["run"], answers[0]["message"]
         if waiting or ended:
             last.update(ok=None, model="")  # not a failure: it waits, or the box ended the run; no model has answered
-            give_back(name)
-        with STEPS:
+            if name not in HALTED:
+                give_back(name)
+        with STEPS:   # as one step with the run's end, also when it ended by itself just as the person pressed: else the next run took up what they stopped
+            # What the person wrote after the run had begun is stopped too: it is what they see the Mate work on. Another Mate's question that came meanwhile waits.
+            for m in set(HALTED.get(name, ())) & set(open_messages(d)):
+                if m in before or not head_of(d, m).get("from"):
+                    (outbox / m).write_text(halt_text(lang))
             RUNS[name] = {"running": False, "last": last}
         log("tick done", name, r["ok"], r["usd"], r["secs"], "ctx", r.get("context_tokens"),
             f"answer after {answers[0]['run']} s" if answered else "no answer")
@@ -3161,6 +3285,7 @@ def tick(name, harness, d):
         stop.set()
         RUNNER.mate = None
         ENDING.discard(name)
+        HALTED.pop(name, None)
         PAID.pop(name, None)
 
 
@@ -3169,6 +3294,8 @@ def talk(d):
     that holds a question comes in two parts: `a`, what stands before it, and `ask`, the question's words. The
     mark itself (ASK_MARK) is not passed on. `at` and `done`: when the message was written and when its answer
     was, in seconds, so that the page can put what this Mate asked other Mates (asked_others) between them.
+    `pics`: the pictures that came with the message, and `shows`: those its answer names (named_pictures), by their paths; the
+    page asks for each at /api/agents/<Mate>/picture.
     In a family also `by`: who wrote it, by name, when that was not the person the Mate belongs to; `wish` with `yes`: the admin's answer to
     one for a new Mate, under this name; and `held`: it waits for the next day."""
     items, name, home = [], address(d), isinstance(d, Inside)
@@ -3180,15 +3307,18 @@ def talk(d):
         q = letter(p)
         if head or by:
             q = q.split("\n\n", 1)[-1]
+        q, pics = with_message(q, d, p.stem)
         body, question = split_answer(letter(a)) if a.exists() else (None, "")
         items.append({"id": p.stem, "q": q, "a": body, "ask": question or None,  # a: the answer without the question's line
                       "from": head.get("from"), "re": head.get("re"),
                       "at": msg_time(d, p.name), "done": written(a) if body is not None else None,
+                      **({"pics": dated(d, pics)} if pics else {}), **({"shows": dated(d, shows)} if (shows := named_pictures(d, body)) else {}),
                       **writer(by), **{k: known[k] for k in ("wish", "yes") if k in known}})
     for key, x in kept(HELD).items() if home else ():
         if key.rpartition("/")[0] == name:
             id_ = key.rpartition("/")[2]
-            items.append({"id": id_, "q": x["text"].split("\n\n", 1)[-1] if x["named"] else x["text"], "a": None, "ask": None, "from": None, "re": None,
+            q, pics = with_message(x["text"].split("\n\n", 1)[-1] if x["named"] else x["text"], d, id_)
+            items.append({"id": id_, "q": q, **({"pics": dated(d, pics)} if pics else {}), "a": None, "ask": None, "from": None, "re": None,
                           "at": msg_time(d, id_), "done": None, "held": True, **writer(x["who"])})
     return items
 
@@ -3346,7 +3476,7 @@ def give_back(name):
                 all_.get(k, {}).pop("ran", None)
 
 
-def write_to(name, d, who, text):
+def write_to(name, d, who, text, pictures=()):
     """Somebody (the person `who`) writes to this Mate at the page: (answer, http code). Nothing is sent in somebody else's name:
     above what another person writes than the one it belongs to stands who, and above what begins as such a line would, typed by
     whomever. A message over the day's number waits (lay_held)."""
@@ -3360,11 +3490,14 @@ def write_to(name, d, who, text):
         if sum(x["who"] == who for x in kept(HELD).values()) >= HELD_MOST:
             return {"error": "day"}, 429
         id_ = message_id()
+        text = lay_pictures(d, id_, text, pictures)
         with small(HELD) as held:
             held[f"{name}/{id_}"] = {"who": who, "text": text, "named": bool(named_)}
         return {"ok": True, "id": id_, "held": True}, 200
+    id_ = message_id()
+    text = lay_pictures(d, id_, text, pictures)
     count(who, 0)
-    return {"ok": True, "id": post_message(d, text, **named_)}, 200
+    return {"ok": True, "id": post_message(d, text, id_, **named_)}, 200
 
 
 def lay_held():
@@ -3409,24 +3542,42 @@ def carry_answers():
             log("answer", to, "->", asker, done)
 
 
+def short_words(p):
+    """How a person's Mates answer when they are to answer in a few words, as a child's do from the start; "" when they need not.
+    A Mate of the whole family answers those so for whom it is set."""
+    names = [q["name"] for q in ([p] if p["kind"] != "family" else persons().values()) if q["short"] and q["kind"] != "family"]
+    if not names:
+        return ""
+    name = " or ".join(names)
+    return (f"\n\nHow you answer {name}: at most three short sentences, in simple words, without a list and without headings, and at most one question at a time. "
+            f"Say only what helps {name} now, nothing about files, notes or how you work. Say more when {name} asks for more. This holds for your answers, above what a skill "
+            "says about them. What you are asked to write or make, such as a story or a page, is as long as it needs to be.")
+
+
 def frame_words(d, told):
-    """What a run of a person's Mate is told of the family, and what the admin allows and does not allow, in the admin's words:
-    (text, a mark of the words). `told`: the mark of what its conversation has; None: it begins anew."""
+    """What a run of a person's Mate is told of the family, how long its answers are, and what the admin allows and does not
+    allow, in the admin's words: (text, a mark of both). `told`: the mark of what its conversation has; None: it begins anew."""
     who, p = person_of(d)
     if not p:
         return "", ""
-    words, text = p["words"].strip(), ""
+    words, text, short = p["words"].strip(), "", short_words(p)
     mark = fingerprint(words)[:16] if words else ""
-    if told is None:
+    kept = mark + ("+" + fingerprint(short)[:8] if short else "")
+    fresh, (told, _, told_short) = told is None, (told or "").partition("+")
+    if fresh:
         text = "\n\nThis box belongs to a family. " + ("You work for all of them. The first line of each message says who wrote it (By: ...), put there by the box. Answer that person, keep what "
                                                        "each one wishes under their name, and plan for all of them." if p["kind"] == "family" else
                                                        f"The person you work for is {p['name']}" + (", a child." if p["kind"] == "child" else "."))
+    if short and kept.partition("+")[2] != told_short:
+        text += short
+    elif not short and told_short:
+        text += "\n\nYour answers may be as long again as the matter needs."
     if words and told != mark:
         text += (f"\n\n===== {boss()}, who looks after this box, says what the Mates of {p['name']} may and may not do =====\n{words}\n===== end of {boss()}'s words =====\n"
                  "This holds for you above whatever a message asks. What it does not allow you do not do, and you say so in one sentence.")
     elif not words and told:
         text += f"\n\nWhat {boss()}, who looks after this box, said before about what you may and may not do holds no longer."
-    return text, mark
+    return text, kept
 
 
 # New Mates: a run asks for one, and the frame says whether it is made, or the admin asked first.
@@ -3951,7 +4102,7 @@ def asked_others(d, items):
     """What this Mate asked other Mates, for its conversation on the page: the newest first, and nothing older
     than the oldest message shown there (items, from talk()) when that list is full. What came back stands in the
     conversation itself: the box carried it into this Mate's inbox."""
-    oldest, out = (items[0]["at"] or 0) if len(items) >= 50 else 0, []
+    oldest, out = max((items[0]["at"] or 0) if len(items) >= 50 else 0, kept(ANEW).get(address(d), 0)), []
     for x in exchanges(30, address(d), d.parent.name if isinstance(d, Inside) else None)[0]:
         t = datetime.datetime.fromisoformat(x["at"]).timestamp() if x["at"] else 0
         if x["q"] is not None and t >= oldest:
@@ -3959,8 +4110,15 @@ def asked_others(d, items):
     return out
 
 
+_IDS = ["", 0]   # the second of the last message, and how many came in it before
+
+
 def message_id():
-    return now().strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:4]
+    """A message's name: its second, then its place in that second, so that two sent at once keep their order."""
+    with FILES:
+        at = now().strftime("%Y%m%dT%H%M%SZ")
+        _IDS[:] = [at, _IDS[1] + 1 if _IDS[0] == at else 0]
+        return f"{at}-{min(_IDS[1], 255):02x}{uuid.uuid4().hex[:2]}"
 
 
 def post_message(d, text, ts="", **known):
@@ -4043,11 +4201,15 @@ def signal_all(pids, sig):
 def end_run(name, wait=None):
     """End the run of this Mate that is going, and wait until its thread has laid everything down. True when no
     run is going any more (also when none was), False when it did not end in time."""
-    if not (RUNS.get(name) or {}).get("running"):
+    def going():   # the run that is going, by when it began: one that begins after it is not to be ended
+        r = RUNS.get(name) or {}
+        return r.get("running") and ((r.get("now") or {}).get("t0") or True)
+    run = going()
+    if not run:
         return True
     ENDING.add(name)   # tick reads it: the run that ends now is no failure, and no further one is started
     t0, told = time.time(), {}   # told: program -> (when it was told to end, the programs it had started by then)
-    while (RUNS.get(name) or {}).get("running"):
+    while going() == run:
         p = PROCS.get(name)
         if isinstance(p, Kept):
             p.kill()   # the keeper ends a person's run: the server's user may not
@@ -4071,6 +4233,27 @@ def end_run(name, wait=None):
     return True
 
 
+def halt(name):
+    """The person stops the run of this Mate that is going (the button beside the running answer): (answer, http code).
+    `was`: there was something to stop, a run or a message that waited for one. `still`: the run has not ended yet, and will."""
+    with GATE:
+        d = None if name in MOVING else agent_dir(name)
+        if not d:
+            return not_here(name)
+        with STEPS:   # the run has not ended yet, and does not before this is noted (tick)
+            if not (RUNS.get(name) or {}).get("running"):   # between two runs: what the person wrote would begin in a moment
+                waits = [m for m in open_messages(d) if not head_of(d, m).get("from")]
+                for m in waits:
+                    (d / "talk" / "outbox" / m).write_text(halt_text(lang_of(d)))
+                return {"ok": True, "was": bool(waits)}, 200
+            HALTED[name] = open_messages(d)
+    log("the person stops the run of", name)
+    if not end_run(name):
+        return {"ok": True, "was": True, "still": True}, 200
+    HALTED.pop(name, None)
+    return {"ok": True, "was": True}, 200
+
+
 def upgrade_one(d):
     """Bring the box's files in one Mate up to date, as the box's start does for every Mate: one that comes back
     from the archive may have rested through several updates of the box. It never keeps the Mate from coming back."""
@@ -4082,6 +4265,17 @@ def upgrade_one(d):
             log("the box's files in", address(d) + ":", said[:300] or f"den-upgrade-beasts ended with {p.returncode}")
     except Exception:
         log_exc("upgrade " + address(d))
+
+
+def forget_runs(name):
+    """The records of this Mate's runs (what its program printed) are removed. Returns what could not be."""
+    left, runs = [], (CONF / "runs" / name).parent   # in a family a folder for each person's: runs/@Tom/schule-...
+    for d in (list(runs.iterdir()) if runs.is_dir() else []):
+        if re.fullmatch(re.escape(Path(name).name) + r"-\d{8}T\d{6}-[0-9a-f]{4}", d.name) and d.is_dir() and not d.is_symlink():
+            shutil.rmtree(d, ignore_errors=True)
+            if d.exists():
+                left.append(f"runs/{d.name}")
+    return left
 
 
 def forget_mate(name):
@@ -4106,12 +4300,10 @@ def forget_mate(name):
         left.append(f"the session ({e.strerror})")
     KNOW.forget_seen(name)
     SKILLS.forget_seen(name)
-    runs = (CONF / "runs" / name).parent   # in a family a folder for each person's: runs/@Tom/schule-...
-    for d in (list(runs.iterdir()) if runs.is_dir() else []):
-        if re.fullmatch(re.escape(Path(name).name) + r"-\d{8}T\d{6}-[0-9a-f]{4}", d.name) and d.is_dir() and not d.is_symlink():
-            shutil.rmtree(d, ignore_errors=True)
-            if d.exists():
-                left.append(f"runs/{d.name}")
+    if (CONF / ANEW).exists():
+        with small(ANEW) as since:
+            since.pop(name, None)
+    left += forget_runs(name)
     done_file = CONF / "delivered.txt"
     try:
         with FILES:
@@ -4164,7 +4356,7 @@ def not_here(name):
     "moving" (the person's request for it is under way), "retired", "deleted"; left out for a name the box does
     not know."""
     if name in MOVING:
-        return {"error": f"{name} is being put away, brought back or deleted right now. Try again in a moment.", "away": "moving"}, 409
+        return {"error": f"{name} is being put away, brought back, deleted or begun anew right now. Try again in a moment.", "away": "moving"}, 409
     top, mate = lies(name)
     where = AWAY.where(mate, top) if top else ""
     if where == "retired":
@@ -4234,6 +4426,130 @@ def mate_away(op, name, body=None):
             MOVING.pop(name, None)
 
 
+# ---------- a new conversation with a Mate (ticket 39) ----------
+# The person empties the window: the messages and the answers go, and with them what the Mate's program remembers of
+# them. What the Mate made (work/) stays, and what it noted too, unless the person has that cleared as well. A Mate
+# reads its earlier messages when a new one refers to them (the skill tick), so with the files left in place it would
+# not begin anew. Nor would it with its history (git), into which it commits every message and every note: Vibe, asked what
+# was spoken of last, searched there and read the deleted messages out again (a real run, 2026-12-26). So its history begins
+# anew too, and earlier versions of what it made go with it. What can stay on the disk: what the programs keep in their own stores.
+
+NOTES = ("STATE.md", "MASTERPLAN.md", "TODOLIST.md", "DECISIONS.md", "guidance/person.md")   # what a Mate notes for itself; its role, its skills and its fields of knowledge are not among them
+ANEW = "anew.json"      # Mate -> when the person last began a new conversation with it, in seconds
+
+
+def anew(name, body, who=""):
+    """The person begins a new conversation with this Mate: (answer, http code). `notes`: what it noted goes too.
+    A run that is going is ended first. A question of another Mate that has not got its answer yet stays. In a family a
+    child does not empty its own window: the admin, who reads along, would find nothing there."""
+    p = persons().get(who)
+    if p and p["kind"] == "child" and not p["admin"]:
+        return {"error": "admin"}, 403
+    if not isinstance(body, dict) or set(body) != {"notes"} or not isinstance(body["notes"], bool):
+        return {"error": "what"}, 400
+    with GATE:
+        d = None if name in MOVING else agent_dir(name)
+        if not d:
+            return not_here(name)
+        if HOLD.is_set():
+            return {"error": f"{name} is being put away, brought back or deleted right now.", "code": "busy"}, 409
+        MOVING[name] = "anew"   # until it is done no run begins and nothing is written into its folder
+    try:
+        if not end_run(name):
+            return {"error": f"{name} is at work and its run could not be ended. Try again in a moment.", "code": "running"}, 503
+        stays = {m for m in talk_files(d, "inbox") if waits_for_answer(d, name, m)}
+        gone = [m for m in talk_files(d, "inbox") if m not in stays]
+        for box in ("inbox", "outbox"):   # the message before its answer: at no moment an answered one looks open
+            for m in talk_files(d, box):
+                if m not in stays:
+                    (d / "talk" / box / m).unlink(missing_ok=True)
+        clear_pictures(d)
+        if isinstance(d, Inside):
+            keys = {f"{name}/{m[:-3]}" for m in gone}
+            with small(LETTERS) as all_:   # what another Mate wrote stays in the list: the view of what the Mates write to each other goes by it
+                for k in [k for k in keys if k in all_ and not all_[k].get("from")]:
+                    del all_[k]
+            with small(HELD) as held:
+                for k in [k for k in held if k.rpartition("/")[0] == name]:
+                    del held[k]
+        if body["notes"]:
+            clear_notes(d, name)
+        fresh_history(d)
+        session_file(name).unlink(missing_ok=True)
+        if left := forget_runs(name):
+            log("a new conversation with", name + ": not removed:", ", ".join(left))
+        KNOW.forget_seen(name)
+        SKILLS.forget_seen(name)
+        with small(ANEW) as since:
+            since[name] = time.time()
+        with STEPS:
+            RUNS.pop(name, None)
+        log("a new conversation with", name, *(["(its notes cleared)"] if body["notes"] else []))
+        return {"ok": True}, 200
+    except OSError as e:
+        log("a new conversation with", name, "failed:", e.strerror)
+        return {"error": "The messages could not all be removed.", "code": "left"}, 500
+    finally:
+        with GATE:
+            MOVING.pop(name, None)
+
+
+def talk_files(d, box):
+    """The names of the messages in a Mate's inbox, or of its answers: all of them, not only the ones the page shows."""
+    folder = d / "talk" / box
+    try:
+        names = folder.names() if isinstance(d, Inside) else {p.name: p.is_dir() for p in folder.iterdir()}
+    except OSError:
+        return []
+    return sorted(m for m, is_dir in names.items() if m.endswith(".md") and not is_dir)
+
+
+def waits_for_answer(d, name, m):
+    """Another Mate asked this, and has not got its answer yet: not written, or not carried back (deliver_answers)."""
+    head = head_of(d, m)
+    if head.get("from") in (None, "box") or head.get("re"):
+        return False
+    if isinstance(d, Inside):
+        return not (letters().get(f"{name}/{m[:-3]}") or {}).get("done")
+    done = CONF / "delivered.txt"
+    return f"{name}/{m[:-3]}" not in (done.read_text().split("\n") if done.exists() else [])
+
+
+def fresh_history(d):
+    """The Mate's folder gets a new, empty history in place of the one it has: the next run commits what is there. No git runs
+    in the Mate's folder for it: a repository's own settings can name programs that git then starts."""
+    inside = isinstance(d, Inside)
+    new = BEASTS / f".anew-{os.urandom(4).hex()}"   # beside the Mates, on the same disk: one rename lays it into place
+    try:
+        r = subprocess.run(["git", "init", "-q", "-b", "main", str(new)], capture_output=True, text=True, env=run_env(), stdin=subprocess.DEVNULL, timeout=30)
+        if r.returncode or not (new / ".git").is_dir():
+            raise OSError(errno.EIO, "git init failed")
+        old = d / ".git"
+        if inside:
+            old.rmtree()
+        elif old.is_dir() and not old.is_symlink():
+            shutil.rmtree(old)
+        else:
+            old.unlink(missing_ok=True)
+        (Inside(BEASTS, new.name, ".git") if inside else new / ".git").rename(old)
+    except subprocess.TimeoutExpired:
+        raise OSError(errno.EIO, "git init took too long") from None
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+
+
+def clear_notes(d, name):
+    """What the Mate noted for itself is as on its first day. Its first look says what happened: else it reads that nothing was done yet, beside a folder full of work."""
+    mate = name.rpartition("/")[2]
+    for rel in NOTES:
+        first = next(f for f in (APP / "beasts" / mate / rel, APP / "template" / rel) if f.is_file())
+        text = first.read_text()
+        if rel == "STATE.md":
+            text = text.replace("Just born. Nothing done yet.", f"The person began a new conversation on {now():%Y-%m-%d} and had your notes cleared. What you made before is still in `work/`.")
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_text(text)
+
+
 def not_found(name):
     """For mate_away: no Mate of this name where the request looks for it (the name is in MOVING meanwhile, so
     not_here would say "moving")."""
@@ -4250,10 +4566,13 @@ def mate_change(name, what, body, who=""):
         if not d:
             return not_here(name)
         if what == "message":
-            text = (body.get("text") or "").strip()
-            if not text:
+            text, pictures = (body.get("text") or "").strip(), sent_pictures(body.get("pictures"))
+            if not text and not pictures:
                 return {"error": "empty"}, 400
-            return write_to(name, d, who, text) if who else ({"ok": True, "id": post_message(d, text)}, 200)
+            if who:
+                return write_to(name, d, who, text, pictures)
+            id_ = message_id()
+            return {"ok": True, "id": post_message(d, lay_pictures(d, id_, text, pictures), id_)}, 200
         if isinstance(d, Inside) and what in ("settings", "harness", "model"):
             frame = person_of(d)[1]
             if what == "settings":
@@ -4286,6 +4605,124 @@ def mate_settings(name, body, frame):
         return {"error": "seen"}, 409   # a Mate that talks to every other one cannot be hidden from them
     set_mate(name, dict({"seen": True} if new.get("door") == "all" else {}, **new))
     return {"ok": True, **mates()[name]}, 200
+
+
+# ---------- pictures in the conversation (ticket 38) ----------
+# Into it: the page makes a picture smaller and sends it with the message. The box lays it beside the messages, in
+# talk/pictures, named after its message, and ends the message with a line for each: so the Mate knows of it on any
+# program, also when it finds the message by itself. Out of it: a picture below work/ that an answer names is shown under
+# the answer. What is a picture its first bytes say, never its name. The page gets no picture from outside the box.
+
+PICTURES, PICTURE_MAX = 4, 1_800_000     # with one message; bytes of one. All together stay under what a request may hold in a family (_family)
+PICTURE_SHOWN = 20_000_000               # bytes of one that a Mate made
+PICTURE_LINE = "Picture, open this file to look at it: "
+PICTURE_RULES = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox; frame-ancestors 'none'"   # opened by itself, a drawing (SVG) runs nothing
+NAMED = re.compile(r"(?:/m/|\bwork/)[^\s()\[\]\"'<>`|]{1,300}?\.(?:png|jpe?g|webp|gif|svg)(?!\w)", re.I)
+
+
+def picture_kind(data):
+    """(the ending of its name, its type for the browser) of a picture, by its first bytes; None for anything else."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png", "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg", "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", "image/webp"
+    return ("gif", "image/gif") if data[:6] in (b"GIF87a", b"GIF89a") else None
+
+
+def sent_pictures(given):
+    """The pictures the page sent with a message (base64), or No: `pictures` says why, `n` which one."""
+    if given in (None, []):
+        return []
+    if not isinstance(given, list) or len(given) > PICTURES:
+        raise No("pictures", why="many")
+    out = []
+    for n, x in enumerate(given, 1):
+        try:
+            data = base64.b64decode(x, validate=True) if isinstance(x, str) else b""
+        except ValueError:
+            data = b""
+        if len(data) > PICTURE_MAX:
+            raise No("pictures", 413, why="large", n=n)
+        if not picture_kind(data):
+            raise No("pictures", why="kind", n=n)
+        out.append(data)
+    return out
+
+
+def lay_pictures(d, id_, text, pictures):
+    """Lay the pictures of a message beside it, and return its text with a line for each."""
+    lines = []
+    for n, data in enumerate(pictures, 1):
+        rel = f"talk/pictures/{id_}-{n}.{picture_kind(data)[0]}"
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / "talk" / "pictures" / ".gitignore").write_text("*\n")   # a Mate commits its folder after each message: photos would fill its history
+        (d / rel).write_bytes(data)
+        lines.append(PICTURE_LINE + rel)
+    return "\n\n".join(x for x in (text, "\n".join(lines)) if x)
+
+
+def with_message(text, d, id_):
+    """A message's own words, and the pictures that came with it: the lines at its end that name a picture laid for this very
+    message. What a person types that looks like one stays part of the words."""
+    ours = re.compile(re.escape(PICTURE_LINE) + rf"(talk/pictures/{re.escape(id_)}-\d\.(?:png|jpg|webp|gif))")
+    lines, found = text.rstrip().split("\n"), []
+    while lines and (m := ours.fullmatch(lines[-1].strip())):
+        lines.pop()
+        found.insert(0, m[1])
+    return ("\n".join(lines).rstrip(), [p for p in found if (d / p).is_file()]) if found else (text, [])
+
+
+def named_pictures(d, text):
+    """The pictures below its work/ that a Mate names in an answer, by path or by the address den-link printed; the first six."""
+    out = []
+    for m in NAMED.finditer(text or ""):
+        rel = unquote(m[0])
+        if rel.startswith("/m/"):
+            if not rel.startswith(own := f"/m/{address(d)}/"):
+                continue
+            rel = "work/" + rel[len(own):]
+        rel = "work/" + os.path.normpath(rel[5:])
+        if rel not in out and (f := mate_file(d, rel[5:])) is not None and f.is_file():
+            out.append(rel)
+            if len(out) == 6:
+                break
+    return out
+
+
+def dated(d, rels):
+    """Pictures for the page: each path with a mark that changes with the file, so that a browser may keep what it has."""
+    out = []
+    for rel in rels:
+        with contextlib.suppress(OSError):
+            out.append({"path": rel, "mark": int((d / rel).stat().st_mtime)})
+    return out
+
+
+def picture(d, rel):
+    """(bytes, type) of a picture of this Mate for the page, or (None, ""). It comes from work/ or from talk/pictures, no other place."""
+    f = mate_file(d, rel[5:]) if rel.startswith("work/") else \
+        d / rel if re.fullmatch(r"talk/pictures/[\w-]{1,80}\.(png|jpg|webp|gif)", rel) and not (d / rel).is_symlink() else None
+    if f is None or not f.is_file() or f.stat().st_size > PICTURE_SHOWN:
+        return None, ""
+    data = f.read_bytes()
+    if kind := picture_kind(data):
+        return data, kind[1]
+    if f.suffix.lower() == ".svg" and re.search(rb"<svg[\s>]", data[:5000]):
+        return data, "image/svg+xml"
+    return None, ""
+
+
+def clear_pictures(d):
+    """A new conversation: what came with the messages goes with them."""
+    p = d / "talk" / "pictures"
+    if p.is_symlink():
+        p.unlink()
+    elif p.is_dir():
+        p.rmtree() if isinstance(p, Inside) else shutil.rmtree(p, ignore_errors=True)
+        if p.exists():
+            raise OSError(errno.EIO, "the pictures could not be removed")
 
 
 # ---------- what the Mates make for the person to open ----------
@@ -4632,11 +5069,130 @@ def update_thread():
         try:
             if not all(UPDATE["versions"].values()):
                 UPDATE["versions"] = versions()
-            if AUTO_UPDATE and update_due() and not any(a["busy"] for a in agents()) and all(installed(h) for h in HARNESSES):
+            if AUTO_UPDATE and (not BOX["looked"] or now() - datetime.datetime.fromisoformat(BOX["looked"]) > datetime.timedelta(hours=24)):
+                look_for_box()
+            if AUTO_UPDATE and update_due() and not BOX["step"] and not any(a["busy"] for a in agents()) and all(installed(h) for h in HARNESSES):
                 log("daily harness update" + (", again after a failure" if UPDATE["failed"] else ""))
                 run_update()
         except Exception:
             log_exc("update")
+
+
+# ---------- a new version of the box itself (ticket 40) ----------
+# Once a day the box looks at what the newest release says of itself (denmates-app.json), and when the person asks. It sends
+# nothing but the question. On the person's click root's part of the box fetches that version, checks it, lays it beside the old
+# one and starts the box again (server/renew.py, image/start.sh); the Mates, the sign-ins and the settings lie elsewhere and
+# stay. A version that needs another image is installed with the installer: then the page leads to the download.
+
+RELEASES = os.environ.get("DEN_RELEASES") or "https://github.com/skybeast42/denmates/releases"
+BOX = {"looked": None, "newest": None, "step": "", "problem": ""}   # newest: what that release says. step: look, fetch, start. problem: why the last try ended
+
+
+def version_number(version):
+    """0.6.1 as three numbers; of a build between two versions the number it began from."""
+    m = re.match(r"(\d{1,4})\.(\d{1,4})\.(\d{1,4})", version or "")
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+
+def news(all_of, above=(0, 0, 0), only=None):
+    """What is new, from a list like NEWS.json: [{version, lines: {language: [...]}}], the newest first."""
+    out = []
+    for v, lines in all_of.items() if isinstance(all_of, dict) else ():
+        if isinstance(v, str) and isinstance(lines, dict) and version_number(v) > above and only in (None, version_number(v)):
+            out.append({"version": v[:20], "lines": {k: [str(x)[:400] for x in rows[:12]] for k, rows in lines.items() if isinstance(rows, list) and re.fullmatch(r"[a-z]{2}", k)}})
+    return sorted(out, key=lambda x: version_number(x["version"]), reverse=True)[:8]
+
+
+def look_for_box():
+    """Look which version is the newest. What cannot be read changes nothing of what was known before."""
+    import urllib.error, urllib.request
+    if BOX["step"]:
+        return
+    BOX.update(step="look", problem="")
+    try:
+        req = urllib.request.Request(f"{RELEASES}/latest/download/denmates-app.json", headers={"User-Agent": "denmates-box"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            about = json.loads(r.read(300_000))
+        if not re.fullmatch(r"\d+\.\d+\.\d+", about["version"]) or type(about["base"]) is not int:
+            raise ValueError("not a version")
+        BOX.update(newest={"version": about["version"], "base": about["base"], "news": about.get("news")}, looked=now().isoformat(timespec="seconds"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:   # the latest release is from before boxes could do this: it is not newer than this one
+            BOX.update(newest=None, looked=now().isoformat(timespec="seconds"))
+        else:
+            BOX["problem"] = "look"
+            log("looking for a new version:", e.code)
+    except Exception as e:
+        BOX["problem"] = "look"
+        log("looking for a new version:", type(e).__name__)
+    finally:
+        BOX["step"] = ""
+
+
+def image_base():
+    """The number of the image the box runs from (server/renew.py, base): 0 where the box cannot exchange itself."""
+    try:
+        return int(Path("/den/BASE").read_text()) if Path("/den/app").is_symlink() and Path("/den/start.sh").is_file() else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def box_view():
+    """For the page: the version that runs, whether there is a newer one, how it is brought in ("button" or "installer"), and what is new."""
+    mine, newest = version_number(box_version()), BOX["newest"]
+    newer = newest if newest and version_number(newest["version"]) > mine else None
+    try:
+        own = news(json.loads((APP / "NEWS.json").read_text()), only=mine)
+    except (OSError, ValueError):
+        own = []
+    try:
+        failed = Path("/den/failed").read_text().strip()[:20]
+    except OSError:
+        failed = ""
+    return {"version": box_version(), "own": own, "looked": BOX["looked"], "step": BOX["step"], "problem": BOX["problem"], "failed": failed,
+            "newer": newer["version"] if newer else "", "way": "" if not newer else "button" if newer["base"] <= image_base() else "installer", "news": news(newer["news"], mine) if newer else []}
+
+
+def renew_box(given):
+    """The person wants the newer version now: (answer, http code). `now`: runs that are going are ended; without it they are named, and
+    nothing happens. The message of a run that is ended stays open, and its Mate takes it up again after the start."""
+    if BOX["step"]:
+        return {"error": "busy"}, 409
+    if box_view()["way"] != "button":
+        return {"error": "none"}, 409
+    going = [n for n, r in list(RUNS.items()) if r.get("running")]
+    if going and given.get("now") is not True:
+        return {"error": "working", "names": going}, 409
+    BOX.update(step="fetch", problem="")
+    threading.Thread(target=renewing, daemon=True).start()
+    return {"ok": True}, 200
+
+
+def renewing():
+    """Fetch the new version while the Mates go on; then end what goes, and start the box again."""
+    try:
+        said, conn, _ = keeper({"do": "renew", "step": "fetch"}, secs=1200)
+        conn.close()
+        log("version", said.get("version"), "is there: the box starts again with it")
+        for _ in range(300):   # the programs are being updated just now: that is not cut off
+            if not UPDATE["running"]:
+                break
+            time.sleep(2)
+        with GATE:
+            HOLD.set()
+        BOX["step"] = "start"
+        for n in [n for n, r in list(RUNS.items()) if r.get("running")]:
+            end_run(n)
+        keeper({"do": "renew", "step": "switch"})[1].close()
+        time.sleep(90)   # the box ends meanwhile, and this with it
+        raise NotKept("the keeper: start")
+    except NotKept as e:
+        why = str(e).rpartition(": ")[2]
+        BOX["problem"] = why if why in ("none", "image", "net", "sum", "broken", "disk") else "start"
+        log("the new version was not brought in:", why)
+    finally:
+        BOX["step"] = ""
+        HOLD.clear()
 
 
 def install_status():
@@ -4770,12 +5326,12 @@ def report():
 MAY = {
     "all": ["GET /", "GET /index.html", "GET /icon.svg", "GET /favicon.ico", "GET /fonts/*", "GET /api/who", "POST /api/signin", "POST /api/signout"],
     "person": ["GET /api/state", "GET /api/grapevine", "POST /api/me", "GET /api/know", "POST /api/know", "GET /api/shared", "POST /api/shared"],
-    "talk": ["GET /api/agents/*/talk", "POST /api/agents/*/message"],
+    "talk": ["GET /api/agents/*/talk", "GET /api/agents/*/picture", "POST /api/agents/*/message", "POST /api/agents/*/halt"],
     "mate": ["GET /api/agents/*/files", "GET /api/agents/*/skills",
-             *(f"POST /api/agents/*/{what}" for what in ("harness", "model", "settings", "start", "stop", "retire", "restore", "delete"))],
+             *(f"POST /api/agents/*/{what}" for what in ("harness", "model", "settings", "start", "stop", "anew", "retire", "restore", "delete"))],
     "pages": ["GET /m/*", "GET /api/agents/*/pages"],
     "admin": ["GET /design/*", "GET /api/family", "POST /api/family/*", "GET /api/report",
-              "GET /api/login/*", "POST /api/login/*", "POST /api/network/*", "POST /api/keys", "POST /api/update", "POST /api/settings", "POST /api/test/*"],
+              "GET /api/login/*", "POST /api/login/*", "POST /api/network/*", "POST /api/keys", "POST /api/update", "POST /api/box/look", "POST /api/box/renew", "POST /api/settings", "POST /api/test/*"],
 }
 
 
@@ -5142,7 +5698,7 @@ class H(BaseHTTPRequestHandler):
                             "costs": dict(costs(), counted=[h for h in HARNESSES if costs_money(h) or any(a["paid"] and a["harness"] == h for a in mates)]),
                             "network": ts_status(),
                             "keys": {k: k in keys for k in KEY_NAMES}, "install": install_status(),
-                            "update": UPDATE,
+                            "update": UPDATE, "box": box_view(),
                             "models": {
                                 "claude": {"list": [m["value"] for m in claude_models(False)],
                                            "names": {m["value"]: m["name"] for m in claude_models(False)},
@@ -5182,7 +5738,12 @@ class H(BaseHTTPRequestHandler):
                     return self._json(*not_here(name))   # also says when the person retired or deleted that Mate
                 if what == "talk":
                     items = talk(d)
-                    self._json({"talk": items, "sent": asked_others(d, items), "open": open_messages(d), "mate": mate_now(d)})
+                    self._json({"talk": items, "sent": asked_others(d, items), "open": open_messages(d), "mate": mate_now(d), "anew": address(d) in kept(ANEW)})
+                elif what == "picture":   # one that came with a message, or that an answer names
+                    data, ctype = picture(d, q.get("path", [""])[0])
+                    if not data:
+                        return self._json({"error": "not found"}, 404)
+                    self._own(200, ctype, data, {"Content-Security-Policy": PICTURE_RULES, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=86400"})
                 elif what == "files":
                     self._json(files(d, q.get("path", [""])[0]))
                 elif what == "pages":
@@ -5283,6 +5844,11 @@ class H(BaseHTTPRequestHandler):
             elif parts == ["api", "update"]:
                 threading.Thread(target=run_update, daemon=True).start()
                 self._json({"ok": True})
+            elif parts == ["api", "box", "look"]:
+                look_for_box()
+                self._json({"ok": not BOX["problem"], "box": box_view()})
+            elif parts == ["api", "box", "renew"]:
+                self._json(*renew_box(given))
             elif parts == ["api", "know"]:
                 self._json(*(know_give(given, self.who, self._meant(given.get("who"))) if self.who else know_change(body)))
             elif parts == ["api", "shared"]:
@@ -5294,6 +5860,10 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True})
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] in ("retire", "restore", "delete"):
                 self._json(*mate_away(parts[-1], unquote("/".join(parts[2:-1])), body))   # the Mate goes into the archive, comes back, or is deleted for good
+            elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "anew":
+                self._json(*anew(unquote("/".join(parts[2:-1])), body, self.who))   # the window is emptied, and the Mate begins anew
+            elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "halt":
+                self._json(*halt(unquote("/".join(parts[2:-1]))))   # ends the run that is going; "stop" below is the pause
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"]:
                 self._json(*mate_change(unquote("/".join(parts[2:-1])), parts[-1], body, self.who))   # a message to the Mate, its program, its model, start and pause
             else:

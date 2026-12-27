@@ -61,27 +61,31 @@ RUN apt-get update \
 RUN useradd -m -u 1000 -s /bin/bash den \
  && mkdir -p /den/beasts /home/den/.config/den \
  && chown -R den:den /den/beasts /home/den
-COPY --chown=root:root server /den/app/server
-COPY --chown=root:root template /den/app/template
-COPY --chown=root:root beasts /den/app/beasts
-COPY --chown=root:root bin /den/app/bin
-COPY --chown=root:root image /den/app/image
+# Denmates itself lies in /den/box, and /den/app is a link to it: the box can lay a newer version beside it and turn the link
+# (server/renew.py). What it cannot exchange that way is everything above, and start.sh. /den/BASE is the number of that rest,
+# from image/BASE: raise it when a version needs a rest of the image that older boxes do not have.
+COPY --chown=root:root server /den/box/server
+COPY --chown=root:root template /den/box/template
+COPY --chown=root:root beasts /den/box/beasts
+COPY --chown=root:root bin /den/box/bin
+COPY --chown=root:root image /den/box/image
 # No Mate sends mail in the person's name: it writes a draft, the person sends it (DEC 136). Claude Code reads this
 # file before every other setting, for every run in the box, and only root can change it. The second file it asks before
 # each call of a connection: no appointment with guests, no answer to an invitation, no file shared (DEC 161, 162).
-RUN install -D -o root -g root -m 644 /den/app/image/claude-managed-settings.json /etc/claude-code/managed-settings.json \
- && install -o root -g root -m 644 /den/app/image/claude-connections.py /etc/claude-code/connections.py
+RUN install -D -o root -g root -m 644 /den/box/image/claude-managed-settings.json /etc/claude-code/managed-settings.json \
+ && install -o root -g root -m 644 /den/box/image/claude-connections.py /etc/claude-code/connections.py
 # the licence of Denmates, and the notices for every part of others that this image carries or the box fetches
-COPY --chown=root:root LICENSE LICENSE-MATES THIRD_PARTY.md /den/app/
+COPY --chown=root:root LICENSE LICENSE-MATES THIRD_PARTY.md NEWS.json /den/box/
 # the box's version, named in the report for whoever helps the person. build-image.sh hands over the version
 # it builds (between two numbers that is the number with the commit); without it the number in VERSION stands.
-COPY --chown=root:root VERSION /den/app/VERSION
+COPY --chown=root:root VERSION /den/box/VERSION
 ARG DEN_VERSION=""
 # a checkout on Windows may carry CRLF line ends: strip them, or the scripts do not start
-RUN sed -i 's/\r$//' /den/app/bin/* /den/app/image/*.sh /den/app/template/*.md /den/app/template/.gitignore \
- && find /den/app/template /den/app/beasts \( -name '*.md' -o -name '*.py' -o -name '*.json' -o -name '*.csv' -o -name '.den_template' \) -exec sed -i 's/\r$//' {} + \
- && chmod 755 /den/app/bin/* /den/app/image/*.sh \
- && if [ -n "$DEN_VERSION" ]; then printf '%s\n' "$DEN_VERSION" > /den/app/VERSION; fi
+RUN sed -i 's/\r$//' /den/box/bin/* /den/box/image/*.sh /den/box/template/*.md /den/box/template/.gitignore \
+ && find /den/box/template /den/box/beasts \( -name '*.md' -o -name '*.py' -o -name '*.json' -o -name '*.csv' -o -name '.den_template' \) -exec sed -i 's/\r$//' {} + \
+ && chmod 755 /den/box/bin/* /den/box/image/*.sh \
+ && if [ -n "$DEN_VERSION" ]; then printf '%s\n' "$DEN_VERSION" > /den/box/VERSION; fi \
+ && ln -s box /den/app && cp /den/box/image/BASE /den/BASE && install -o root -g root -m 755 /den/box/image/start.sh /den/start.sh
 WORKDIR /home/den
 # The box's own commands stand first in the PATH: the person calls den-family by its name as root (docker exec), and a
 # Mate could lay a file of that name into the home, which comes after them.
@@ -90,5 +94,6 @@ ENV HOME=/home/den DEN_AUTO_UPDATE=1 DEN_APP=/den/app DEN_BEASTS=/den/beasts DEN
     VIBE_TOKEN_STORE=file
 EXPOSE 7300
 VOLUME ["/home/den", "/den/beasts"]
-# entrypoint.sh starts as root to match the agents' folder owner and to start the keeper, then drops to the user den
-ENTRYPOINT ["/usr/bin/tini", "--", "/den/app/image/entrypoint.sh"]
+# start.sh looks after a version that is tried for the first time, then image/entrypoint.sh starts as root to match the agents'
+# folder owner and to start the keeper, and drops to the user den
+ENTRYPOINT ["/usr/bin/tini", "--", "/den/start.sh"]

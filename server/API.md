@@ -62,7 +62,7 @@ person whose Mate it is and for the admin; `talk` and `message` of a `common` Ma
 `GET /api/grapevine`: what the person's own Mates asked and were asked, also by other persons' Mates; the admin gets all. `closed: true`: the answer did not go back, since the two do not write to each other any more; the person whose Mate asked gets no word of it here either.
 In `skills`, `from: "all"` are the things that this person's Mates share, and `from: "family"` those of the whole family. `GET /api/agents/<Mate>/pages`: also for the others when `pages` is `family`.
 
-`POST .../message` answers `{ok, id}`; with `held: true` the day is used up and the message waits outside of the Mate's folder; 429 `day`: 20 of this person wait already, this one is not taken; 413 `large`: too long to wait.
+`POST .../message` answers `{ok, id}`; with `held: true` the day is used up and the message waits outside of the Mate's folder (its pictures lie there already); 429 `day`: 20 of this person wait already, this one is not taken; 413 `large`: too long to wait.
 
 In `talk`, beside what is named at the end:
 
@@ -115,6 +115,7 @@ else's Mates; "" for the person's own word (and at `all` for what the box does n
 | `new` | new Mates made by its Mates: `no`; `ask` (a wish; the admin's own need not ask); or a number from 1 to 100: so many the person can have, its concierge and the retired ones among them | `ask` | `ask` |
 | `messages` | a day; 0: no limit. It holds for the messages and for the runs, each by itself: a question to another Mate and its answer are up to two more runs | 0 | 40 |
 | `words` | the admin's words, at most 4000 letters: handed to each of its Mates at a fresh start and when they change | | |
+| `short` | true, false: its Mates answer in at most three short, simple sentences. Told like `words`. A Mate of the whole family answers those so for whom it is set | false | true |
 
 | `error` | Code | When |
 |---|---|---|
@@ -142,10 +143,14 @@ In a family all of these are the admin's, but for the first row and what is name
 | Address | Request | Answer |
 |---|---|---|
 | `GET /`, `/index.html`, `/icon.svg`, `/favicon.ico`, `/fonts/<file>` | | the page and its parts; everybody |
-| `GET /api/agents/<Mate>/talk` | | `{talk: [{id, q, a, ask, from, re, at, done}], sent, open, mate}` |
+| `GET /api/agents/<Mate>/talk` | | `{talk: [{id, q, a, ask, from, re, at, done, pics, shows}], sent, open, mate}`. `pics`: the pictures that came with the message, `shows`: those below `work/` that its answer names, each `{path, mark}`; left out where there is none. `mate.eyes`: can its model see a picture (true, false, null: not known) |
+| `GET /api/agents/<Mate>/picture?path=` | | the picture itself, from `talk/pictures/` or `work/`; 404 for anything else. `mark` behind it (`&v=`) lets the browser keep it |
 | `GET /api/agents/<Mate>/files?path=` | | `{path, entries}` or `{path, text}`; `error`: `outside`, `not found` |
 | `GET /api/agents/<Mate>/pages`, `/skills` | | `{pages: [{file, folder, first, kind, url, title}]}`, `{skills, fields}` |
-| `POST /api/agents/<Mate>/message`, `/harness`, `/model`, `/start`, `/stop` | `{text}`, `{harness}`, `{model}` (`""`: its service's), `{}` | `{ok}`, for a message with `id`. A Mate that is away: `away` (`moving`, `retired`, `deleted`) |
+| `POST /api/agents/<Mate>/message`, `/harness`, `/model`, `/start`, `/stop` | `{text, pictures}`, `{harness}`, `{model}` (`""`: its service's), `{}` | `{ok}`, for a message with `id`. `pictures`: up to four in base64, PNG, JPEG, WebP or GIF, 1.8 MB each; one of the two may be missing. `pictures` as `error`: 400 or 413, `why` (`many`, `large`, `kind`) and `n`, which one. A Mate that is away: `away` (`moving`, `retired`, `deleted`) |
+| `POST /api/box/look`, `/renew` | `{}`, `{now}` | the box's own version. `{ok, box}`; `{ok}` and it begins, or 409 with `error`: `working` (`names`: the Mates at work; with `now: true` their runs are ended), `none`, `busy`. `box`, also in `/api/state`: `{version, own, looked, step, problem, failed, newer, way, news}`. `step`: `look`, `fetch`, `start`; `way`: `button` or `installer`; `failed`: a version that did not come up; `problem`: `look`, `net`, `sum`, `broken`, `disk`, `image`, `none`, `start` |
+| `POST /api/agents/<Mate>/halt` | `{}` | `{ok, was}`: ends the run that is going; its messages, and what the person wrote meanwhile, are answered with one line of the box, so nothing of it begins again. Between two runs the message that waits is answered so. `was`: there was something to stop. `still`: it has not ended yet, and will. Whoever may write to the Mate may do it. `/stop` is something else, the pause |
+| `POST /api/agents/<Mate>/anew` | `{notes: true or false}` | `{ok}`: a new conversation. The messages and answers are gone, with them the history of the Mate's folder and the records of its runs, and with `notes` what the Mate noted for itself; what it made stays, and so does another Mate's question that waits for its answer. A run that goes is ended first. Else `code`: `running`, `busy`, `left`; 403 `admin` for a child, whose window only the admin empties |
 | `POST /api/agents/<Mate>/retire`, `/restore`, `/delete` | `{}`; to delete `{name, where: "here"` or `"archive"}` | `{ok}`, with `already` when it was done before; else `code` |
 | `GET /api/grapevine?n=` | | `{exchanges, more, max_hops, stamp}` |
 | `GET`, `POST /api/know` | `{add}`, `{id, text}` or `{id, remove}` | `{entries, left_out, where, max, stamp}` |

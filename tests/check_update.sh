@@ -261,7 +261,7 @@ echo "Plan von $1" >> MASTERPLAN.md; echo "- [ ] offen" >> TODOLIST.md; echo "| 
 git add -A; git commit -qm "Arbeit"
 IN
 done
-changed=".agents/skills/ground/SKILL.md"     # a file of the box that differs from 0.2.0 and from 0.3.1 to today
+changed=".agents/skills/tick/SKILL.md"     # a file of the box that differs from 0.2.0, from 0.3.1 and from 0.5.2 to today
 must as garten bash -c "echo '9. ein eigener Schritt von garten' >> $changed; git commit -qam 'mein Schritt'"
 must as garten den-know "Mia isst keinen Fisch." >/dev/null
 must ask post /api/know '{"add": "Tom hat im Mai Geburtstag."}' >/dev/null

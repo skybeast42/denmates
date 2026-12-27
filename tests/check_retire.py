@@ -392,6 +392,88 @@ ok(not garten.exists() and (archive / "garten" / "AGENTS.md").is_file() and "gar
 ok(den.open_messages(archive / "garten") == opened and not list((archive / "garten" / "talk" / "outbox").glob("*.md")),
    "its message is still open: no words about a failed run were written as its answer")
 ok(post("garten", "restore")[0] == 200 and den.open_messages(garten) == opened, "brought back, it has the open message again and its loop will take it up")
+# the button beside the running answer (ticket 37)
+(garten / "kid.pid").unlink(missing_ok=True)
+t, top, kid = working("garten", "sleep 300 & echo $! > kid.pid; wait")
+t0 = time.time()
+code, j = post("garten", "halt")
+took = time.time() - t0
+t.join(5)
+said = [(garten / "talk" / "outbox" / m).read_text() for m in opened]
+ok((code, j) == (200, {"ok": True, "was": True}) and took < den.END_TERM and not alive(top) and not alive(kid) and not t.is_alive(), f"the person stops a run: both programs are gone before the box answers ({took:.1f} s)")
+ok(garten.exists() and den.beast_conf(garten)["loop"] and not den.open_messages(garten) and said == [den.halt_text(den.settings().get("language"))] * len(opened),
+   f"its message is answered with the one line of the box, so it does not begin again; the Mate stays, and it is not paused ({said})")
+ok("garten" not in den.ENDING and "garten" not in den.HALTED and "garten" not in den.PROCS and den.RUNS["garten"]["running"] is False and den.RUNS["garten"]["last"]["ok"] is None, "nothing of the stop stays behind, and it is no failure")
+before = tree(garten)
+ok(post("garten", "halt") == (200, {"ok": True, "was": False}) and tree(garten) == before and post("nobody", "halt")[0] == 404, "where no run is going nothing is stopped and nothing is written; a Mate that is not there is not found")
+# seen with real runs on 2026-12-26: the person writes while the Mate still tidies up after its last answer, sees it work on the new message, and stops it
+(garten / "kid.pid").unlink(missing_ok=True)
+ask("POST", "/api/agents/garten/message", {"text": "Und im Februar?"})
+first = den.open_messages(garten)
+t, top, kid = working("garten", "sleep 300 & echo $! > kid.pid; wait")
+(garten / "talk" / "outbox" / first[0]).write_text("Schneeglöckchen.\n")
+ask("POST", "/api/agents/garten/message", {"text": "Schreib mir ein langes Buch darüber."})
+late = [m for m in den.open_messages(garten) if m not in first]
+(garten / "talk" / "inbox" / "20991231T235959Z-aaaa.md").write_text("From: nutrition\n\nWas ist reif?\n")
+code, j = post("garten", "halt")
+t.join(5)
+box = garten / "talk" / "outbox"
+ok(j == {"ok": True, "was": True} and len(late) == 1 and (box / late[0]).read_text() == den.halt_text(den.settings().get("language")), "what the person wrote after the run had begun is stopped with it")
+ok((box / first[0]).read_text() == "Schneeglöckchen.\n", "an answer that is there already stays as it is")
+ok(den.open_messages(garten) == ["20991231T235959Z-aaaa.md"], "another Mate's question that came meanwhile is not answered by the stop: the next run takes it up")
+(garten / "talk" / "inbox" / "20991231T235959Z-aaaa.md").unlink()
+# the same, and the run ends by itself in the moment the person presses: nothing is left to end, and what they stopped must not begin
+(garten / "kid.pid").unlink(missing_ok=True)
+ask("POST", "/api/agents/garten/message", {"text": "Und im März?"})
+first = den.open_messages(garten)
+t, top, kid = working("garten", "sleep 2 & echo $! > kid.pid; wait")
+(box / first[0]).write_text("Krokusse.\n")
+ask("POST", "/api/agents/garten/message", {"text": "Schreib mir noch ein Buch."})
+late = den.open_messages(garten)
+den.HALTED["garten"] = list(late)   # as halt notes it, and the run is over before end_run looks
+t.join(10)
+ok(not t.is_alive() and len(late) == 1 and (box / late[0]).read_text() == den.halt_text(den.settings().get("language")) and (box / first[0]).read_text() == "Krokusse.\n" and not den.HALTED and not den.RUNS["garten"]["running"],
+   "a run that ends by itself as the person stops it: what they wrote last is stopped all the same")
+den.RUNS["garten"] = {"running": True, "last": None, "now": {"t0": 1.0, "steps": []}}
+def next_run():
+    time.sleep(.2); den.RUNS["garten"] = {"running": True, "last": None, "now": {"t0": 2.0, "steps": []}}
+threading.Thread(target=next_run).start()
+ok(den.end_run("garten", 3) and den.RUNS["garten"]["now"]["t0"] == 2.0, "ending a run leaves the one alone that begins after it")
+den.RUNS["garten"] = {"running": False, "last": None}; den.ENDING.discard("garten")
+ask("POST", "/api/agents/garten/message", {"text": "Und im April?"})
+late = den.open_messages(garten)
+(garten / "talk" / "inbox" / "20991231T235959Z-bbbb.md").write_text("From: nutrition\n\nWas ist reif?\n")
+code, j = post("garten", "halt")
+ok(j == {"ok": True, "was": True} and (box / late[0]).read_text() == den.halt_text(den.settings().get("language")) and den.open_messages(garten) == ["20991231T235959Z-bbbb.md"],
+   "pressed between two runs: the person's message that waits for the next one is stopped, another Mate's is not")
+(garten / "talk" / "inbox" / "20991231T235959Z-bbbb.md").unlink()
+ok(len({den.halt_text(x) for x in ("Deutsch", "Français", "Italiano", "English", "Español", None)}) == 5 and den.halt_text("Nederlands") == den.halt_text("English"), "the line is there in the five languages, and in English for any other")
+kept = den.read_pass, den.run_program, den.ASKED.copy()
+asked, begun = [], time.time()
+den.read_pass = lambda h, links: ({}, {}, begun + 60)   # a pass with a minute left that the program does not renew: the run would wait for its end
+den.run_program = lambda *a, **k: asked.append(getattr(den.RUNNER, "mate", None)) or ("", "", 0)
+got = []
+
+
+def waits_for_a_pass():
+    den.RUNNER.mate = "garten"
+    try:
+        got.append(den.fresh_pass("vibe", False))
+    except den.NotKept as e:
+        got.append(str(e))
+
+
+t = threading.Thread(target=waits_for_a_pass, daemon=True)
+t.start()
+time.sleep(0.5)
+den.ENDING.add("garten")
+t.join(5)
+den.ENDING.discard("garten")
+den.read_pass, den.run_program = kept[:2]
+den.ASKED.clear(); den.ASKED.update(kept[2])
+ok(got == ["stopped"] and asked == [None], f"a run that still waits for its sign-in can be stopped too, and the program that renews the sign-in is not the one that is ended ({got}, {asked})")
+ask("POST", "/api/agents/garten/message", {"text": "Was wächst im Februar?"})
+(garten / "kid.pid").unlink(missing_ok=True)
 t, top, kid = working("garten", "trap '' TERM; (trap '' TERM; sleep 300) & echo $! > kid.pid; wait; sleep 300")
 den.END_TERM, was_term = 1, den.END_TERM
 t0 = time.time()

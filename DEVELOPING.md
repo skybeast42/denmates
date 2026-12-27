@@ -24,7 +24,12 @@ and says nothing (DEC 106). The Mates live in `~/DENMATES` (an earlier install's
 installer, with everything in it).
 
 Where Mates are there already, the installer asks: keep them, or start anew? Enter, `--yes` and a run without a keyboard keep them. Anew (`2`, or the option `--new`, on Windows `-New`) renames the folder to `DENMATES-<date>`, removes the volume and installs as for the first time.
-An update is the installer of a newer version run over the installed one: the volume and `DENMATES` stay,
+**From the page (ticket 40).** From 0.6.0 on the box brings itself up to date: Settings, "Version". Once a day, and when somebody presses the button, it asks GitHub for `denmates-app.json` of the latest release. A container cannot exchange its image without a door into Docker, and that door would open the whole computer to the Mates. So the box
+exchanges only Denmates itself: in the image it lies in `/den/box`, and `/den/app` is a link to it. `server/renew.py`, run as root by the keeper, fetches `denmates-app.tar.gz` from the one place written in it, checks it against the checksum, lays it beside as `/den/new-<version>`, turns the link and ends the box; Docker starts it again. `image/start.sh` (in the image as
+`/den/start.sh`, outside of what is exchanged) gives the new version one start and three minutes to show its page; else it turns the link back, and the page says so. A new container begins with its image's version again, and the page offers the newer one.
+**`image/BASE`** is the number of everything else in the image: Ubuntu's packages, the PDF tool, Tailscale, `start.sh`. Raise it when a version needs something there that older boxes do not have; a box with a lower number then leads to the download. `NEWS.json` holds what the page says is new, in five languages; a release without its entry is refused.
+
+An update by hand is the installer of a newer version run over the installed one: the volume and `DENMATES` stay,
 `.env` keeps the person's own lines, the image before goes only when the new page answers, and when it does
 not, the version before is started again. The same version again changes nothing.
 The installer also passes the computer's time zone into the box (`DEN_TZ` in `.env`, `TZ` in the box), so a day
@@ -41,23 +46,23 @@ then http://localhost:7300. Without Docker, for development: `DEN_APP=$PWD DEN_B
 
 **Where the download is.** A release on GitHub; the buttons on skybeast.ch/denmates and the links in `README.md` fetch from there. The page of its own on our web server is gone (2026-12-26); `web/`, which made it, and `tests/check_web.sh` have no use any more and go with the next version.
 
-The names of a release's files are the same for every version, so nothing that links to them has to change: `https://github.com/skybeast42/denmates/releases/latest/download/<name>` with `denmates-windows.zip`, `denmates-macos.tar.gz`, `denmates-linux.tar.gz`, `denmates-sources.tar`, `THIRD_PARTY.md` or `SHA256SUMS`. The source code of the
+The names of a release's files are the same for every version, so nothing that links to them has to change: `https://github.com/skybeast42/denmates/releases/latest/download/<name>` with `denmates-windows.zip`, `denmates-macos.tar.gz`, `denmates-linux.tar.gz`, `denmates-sources.tar`, `denmates-app.tar.gz`, `denmates-app.json`, `THIRD_PARTY.md` or `SHA256SUMS`. The source code of the
 parts of others lies in the same release as the images that hold them: the GPL and the LGPL ask for the same place.
 
 In order, from `apps/den`. Three steps wait for a person's yes: they are marked.
 
-1. **The number.** Write what changed into `CHANGELOG.md` under a line `## <version> (<date>)`, the number into `VERSION`, and commit both. The number belongs to that commit: any later change in this folder makes the next build a version between two numbers (`0.5.0-1a2b3c4`; `pack.sh --version` names it), and that is not released. So what belongs to
+1. **The number.** Write what changed into `CHANGELOG.md` under a line `## <version> (<date>)`, what a person reads of it into `NEWS.json` in five languages, the number into `VERSION`, and commit all three. The number belongs to that commit: any later change in this folder makes the next build a version between two numbers (`0.5.0-1a2b3c4`; `pack.sh --version` names it), and that is not released. So what belongs to
    the version, `README.md` too, goes in before. After a change in `template/` or `beasts/`: `pack.sh --shipped` first (see "Rules and updates").
 2. **The build.** `build-image.sh` where Docker is (the image from pinned parts, its file, its list of packages), `build-sources.sh` there (the source code of the parts of others, one bundle per version), `pack.sh --with-image` (one archive per system that carries its image), and the check of each: `tests/check_image.sh`, `tests/check_sources.sh`,
    `tests/check_archive.sh`. Then an install from the archive. For us a script does all of this against our test box; it is not here, because it knows our computers.
-3. **The folder of the release.** `bash release.sh` makes `dist/release/`: the six files under their lasting names, their bytes unchanged, and `dist/release/NOTES.md`, the text of the release. For a version built earlier: `bash release.sh --version <version>`. It ends with `tests/check_release.sh`, and that must say "check_release: 0 problems".
+3. **The folder of the release.** `bash release.sh` makes `dist/release/`: the eight files under their lasting names, their bytes unchanged, and `dist/release/NOTES.md`, the text of the release. For a version built earlier: `bash release.sh --version <version>`. It ends with `tests/check_release.sh`, and that must say "check_release: 0 problems".
 4. **Yes to the version.** A person has installed it from `dist/release/` and used it.
 5. **The source, with its tag.** Yes needed: from here on everybody sees it. The next commit of the public repository holds this version's files, and the tag `v<version>` stands on it; the line at the foot of the box's page leads to that tag. For us a script lays the files out, looks through them for what must not be public and prints the git commands
    (it is not here, for the names in it). The tag comes before the files, because GitHub makes a missing tag by itself, from whatever stands there.
 6. **The files, as a draft.** One of the two ways below. The yes of step 5 holds for it too, and the sign-in or the token is that person's. Nobody but the account sees a draft.
-7. **Publish.** Yes needed: a person looks at the draft and clicks "Publish release", or says yes beforehand and step 6 runs with `--publish`. From that moment the lasting addresses lead to this version.
+7. **Publish.** Yes needed; from that moment every box sees the version on its page and can bring it in with a click: a person looks at the draft and clicks "Publish release", or says yes beforehand and step 6 runs with `--publish`. From that moment the lasting addresses lead to this version.
 8. **Look at it from outside.** In an empty folder:
-   `for f in denmates-windows.zip denmates-macos.tar.gz denmates-linux.tar.gz denmates-sources.tar THIRD_PARTY.md SHA256SUMS; do curl -fsSL -O "https://github.com/skybeast42/denmates/releases/latest/download/$f"; done; sha256sum -c SHA256SUMS`
+   `for f in denmates-windows.zip denmates-macos.tar.gz denmates-linux.tar.gz denmates-sources.tar denmates-app.tar.gz denmates-app.json THIRD_PARTY.md SHA256SUMS; do curl -fsSL -O "https://github.com/skybeast42/denmates/releases/latest/download/$f"; done; sha256sum -c SHA256SUMS`
 
 What is out is not exchanged: a mistake found later gets the next number.
 
@@ -67,7 +72,7 @@ What is out is not exchanged: a mistake found later gets the next number.
 2. "Choose a tag": click `v<version>` in the list. If it is not there, the source is not pushed yet (step 5). Do not make a new tag here.
 3. "Release title": `Denmates <version>`.
 4. "Describe this release": the whole text of `dist/release/NOTES.md`.
-5. Drag the other six files of `dist/release/` into the box for binaries and wait until each is up. Together they are close to 1 GB.
+5. Drag the other eight files of `dist/release/` into the box for binaries and wait until each is up. Together they are close to 1 GB.
 6. Leave "This is a pre-release" unticked: a pre-release never counts as the latest, and the lasting addresses would go on leading to the version before. "Set as latest release" is ticked.
 7. "Save draft". The last click, "Publish release", is step 7 above.
 
@@ -79,7 +84,7 @@ A key for git pushes commits and tags and can do no more. A release is made thro
    GitHub has no right for releases alone, so whoever holds this token can also push commits. ("Workflows" would be asked for too if the commit changed files under `.github/workflows/`; there are none.)
 2. **Into a file outside this folder**, never onto a command line: `( umask 077; cat > ~/denmates-token )`, paste, Enter, Ctrl+D.
 3. `bash release-upload.sh <version> --dry-run` says what would be sent. It needs no token and asks nothing of GitHub.
-4. `bash release-upload.sh <version> --yes --token-file ~/denmates-token` looks at the folder again, stops when the tag is missing or a release or draft of this version is there, makes the draft, sends the six files and compares the size and the checksum GitHub names for each. It publishes only with `--publish`, at its end; without it the release stays a draft. When it stops in the middle, delete the draft on its page and
+4. `bash release-upload.sh <version> --yes --token-file ~/denmates-token` looks at the folder again, stops when the tag is missing or a release or draft of this version is there, makes the draft, sends the eight files and compares the size and the checksum GitHub names for each. It publishes only with `--publish`, at its end; without it the release stays a draft. When it stops in the middle, delete the draft on its page and
    run it again.
 5. Afterwards delete the file, and the token on the page where it was made.
 
@@ -92,13 +97,15 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 |---|---|
 | `server/den.py` | the box's server, Python standard library only: page, sign-in terminals, keys, chat, agent loops, cost cap |
 | `server/keeper.py` | the one part of the box that stays root: starts the runs of a family's Mates as their person's user, kept to that person's folder, with or without internet, and ends them. Idle in a box with one person |
+| `server/renew.py` | the box brings itself up to date: root's part, run by the keeper. It fetches the newest release's `denmates-app.tar.gz`, checks it, lays it beside the version that runs and turns the link |
 | `server/inside.py` | how the server and the tools name a file in a person's folder of a family: a path that is opened step by step, follows no link and reads nothing without a bound. Not used in a box with one person |
 | `server/API.md` | the server's addresses with their requests and answers, for whoever builds the page: what a family adds and what is otherwise there |
 | `server/static/index.html` | the page: one file, five views (Start, Mates, Einstellungen, Hilfe, Netzwerk) and two reached from Start (what all Mates know about the person; what the Mates write to each other), no request to another host. Looks: see below |
 | `template/` | the Mates' template (template 4; tickets 06 and 14): `AGENTS.md` (the keystone, 7 KB, about 1,800 tokens), `CLAUDE.md` imports it, `MASTERPLAN.md`, `STATE.md`, `DECISIONS.md`, `TODOLIST.md`, `guidance/person.md`, `talk/`, `work/`, six skills in `.agents/skills/` (`.claude/skills` links there) |
 | `beasts/<name>/` | what the shipped agents add on top of the template: the concierge (skill `spawn`) and nutrition, the weekly planner (kitchen rules, an ingredient catalog in which every number names its source, `tools/portions.py` that computes every amount, `tools/pages.py` that writes the week, a recipe page per dish and the shopping list to tick, four skills) |
-| `bin/` | `den-spawn` (new Mate from the template), `den-send` and `den-team` (messages between Mates), `den-ask` (in a family these commands ask the box at a door, by it), `den-know` (a note about the person or the family, shared by all Mates), `den-link` (the address of a file a Mate made), `den-pdf` (an A4 PDF from an HTML file), `den-upgrade-beasts` (the box's files in existing Mates kept current, a Mate's own changes kept); `den-away` (where a Mate is that is not here: retired or deleted; the names of the archive and of the record; the moves the server runs for the page); `den-skills` (a Mate's own skills and what all Mates share: list, share, take back, learn from another Mate, whether it can search the web); `den-family` (a new PIN for the admin of a family, called by the person as root) |
-| `image/` | entrypoint and harness installer |
+| `bin/` | `den-spawn` (new Mate from the template), `den-send` and `den-team` (messages between Mates), `den-ask` (in a family these commands ask the box at a door, by it), `den-know` (a note about the person or the family, shared by all Mates), `den-link` (the address of a file a Mate made), `den-pdf` (an A4 PDF from an HTML file), `den-picture` (a changed copy of a picture: cut, turned, brightened, written on and more; Pillow, which comes with the PDF tool), `den-upgrade-beasts` (the box's files in existing Mates kept current, a Mate's own changes kept); `den-away` (where a Mate is that is not here: retired or deleted; the names of the archive and of the record; the moves the server runs for the page); `den-skills` (a Mate's own skills and what all Mates share: list, share, take back, learn from another Mate, whether it can search the web); `den-family` (a new PIN for the admin of a family, called by the person as root) |
+| `image/` | `start.sh` (the first program of the box; goes back when a new version does not come up), entrypoint, harness installer, `BASE` (the number of what an update from the page cannot exchange) |
+| `NEWS.json` | what is new in each version, in five languages, for the page |
 | `Dockerfile`, `image/`, `build-image.sh`, `compose.yml`, `compose.dev.yml`, `compose.mac.yml` | the image, its pinned parts, the script that builds it once per version, and how to start it (the second compose file builds from the folder, for work on the box; the third gives the box on a Mac the right to mount, for a family) |
 | `build-sources.sh` | the source code of the parts of others in a built image, as one bundle per version |
 | `release.sh`, `release-upload.sh` | the folder `dist/release/` with the files of a version under their lasting names, and the way to put it onto GitHub as a draft |
@@ -117,6 +124,9 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 | `tests/check_know.sh` | what the box knows, shared by all Mates: two Mates writing at once, the hand-over at a fresh start and at a resume, the person's change and removal, the limits, what is refused, a file changed by hand, the history |
 | `tests/check_mates.py` | in a family: who may write to whom, what a day holds, the model of a run, wishes for new Mates, the three levels, that nobody writes in another's name; with a pretend keeper |
 | `tests/check_family.sh` | a family's persons kept apart, in throwaway boxes with stand-in programs (needs Docker): another's files, sign-ins, programs and environment, the internet when it is closed, also after a restart and an update, what a run leaves behind, the keeper's door with bad requests; that the server follows no link a Mate lays, also one that comes and goes, and is held up by no pipe and no huge file; two Mates of one name; the page's door; the step to a family on the page while a Mate works, and killed in the middle; the forgotten PIN as root; imitated too: rights on files that are not kept, a kernel without Landlock; and a box with one person, where none of it does anything |
+| `tests/check_anew.py` | a new conversation: the window emptied through the server's handler, what stays, the notes only when asked for, a run that is going, what is refused |
+| `tests/check_pictures.py`, `tests/check_picture_page.py` | pictures in the conversation. Without a browser: what is taken and refused, what a run is handed, which model can see, what an answer shows, what the page gets for an address, `den-picture`. With one: the real page against the real server, pasted, chosen, dropped, sent, shown, opened large, in one language and look per run |
+| `tests/check_renew.py`, `tests/check_renew.sh <image>` | the box's own update. The first without a box: what is fetched, what is refused with nothing exchanged, what the page is told. The second in a real box, where Docker is: to a good version, back from one whose server ends at once and from one that never shows its page, a restart, a new container |
 | `tests/check_retire.py` | a Mate retired, brought back and deleted through the server's handler on a scratch folder: whole in the archive and as it was on return, the concierge refused, names that are none refused, a run ended first, two requests at once, what the box forgets and keeps, the box's start and `den-upgrade-beasts` leaving it so, `den-spawn`, `den-send` |
 | `tests/check_skills.py` | skills and what a Mate learns, and web search for Mates on OpenCode: the one list of the box's skills, what the page reads of a Mate (broken and huge files, links), the shared folder (two at once, its name, no Mate), what a run is handed, learning from another Mate, retiring and deleting, taking back, OpenCode's settings file, a run with a cancelled form |
 | `tests/check_grapevine.py` | what the Mates write to each other, as the page reads it: message and answer together, chains of hand-offs, retired and deleted Mates, empty, long and broken files, links, the person's and the box's messages left out, the bounds, the newest ones for the picture, that nothing is stored |
@@ -204,9 +214,16 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
   nutrition` says `none`. `den-spawn` refuses a retired name and takes a deleted one; `den-spawn --shipped`
   lists the box's ready-made Mates that are not in the box. One request per Mate at a time (409 `busy`); a
   rename that fails moves nothing (500 `move`).
+- Pictures in the conversation (ticket 38): the page draws each anew, at most 2048 pixels wide or high, so what a
+  camera wrote beside a photo stays on the person's device. The box lays it into `talk/pictures/`, named after its
+  message, and ends the message with a line that names the file: every program's own tool for reading gives its model
+  the picture. OpenCode gets the file with `--file` as well. Which model can see: all of Claude's; Vibe's own
+  catalogue and models.dev say it of the others; of the free ones the box takes one that can. A picture below `work/`
+  that an answer names by path or address is shown under it, never one from outside the box. `talk/pictures/` is not
+  in the Mate's history, and a new conversation empties it.
 - Skills and what a Mate learns (ticket 25, DEC 116): a skill is a folder in `.agents/skills/` with a
-  `SKILL.md`, a field of knowledge a folder in `guidance/`. The box's nine skills are the template's
-  (`resume`, `tick`, `wrap`, `page`, `pdf`, `ground`, `research`, `skill`, `learn-from`; template 5); every
+  `SKILL.md`, a field of knowledge a folder in `guidance/`. The box's ten skills are the template's
+  (`resume`, `tick`, `wrap`, `page`, `pdf`, `picture`, `ground`, `research`, `skill`, `learn-from`; template 5); every
   other is the Mate's own. `DENMATES/_shared` holds what all Mates share; a Mate puts a copy there with
   `den-skills share`, under a lock, and the person takes it back on the page (`POST /api/shared`) or through
   a Mate. A fresh start on Claude Code is handed the list of the Mate's own and the shared skills; on

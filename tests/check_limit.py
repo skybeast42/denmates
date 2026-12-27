@@ -42,7 +42,7 @@ calls, sessions = [], []   # the model each run asked, and the conversation it w
 early = []                 # a free model that was asked while the box held it as refused: must stay empty
 
 
-def fake(harness, prompt, cwd, agent="test", session=None, extra_env=None, booked=0.0, model=None, on_step=None, done=None):
+def fake(harness, prompt, cwd, agent="test", session=None, extra_env=None, booked=0.0, model=None, on_step=None, done=None, pictures=()):
     if model is None:
         model = den.opencode_model(False) if harness == "opencode" else den.chosen_model(harness)
     calls.append(model)

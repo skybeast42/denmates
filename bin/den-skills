@@ -72,7 +72,7 @@ NEW = r"[a-z][a-z0-9-]{1,39}"    # a new skill's name: lowercase letters, digits
 KINDS = ("skill", "field")
 # The skills of the box in the order the person reads them: what a Mate makes and learns, then how it works. A
 # skill of the template that is not named here comes after these, by its name.
-ORDER = ("page", "pdf", "ground", "research", "skill", "learn-from", "resume", "tick", "wrap")
+ORDER = ("page", "pdf", "picture", "ground", "research", "skill", "learn-from", "resume", "tick", "wrap")
 SKILL_MAX = 64_000      # bytes of a SKILL.md; a larger one is no skill
 TEXT_MAX = 300          # characters of a description or a question as a Mate is handed it
 LINE_MAX = 200          # characters of what the page shows for a skill or a field

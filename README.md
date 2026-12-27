@@ -44,9 +44,11 @@ You set it up on the box's page, under Settings. A box for one person alone stay
 - **On your phone, too.** With Tailscale, which is in the box and optional, the page opens on your phone and your tablet, at the kitchen table and on the train. It runs a private line between your devices, and only they can reach the page. You need an account with Tailscale, free for personal use, and Tailscale then knows your devices.
 - **Speak in place of typing.** In Chrome, Edge and Safari. Your browser may send the sound to its maker, who turns it into text.
 - **They remember you, and you can look.** What a Mate learns about you it notes for the others, too. You read these notes on the page, and change or remove what is wrong.
+- **Show them a picture.** Paste a photo into the chat. A Mate looks at it, cuts it, turns it, brightens it or writes on it. It draws plans and charts, too. It does not make photos or paintings.
 - **Pages, lists and PDFs.** A plan to open on the phone, a list to tick, a letter to print.
 - **Long jobs.** A Mate writes down where the work stands. When the conversation has grown long, it starts a fresh one from its notes and goes on. The page shows what it is doing, and you can pause it.
 - **Your mail and your calendar.** If you sign in with Claude, your Mates can use what you connected to Claude there. They cannot send mail or invitations, nor share a file: they write a draft or propose it, and the last step is yours.
+- **New versions with one click.** Under Settings the box says whether there is one, and fetches it. Your Mates and everything they know stay.
 - **Retirement.** A Mate you no longer need rests and costs nothing. You bring it back whenever you like.
 - **Five languages.** Deutsch, Français, Italiano, English, Español: the installer, the page and the Mates.
 

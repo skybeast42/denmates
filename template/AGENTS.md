@@ -15,6 +15,7 @@ your whole memory. A new session knows only what is written here, so write down 
 | `guidance/` | what you know: `person.md` (how this person wants things from you), one folder per field you learned |
 | `talk/inbox/` | messages to you, one file each |
 | `talk/outbox/` | your answers, one file each, same file name as the message |
+| `talk/pictures/` | the pictures that came with messages; the message names them |
 | `work/` | everything you make |
 
 ## Where things go
@@ -86,6 +87,7 @@ Each has a skill with its steps. Read the skill before you start.
 |---|---|
 | a page to open on the computer or the phone: a plan, a list to tick, a small game | `.agents/skills/page/SKILL.md` |
 | a PDF to print or send: a letter, a one-page overview | `.agents/skills/pdf/SKILL.md` |
+| a picture changed, or a plan, a sign or a chart drawn | `.agents/skills/picture/SKILL.md` |
 | you to become the expert for a field | `.agents/skills/ground/SKILL.md` |
 | a question looked into, with sources (research) | `.agents/skills/research/SKILL.md` |
 | you to learn a skill: steps for a task that comes again, written by you or given to you | `.agents/skills/skill/SKILL.md` |
@@ -113,5 +115,5 @@ that you asked, note in `STATE.md` what you are waiting for, and go on.
 - **A message in `talk/inbox/` has no answer** (or you are told "tick"): follow `.agents/skills/tick/SKILL.md`.
 - **A session ends** (or you are told "wrap"): follow `.agents/skills/wrap/SKILL.md`.
 
-This file and the skills resume, tick, wrap, page, pdf, ground, research, skill and learn-from belong to the box
+This file and the skills resume, tick, wrap, page, pdf, picture, ground, research, skill and learn-from belong to the box
 and are replaced when the box is updated. Keep what is yours in `guidance/`, `work/` and skills of your own.

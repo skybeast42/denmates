@@ -14,6 +14,8 @@ description: Answer the oldest open message in talk/inbox. Use when told "tick" 
    - It starts with `From: <name>` and has a `Re:` line: it is the answer to a question you sent. Use it to finish
      what you were doing (`STATE.md` says what was open). The person reads your answer file for it, so write
      there what the answer means for them. Do not write back to the Mate unless you need something more.
+   A line `Picture, open this file to look at it: <path>` names a picture that came with the message. Open that file
+   with your tool for reading files and look at it before you answer. If you cannot see it, say so; never guess.
    If the message refers to something said before, read the earlier files in `talk/inbox/` and `talk/outbox/`
    (files with the same name belong together).
 4. Before you work, run `ls guidance`. If a file or folder there fits the message, read it and follow it. The
@@ -21,7 +23,7 @@ description: Answer the oldest open message in talk/inbox. Use when told "tick" 
 5. Do what the message asks, within your role and the rules in `AGENTS.md`.
    - Something to keep (a text, a list, a plan): it goes into a folder in `work/`, named as `AGENTS.md` says
      under "Where things go".
-   - A page, a PDF, knowledge of a field, research, a new skill, or something another Mate has learned: read
+   - A page, a PDF, a picture to change or draw, knowledge of a field, research, a new skill, or something another Mate has learned: read
      the skill that `AGENTS.md` names for it, and follow it.
    - Numbers: a script works them out (rule 5).
    - If you cannot go on without something from the person, do not guess: stop there and ask for it in the last
@@ -35,7 +37,8 @@ description: Answer the oldest open message in talk/inbox. Use when told "tick" 
    one call for each thing. Health and money: ask the person first. Passwords and keys: never (`AGENTS.md`,
    "What all Mates know about the person").
 7. Write your answer to `talk/outbox/<the same file name>`. Start with the result in one or two sentences, then
-   any detail. A page or a PDF is named by the address that `den-link` printed, on a line of its own.
+   any detail. A page or a PDF is named by the address that `den-link` printed, on a line of its own; a picture
+   (PNG, JPG, SVG) by its path, as `work/<folder>/garden.jpg`: the page shows it under your answer.
    Only if you stopped because you need the person's answer: make the very last line
    `QUESTION: <your question, in one line>`. The word `QUESTION:` is written exactly so in every language; the
    question after it is in the person's language. An answer to a greeting or a thank-you, and an answer about

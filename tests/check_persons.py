@@ -107,7 +107,7 @@ den.claude_models = lambda refresh=True: [{"value": "sonnet", "name": "Sonnet 5.
 den._CL_MODELS["list"] = den.claude_models()
 den.vibe_models = lambda small=False: ["mistral-5-0-flash"]
 den.model_window = lambda m, fetch=True: None
-den.start_test = den.run_update = den.ts_serve = den.ts_off = lambda *a: None
+den.look_for_box = den.start_test = den.run_update = den.ts_serve = den.ts_off = lambda *a: None
 den.ts_daemon = lambda: True
 den.ts_status = lambda: {"available": True, "state": "on", "name": "TAILNET-NAME"}
 den.log = lambda *a: den.LOG.append(" ".join(str(x) for x in a))
@@ -496,6 +496,8 @@ ok({n for n in dir(den.H) if n.startswith("do_")} == {"do_GET", "do_POST"}, "the
 print("\n5. every address, asked by everybody")
 (beasts / "@Mia/schule/work/plan").mkdir()
 (beasts / "@Mia/schule/work/plan/index.html").write_text("<!DOCTYPE html>\n<html><title>Plan</title>the-plan</html>")
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(99)
+(beasts / "@Mia/schule/work/plan/a.png").write_bytes(PNG)
 nobody, wrong_word = "", "f" * 64
 FONT = "/fonts/" + next(f.name for f in (app / "server/static/fonts").glob("*.woff2"))
 M = "/api/agents/@Mia/schule/"
@@ -504,18 +506,18 @@ SAMPLE = {   # who may use it, as the contract has it -> the row -> what is aske
             "GET /api/who": ("/api/who", None), "POST /api/signin": ("/api/signin", {"who": "p4", "pin": PIN["p4"]}), "POST /api/signout": ("/api/signout", {})},
     "person": {"GET /api/state": ("/api/state", None), "GET /api/grapevine": ("/api/grapevine", None), "POST /api/me": ("/api/me", {"look": "d"}), "GET /api/know": ("/api/know", None),
                "POST /api/know": ("/api/know", {"add": "We have a dog {n}."}), "GET /api/shared": ("/api/shared", None), "POST /api/shared": ("/api/shared", {"kind": "skill", "name": "x", "remove": True, "level": "mine"})},
-    "talk": {"GET /api/agents/*/talk": (M + "talk", None), "POST /api/agents/*/message": (M + "message", {"text": "hello"})},
+    "talk": {"GET /api/agents/*/talk": (M + "talk", None), "GET /api/agents/*/picture": (M + "picture?path=work/plan/a.png", None), "POST /api/agents/*/message": (M + "message", {"text": "hello"}), "POST /api/agents/*/halt": (M + "halt", {})},
     "mate": {"GET /api/agents/*/files": (M + "files", None), "GET /api/agents/*/skills": (M + "skills", None), "POST /api/agents/*/harness": (M + "harness", {"harness": "vibe"}), "POST /api/agents/*/model": (M + "model", {"model": "mistral-5-0-flash"}), "POST /api/agents/*/settings": (M + "settings", {"door": "none"}),
-             "POST /api/agents/*/start": (M + "start", {}), "POST /api/agents/*/stop": (M + "stop", {}), "POST /api/agents/*/retire": (M + "retire", {}), "POST /api/agents/*/restore": (M + "restore", {}),
+             "POST /api/agents/*/start": (M + "start", {}), "POST /api/agents/*/stop": (M + "stop", {}), "POST /api/agents/*/anew": (M + "anew", {"notes": False}), "POST /api/agents/*/retire": (M + "retire", {}), "POST /api/agents/*/restore": (M + "restore", {}),
              "POST /api/agents/*/delete": ("/api/agents/@Mia/{n}/delete", {"name": "@Mia/{n}", "where": "here"})},
     "pages": {"GET /m/*": ("/m/@Mia/schule/plan/", None), "GET /api/agents/*/pages": (M + "pages", None)},
     "admin": {"GET /design/*": ("/design/a.html", None), "GET /api/family": ("/api/family", None), "POST /api/family/*": ("/api/family/p4/change", {"messages": 5}), "GET /api/report": ("/api/report", None),
               "GET /api/login/*": ("/api/login/claude", None), "POST /api/login/*": ("/api/login/claude", {}), "POST /api/network/*": ("/api/network/tailscale/off", {}), "POST /api/keys": ("/api/keys", {"MISTRAL_API_KEY": "x"}),
-              "POST /api/update": ("/api/update", {}), "POST /api/settings": ("/api/settings", {"daily_cap_usd": 5}), "POST /api/test/*": ("/api/test/claude", {})}}
+              "POST /api/update": ("/api/update", {}), "POST /api/box/look": ("/api/box/look", {}), "POST /api/box/renew": ("/api/box/renew", {}), "POST /api/settings": ("/api/settings", {"daily_cap_usd": 5}), "POST /api/test/*": ("/api/test/claude", {})}}
 ok({k: set(v) for k, v in SAMPLE.items()} == {k: set(v) for k, v in den.MAY.items()}, "the table says of each address what the contract says", [(k, set(den.MAY.get(k, ())) ^ set(v)) for k, v in SAMPLE.items() if set(den.MAY.get(k, ())) != set(v)])
 who_asks = {"the admin": paul, "the person it belongs to": mia, "another person": tom, "nobody": nobody, "a wrong word": wrong_word}
 good = {"all": set(who_asks), "person": {"the admin", "the person it belongs to", "another person"}, "mate": {"the admin", "the person it belongs to"}, "talk": {"the admin", "the person it belongs to"}, "pages": {"the admin", "the person it belongs to"}, "admin": {"the admin"}}
-served = {"POST /api/shared": 409, "GET /m/*": 302}   # 409: there is nothing of that name to take back, says who may ask
+served = {"POST /api/box/renew": 409, "POST /api/shared": 409, "GET /m/*": 302}   # 409: there is nothing of that name to take back, says who may ask
 wrongly, wrote, n = [], [], 0
 for right, row in rows:
     path, body = SAMPLE[right].get(row) or ("/", None)
@@ -530,6 +532,8 @@ for right, row in rows:
         was = None if may else tree()
         r = ask(row.split()[0], p, b, w)
         want = served.get(row, 200) if may else (302 if row == "GET /m/*" else 401) if w in (nobody, wrong_word) else 403 if right == "admin" else 404
+        if row == "POST /api/agents/*/anew" and asks == "the person it belongs to":
+            want = 403   # Mia is a child: her window only the admin empties (ticket 39)
         said = (r[1] or {}).get("error")
         if r[0] != want or not may and want != 302 and said not in ("signin", "admin", "no such agent", "not found"):
             wrongly.append((row, asks, r[0], want, said))
@@ -686,6 +690,92 @@ ok(r == ["By: Paul", "his own", "By: Tom", "By: Tom", "By: Paul"], "and as the M
 for i in sent:
     (beasts / f"@Tom/reisen/talk/inbox/{i}.md").unlink()
 
+print("\n   a new conversation (ticket 39)")
+den.set_mate("@Mia/neu", {})
+mate("@Mia/neu")
+for rel in den.NOTES:
+    (beasts / "@Mia/neu" / rel).parent.mkdir(exist_ok=True)
+    (beasts / "@Mia/neu" / rel).write_text("Paul tried this out.\n")
+A, inbox = "/api/agents/@Mia/neu/", beasts / "@Mia/neu/talk/inbox"
+mine_ = post(A + "message", {"text": "Was ist eine Primzahl?"}, mia)[1]["id"]
+his = post(A + "message", {"text": "Papa probiert"}, paul)[1]["id"]
+(beasts / f"@Mia/neu/talk/outbox/{mine_}.md").write_text("Eine Zahl.\n")
+message("@Mia/neu", "20261226T100001Z-c001", "From: @Mia/schule\n\nWer hat heute Geburtstag?")
+message("@Mia/neu", "20261226T100002Z-c002", "From: @Mia/schule\n\nUnd morgen?", "Niemand.")
+with den.small(den.LETTERS) as known:
+    known["@Mia/neu/20261226T100002Z-c002"]["done"] = "carried"
+with den.small(den.HELD) as held:
+    held["@Mia/neu/20261227T000000Z-c003"] = {"who": "p2", "text": "morgen", "named": False}
+    held["@Mia/schule/20261227T000000Z-c004"] = {"who": "p2", "text": "bleibt", "named": False}
+secret = scratch / "secret.md"
+secret.write_text("not to be touched")
+(inbox / "20261226T100003Z-c005.md").symlink_to(secret)
+(scratch / "hers").mkdir()
+(scratch / "hers" / "note.md").write_text("not to be touched either")
+(beasts / "@Mia/neu/.git").symlink_to(scratch / "hers")     # a Mate can put a link in the place of its history
+was = tree()
+r = [post(A + "anew", {"notes": False}, w)[:2] for w in (mia, tom, "")]
+ok([x[0] for x in r] == [403, 404, 401] and r[0][1]["error"] == "admin" and tree() == was, "a child does not empty its own window, nor does another person, nor who has not signed in: nothing changed", r)
+r = post(A + "anew", {"notes": True}, paul)[:2]
+ok(r == (200, {"ok": True}) and [p.name for p in inbox.glob("*.md") if not p.is_symlink()] == ["20261226T100001Z-c001.md"] and not list((beasts / "@Mia/neu/talk/outbox").glob("*.md")),
+   "the admin does: hers and his messages are gone, the question of another Mate that waits stays", (r, list(inbox.iterdir())))
+ok(secret.read_text() == "not to be touched" and (scratch / "hers" / "note.md").exists() and (beasts / "@Mia/neu/.git").is_dir() and not (beasts / "@Mia/neu/.git").is_symlink() and (beasts / "@Mia/neu/.git/HEAD").exists(),
+   "a link that a Mate laid there leads nowhere, also one in the place of its history")
+known, held = den.kept(den.LETTERS), den.kept(den.HELD)
+ok(f"@Mia/neu/{his}" not in known and "@Mia/neu/20261226T100002Z-c002" in known and "@Mia/neu/20261226T100001Z-c001" in known, "the list of who wrote what forgets the persons' messages; what Mates wrote to each other stays in it")
+ok(list(held) == ["@Mia/schule/20261227T000000Z-c004"], "a message that waited for the next day goes too, and only this Mate's", held)
+ok(not [rel for rel in den.NOTES if "Paul tried" in (beasts / "@Mia/neu" / rel).read_text()], "with the notes ticked nothing in them tells of what was before")
+t = get(A + "talk", mia)[1]
+ok([x["id"] for x in t["talk"]] == ["20261226T100001Z-c001"] and t["anew"] is True, "her window is empty but for the other Mate's question", t["talk"])
+mate("@Tom/neu")
+post("/api/agents/@Tom/neu/message", {"text": "Hallo"}, tom)
+r = post("/api/agents/@Tom/neu/anew", {"notes": False}, tom)[:2], post("/api/agents/@Familie/nutrition/anew", {"notes": False}, tom)[:2]
+ok(r[0] == (200, {"ok": True}) and not list((beasts / "@Tom/neu/talk/inbox").glob("*.md")) and r[1][0] == 404, "a grown-up empties the window of a Mate of its own, and not the one of the whole family", r)
+for n in ("@Mia/neu", "@Tom/neu"):
+    shutil.rmtree(beasts / n)
+    den.set_mate(n, None)
+with den.small(den.HELD) as held:
+    held.clear()
+
+print("\n   pictures with a message (ticket 38)")
+den.set_mate("@Mia/bilder", {})
+mate("@Mia/bilder")
+A, mine = "/api/agents/@Mia/bilder/", beasts / "@Mia/bilder"
+b64 = __import__("base64").b64encode(PNG).decode()
+a_, b_ = post(A + "message", {"text": "Was ist das?", "pictures": [b64]}, mia)[1]["id"], post(A + "message", {"text": "", "pictures": [b64]}, paul)[1]["id"]
+t = {x["id"]: x for x in get(A + "talk", mia)[1]["talk"]}
+ok((t[a_]["q"], t[b_]["q"], t[b_]["by"], "by" in t[a_]) == ("Was ist das?", "", "Paul", False) and [len(x["pics"]) for x in t.values()] == [1, 1], "hers and the admin's, each with its picture, and who sent it", t)
+at = lambda id_: A + f"picture?path=talk/pictures/{id_}-1.png"
+ok([get(at(a_), w)[0] for w in (mia, paul, tom, "")] == [200, 200, 404, 401] and get(at(b_), mia)[3] == PNG, "she and the admin see them, another person and who has not signed in do not")
+kept_ = den.persons()["p2"]["messages"]
+den.change_person("p2", {"messages": 1})
+r = post(A + "message", {"text": "Und das?", "pictures": [b64, b64]}, mia)[1]
+x = [x for x in get(A + "talk", mia)[1]["talk"] if x["id"] == r["id"]][0]
+ok(r.get("held") and x["held"] and x["q"] == "Und das?" and len(x["pics"]) == 2 and get(at(r["id"]), mia)[0] == 200, "a message over the day's number waits with its pictures, and the page shows them", x)
+den.change_person("p2", {"messages": 1000})
+den.lay_held()
+x = [x for x in get(A + "talk", mia)[1]["talk"] if x["id"] == r["id"]][0]
+ok("held" not in x and len(x["pics"]) == 2 and x["q"] == "Und das?", "and goes to the Mate with them", x)
+den.change_person("p2", {"messages": kept_})
+(scratch / "hers" / "secret.png").write_bytes(PNG)
+(mine / "work").mkdir(exist_ok=True)
+(mine / "work" / "link.png").symlink_to(scratch / "hers" / "secret.png")
+(mine / "work" / "folder").symlink_to(scratch / "hers")
+(mine / "talk/pictures/20261227T000000Z-aaaa-1.png").symlink_to(scratch / "hers" / "secret.png")
+(mine / "talk/outbox" / f"{a_}.md").write_text("Siehe work/link.png und work/folder/secret.png und /m/@Tom/reisen/x.png\n")
+r = [get(A + "picture?path=" + q, mia)[0] for q in ("work/link.png", "work/folder/secret.png", "talk/pictures/20261227T000000Z-aaaa-1.png", "../schule/work/plan/a.png", "work/../../schule/work/plan/a.png")]
+t = [x for x in get(A + "talk", mia)[1]["talk"] if x["id"] == a_][0]
+ok(set(r) == {404} and "shows" not in t, "a link that a Mate laid shows nothing, and no way leads to another's folder", (r, t))
+shutil.rmtree(mine / "talk/pictures")
+(mine / "talk/pictures").symlink_to(scratch / "hers")
+r = post(A + "message", {"text": "x", "pictures": [b64]}, mia)
+ok(r[0] == 200 and sorted(p.name for p in (scratch / "hers").iterdir()) == ["note.md", "secret.png"] and get(at(r[1]["id"]), mia)[0] == 200, "nor does a message's picture go through one", sorted(p.name for p in (scratch / "hers").iterdir()))
+ok(post(A + "anew", {"notes": False}, paul)[0] == 200 and not (mine / "talk/pictures").exists() and (scratch / "hers" / "secret.png").exists(), "a new conversation takes them along")
+shutil.rmtree(mine)
+den.set_mate("@Mia/bilder", None)
+secret.unlink()
+shutil.rmtree(scratch / "hers")
+
 r = [json.dumps(x) for x in (get("/api/shared", paul)[1], get("/api/shared", tom)[1], get("/api/agents/@Tom/reisen/skills", tom)[1])]
 ok('"by": "finanzen"' in r[0] and "reihe" in r[1] and "reihe" in r[2] and "finanzen" not in r[1] + r[2], "which Mate shared a skill with all the admin is told, and nobody else: that one may be hidden", r)
 
@@ -714,12 +804,16 @@ r = [post(f"/api/agents/@Mia/schule/{w}", b, mia)[:2] for w, b in (("harness", {
 ok([x[0] for x in r] == [403, 200, 403, 403, 200] and r[0][1] == {"error": "frame", "which": "models"}, "a person chooses among the models its frame names", r)
 m = get("/api/state", mia)[1]["models"]
 ok({h: x["list"] for h, x in m.items()} == {"claude": ["sonnet"], "vibe": [""], "opencode": []} and m["claude"]["names"]["sonnet"] == "Sonnet 5.6", "and its page is told which", m)
-r = post("/api/family/p2/change", {"models": [], "internet": True, "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "signin": "own", "kind": "adult"}, paul)
-ok({k: r[1]["persons"]["p2"][k] for k in den.FRAME} == {"models": [], "internet": True, "signin": "own", "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x"} and r[1]["persons"]["p2"]["kind"] == "adult", "the admin sets every part of a frame, and it is given back")
+r = post("/api/family/p2/change", {"models": [], "internet": True, "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "signin": "own", "kind": "adult"}, paul)
+ok({k: r[1]["persons"]["p2"][k] for k in den.FRAME} == {"models": [], "internet": True, "signin": "own", "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False} and r[1]["persons"]["p2"]["kind"] == "adult", "the admin sets every part of a frame, and it is given back")
 before = den.FAMILY.read_bytes()
 r = [post("/api/family/p2/change", b, paul)[1] for b in ({"internet": False, "messages": "many"}, {"kind": "family"}, {"name": "", "internet": False})] + [post("/api/family/p0/change", {"kind": "child"}, paul)[1]]
 ok([x["error"] for x in r] == ["frame", "kind", "name", "kind"] and den.FAMILY.read_bytes() == before, "one wrong value and nothing of it is taken", r)
 post("/api/family/p2/change", {"kind": "child"}, paul)
+old = json.loads(den.FAMILY.read_text())
+den.write_file(den.FAMILY, json.dumps({w: {k: v for k, v in p.items() if k != "short"} for w, p in old.items()}))
+ok({w: p["short"] for w, p in den.persons().items() if w in ("p1", "p2", "p3")} == {"p1": False, "p2": True, "p3": False}, "a record from before there were short answers: on for a child, off for a grown-up")
+den.write_file(den.FAMILY, json.dumps(old), 0o600)
 post("/api/me", {"language": "Español", "look": "c"}, mia)
 ok(get("/api/state", mia)[1]["settings"] == {"language": "Español", "look": "c"} and get("/api/state", tom)[1]["settings"]["language"] == "Deutsch" and get("/api/state", paul)[1]["settings"]["language"] == "Deutsch", "language and look are each person's own; until it chooses, the box's hold")
 tasks = []

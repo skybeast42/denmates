@@ -110,7 +110,10 @@ Skills und Wissen, die alle Mates teilen, liegen in DENMATES im Ordner
 
 AKTUALISIEREN
 
-Lösche zuerst den alten Ordner „den“ bei deinen Downloads. Lade die
+Auf der Seite, unter Einstellungen, „Version“: Dort siehst du, ob es
+eine neue Version gibt, und holst sie mit einem Klick. Alles bleibt.
+
+Von Hand: Lösche zuerst den alten Ordner „den“ bei deinen Downloads. Lade die
 neue Version herunter, entpacke sie und starte den Installer noch
 einmal. Er fragt, ob du behalten willst, was da ist, oder neu
 anfängst.
@@ -243,7 +246,10 @@ explique comment un Mate apprend.
 
 METTRE À JOUR
 
-Supprimez d'abord l'ancien dossier « den » dans vos téléchargements.
+Sur la page, sous Réglages, « Version » : vous y voyez s'il y a une
+nouvelle version, et un clic suffit. Tout reste.
+
+À la main : supprimez d'abord l'ancien dossier « den » dans vos téléchargements.
 Téléchargez la nouvelle version, décompressez-la et relancez
 l'installateur. Il demande si vous voulez garder ce qui est là ou
 recommencer.
@@ -371,7 +377,10 @@ impara un Mate.
 
 AGGIORNARE
 
-Prima elimina la vecchia cartella «den» tra i tuoi download. Scarica
+Nella pagina, in Impostazioni, «Versione»: lì vedi se c'è una nuova
+versione, e basta un clic. Tutto resta.
+
+A mano: prima elimina la vecchia cartella «den» tra i tuoi download. Scarica
 la nuova versione, estraila e avvia di nuovo il programma di
 installazione. Ti chiede se vuoi tenere quello che c'è o
 ricominciare.
@@ -497,7 +506,10 @@ help on the page.
 
 UPDATE
 
-First delete the old folder "den" among your downloads. Download the
+On the page, under Settings, "Version": there you see whether there is
+a new version, and one click brings it. Everything stays.
+
+By hand: first delete the old folder "den" among your downloads. Download the
 new version, unpack it and start the installer again. It asks whether
 you want to keep what is there or start anew.
   Keep: your Mates, your sign-ins and your settings stay. If the new
@@ -623,7 +635,10 @@ explica cómo aprende un Mate.
 
 ACTUALIZAR
 
-Borra primero la carpeta antigua «den» de tus descargas. Descarga la
+En la página, en Ajustes, «Versión»: ahí ves si hay una versión nueva,
+y basta un clic. Todo se queda.
+
+A mano: borra primero la carpeta antigua «den» de tus descargas. Descarga la
 versión nueva, descomprímela e inicia el instalador otra vez. Te
 pregunta si quieres conservar lo que hay o empezar de nuevo.
   Conservar: tus Mates, tus inicios de sesión y tus ajustes se quedan.

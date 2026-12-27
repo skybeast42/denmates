@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 # Put the folder of a release (dist/release/, made by release.sh) onto GitHub as a draft. A draft is seen only by
-# those who may write to the repository. With --publish it is published too, as the latest release, once all six
+# those who may write to the repository. With --publish it is published too, as the latest release, once all eight
 # files are there and whole; without it that is a person's click on the draft's page. What is out stays out.
 #   bash release-upload.sh 0.5.0 --dry-run
 #         look at the folder and say, request by request, what would be sent. It needs no token and asks nothing
@@ -100,7 +100,7 @@ else
   to="$uploads/releases/$number/assets"
 fi
 
-for f in denmates-windows.zip denmates-macos.tar.gz denmates-linux.tar.gz denmates-sources.tar THIRD_PARTY.md SHA256SUMS; do
+for f in denmates-windows.zip denmates-macos.tar.gz denmates-linux.tar.gz denmates-sources.tar denmates-app.tar.gz denmates-app.json THIRD_PARTY.md SHA256SUMS; do
   size="$(stat -c %s "$dir/$f")"; sum="$(sha256sum "$dir/$f" | cut -d' ' -f1)"
   # -T reads the file while it sends it; --data-binary would first take the whole file into memory
   request "the file $dir/$f, $size bytes, sha256 $sum" 201 POST "$to?name=$f" -H 'Content-Type: application/octet-stream' -H 'Expect:' -T "$dir/$f"
@@ -121,5 +121,5 @@ if [ "$publish" = 1 ]; then
 fi
 if [ "$dry" = 1 ]; then echo "Nothing was sent. The release would be a draft until a person publishes it."; exit 0; fi
 
-echo "All six files are there. Nobody sees them yet. A person looks at the draft and clicks \"Publish release\":"
+echo "All eight files are there. Nobody sees them yet. A person looks at the draft and clicks \"Publish release\":"
 echo "  $draft"
