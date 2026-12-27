@@ -1,6 +1,6 @@
 # Working on Denmates
 
-One slim container: the page, the Mates, and three AI programs that the box fetches from their makers at its first start (Claude Code, OpenCode, Vibe). What Denmates is and how a person installs it: `README.md`. How to take part: `CONTRIBUTING.md`.
+One slim container: the page, the Mates, and five AI programs that the box fetches from their makers at its first start (Claude Code, OpenCode, Vibe, Grok, Antigravity). What Denmates is and how a person installs it: `README.md`. How to take part: `CONTRIBUTING.md`.
 
 Words like "ticket 24" or "DEC 113" point into our own notebook, which is not here. What matters of it stands beside them.
 
@@ -115,14 +115,16 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 | `LICENSE-MATES` | MIT-0, for the files a Mate starts from (`template/`, `beasts/`) |
 | `tests/check_image.sh`, `tests/check_archive.sh`, `tests/check_sources.sh`, `tests/check_release.sh`, `tests/check_web.sh` | a built image (its packages against the notices, no AI program inside), an archive (what a person needs and nothing else), the bundle of source (every installed package has its source in its version), the folder of a release (its files and no other, checksums, one version throughout, the text), the download folder (no script, nothing fetched from elsewhere, every link has its file, four languages alike) |
 | `install-linux.sh`, `install-macos.command`, `install-windows.bat`, the three `uninstall-*`, `install/` | the installers and uninstallers |
-| `tests/bench_models.py` | can a model follow the template: nine tasks on any of the three programs, checked by the files (a dated folder, a page, a PDF, a sum from a script, a goal kept, a question to another Mate, a spawn) |
+| `tests/bench_models.py` | can a model follow the template: nine tasks on Claude Code, Vibe or OpenCode, checked by the files (a dated folder, a page, a PDF, a sum from a script, a goal kept, a question to another Mate, a spawn) |
 | `server/static/fonts/` | the page's typefaces: six woff2 of five families (SIL OFL 1.1), their licence texts, a README with source and recipe; served at `/fonts/<file>` |
+| `server/makers.py`, `tests/check_makers.py`, `tests/probe_makers.sh` | Grok and Antigravity: how a run starts, what it gets of the sign-in, how its output is read; the check without them; both real programs run by a child's Mate in a throwaway box without network |
 | `tests/check_server.py`, `tests/check_limit.py` | the server's rules without a box or a port: what counts toward the daily limit, the door of the page, saves at once, a message during a run, the update, the report, the one state per Mate |
 | `tests/check_persons.py` | who is asking, without a box or a port: a box with one person shows nothing of it; the step to a family, cut off before each change on the disk; every address of the server, held against its source, as the admin, its person, another, nobody and with a wrong word; what a refusal gives away; the PIN and the wait; the state of a person who is not the admin; frame, door, pages in a sandbox; `den-family` |
 | `tests/check_markdown.js`, `tests/time_markdown.js` | what a Mate writes in Markdown, shown properly: the expected elements for every mark and no element brought by a hostile answer; the time a very long answer takes in a real browser |
 | `tests/check_installers.sh` | the installers and uninstallers: every text in five languages, a run per language in a scratch home with a stand-in `docker` (Linux and macOS), the language's name written into `.env`, nothing that the Mac's bash 3.2 lacks, and that a run which sends the person to Docker Desktop says once that no account at Docker is needed, in the words `README.txt` and the download page use; this version over the real old ones, 0.2.0-e33e8f2 and 0.3.1, when their small archives lie in `dist/` |
 | `tests/check_know.sh` | what the box knows, shared by all Mates: two Mates writing at once, the hand-over at a fresh start and at a resume, the person's change and removal, the limits, what is refused, a file changed by hand, the history |
 | `tests/check_mates.py` | in a family: who may write to whom, what a day holds, the model of a run, wishes for new Mates, the three levels, that nobody writes in another's name; with a pretend keeper |
+| `tests/check_open.py` | a Mate opened to others: who may write to whose, the room in which that happens and what never comes into it, the narrower of the two frames for each part of it, asking first and its three answers, refusals that give nothing away, one that becomes the whole family's; with a pretend keeper that is handed each run and looks at what a run there could read |
 | `tests/check_family.sh` | a family's persons kept apart, in throwaway boxes with stand-in programs (needs Docker): another's files, sign-ins, programs and environment, the internet when it is closed, also after a restart and an update, what a run leaves behind, the keeper's door with bad requests; that the server follows no link a Mate lays, also one that comes and goes, and is held up by no pipe and no huge file; two Mates of one name; the page's door; the step to a family on the page while a Mate works, and killed in the middle; the forgotten PIN as root; imitated too: rights on files that are not kept, a kernel without Landlock; and a box with one person: what its Mates' runs cannot get at, and that they do among themselves what they always did, also where only the other user keeps them apart, without the keeper, and in a box from before |
 | `tests/check_anew.py` | a new conversation: the window emptied through the server's handler, what stays, the notes only when asked for, a run that is going, what is refused |
 | `tests/check_earlier.py`, `tests/check_earlier_page.py` | a child's new conversation: its window emptied, what stood there kept for the admin and for nobody else, after 60 days, with the Mate or by the admin gone, a full disk. The second with the real page against the real server in a browser, in one language and look per run. That no Mate's run gets at it: `tests/check_family.sh` |
@@ -266,7 +268,7 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 - One person (ticket 17, row A5; "One person" in `server/den.py`): the Mates lie right in `DENMATES`, and every run of theirs goes
   through the keeper as the user `p1`, for whom the keeper knows that place as `.`, only while no family is recorded there. So a
   run gets at no sign-in, key, setting or cost, and not at the server or its page (`Page.verify_request`); it is handed the one key or pass
-  of its program. OpenCode's connections (ChatGPT, Copilot) are handed over by its own `auth export` and `auth import`, and
+  of its program. OpenCode's connections (its own account; ChatGPT or Copilot from an earlier version) are handed over by its own `auth export` and `auth import`, and
   cleared from its database after the run. Where Landlock or the right to mount is there it writes in its own Mate's folder only;
   it reads the others'. What it wants of the others and of the box it asks at the Mates' door, without a question to the person.
   What the box needs for it is only that another user gets to work in `DENMATES`. Where that fails, or the keeper is not
@@ -294,6 +296,11 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
   and the tools use an `Inside` (`server/inside.py`) in place of a `Path`, and run no git. New code that is handed a Mate's
   folder uses the methods both have; `open()`, `os` and `shutil` refuse an `Inside`. The page takes a connection that begins
   in the box only from the box's own user and root (`Page` in `server/den.py`), so no run reaches it.
+- A Mate opened to others (ticket 46; "a Mate opened to others" in `server/den.py`): whoever writes to somebody else's Mate does it
+  in a room of its own, `@Tom/schule~p3` for p3, a folder `DENMATES/_rooms/p1p3/schule` with a user of its own (`p1p3`). The box lays
+  into it what the Mate is, has learned and has made, before each run (`furnish`), and never the conversation, the notes or the
+  history. Its runs go in the narrower of the two frames (`NARROWER`, one line for each part of `FRAME`: a new part needs one
+  there and in `API.md`), never with an account's connections. Nothing goes back from a room into the Mate's own folder. What waits for a yes stands in `_family/pleas.json`.
 - Language: asked by the installer or, failing that, by the page at the first start; kept in
   `~/.config/den/settings.json`. The page speaks German, English, French and Spanish (other languages get the
   English page) and every agent run is told to answer in that language.

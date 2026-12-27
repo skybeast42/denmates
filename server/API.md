@@ -37,7 +37,8 @@ Everybody in a family gets, beside what is named below:
 | `me` | `{who, name, kind, admin, place, models, internet, sees, doors, new, messages, used}`: the person at this device and its frame. `used`: how many of today's `messages` are used up: what it wrote and what its Mates asked other persons' Mates, or how often its Mates ran, whichever is more. `keeps`: for how many days the admin can read what stood in a window that a child emptied |
 | `reads` | the names of those who can read everything here (the admin): for the line "... can read along". `[]` for the admin |
 | `persons` | `[{who, name, kind, place}]`: the signs in the picture. A Mate's address begins with its person's `place`: `@Mia/schule` |
-| `others` | `[{name, works}]`: the Mates of the others that this person sees, and whether they work. The animal follows from the name. `[]` where the frame says `sees: "own"`, and for the admin, who has every Mate in `agents` |
+| `others` | `[{name, works}]`: the Mates of the others that this person sees, and whether they work. The animal follows from the name. `[]` where the frame says `sees: "own"`, and for the admin, who has every Mate in `agents`. One that is open to this person stands in `agents` and not here |
+| `asked` | `[{id, who, mate, name, q, pics, at}]`: messages that wait for this person's yes, the oldest first: who wrote, to which Mate, in which conversation it stands (`name`), the words and the pictures (as `pics` in `talk`, below `name`) |
 | `wishes` | `[{id, who, name, harness, job, at}]`: new Mates that Mates asked for and that wait for the admin's word: for the admin all, else the person's own |
 | `know` | `{count, stamp}`: how many notes this person's Mates have between them; `know.stamp` and `skills.stamp` change when something changed that `/api/know`, `/api/shared` give this person |
 | `settings.language`, `settings.look` | the person's own, else the box's |
@@ -45,14 +46,15 @@ Everybody in a family gets, beside what is named below:
 
 | In `agents[]` | What |
 |---|---|
+| `lets`, `whole`, `guests`; `how`, `of`, `asked` | who else may write to it, and what of that it is to this person: "A Mate opened to others", below |
 | `common` | true: one of the family's own Mates (the planner). Everybody writes to it and reads what is said there: the page says so. Everybody has it in `agents`; only its talk, and its pages where `pages` is `family`, are open to others than the admin |
 | `talks` | the addresses of the Mates it writes to now and that write to it, of those this person may know. One that is seen and not in it has a door that is closed, or this one has. `[]` for others than the admin in a `common` one |
 | `instead` | null, or `{harness, model}`: what it runs on, since what it is set to (`harness`, `mine`) is not in its person's frame. `model: ""`: the service's own choice |
 | `state` | two more: `frame`: nothing that its frame names is offered here, so it does not run; `day`: a message waits, since the person's messages of today are used up. Tomorrow, by the box's clock, it goes on by itself, or at once when the admin gives more |
 
-The admin gets the whole state as before; in `retired` also `earlier`, how many conversations are kept of that Mate. **Another person gets only** `me`, `reads`, `persons`, `others`, `wishes`, `settings` (these two), `version`,
-`keeper`, `min_window`, `skills`, `know`, `agents`, `retired` and `grapevine` of its own Mates, and
-`models: {claude, vibe, opencode: {title, list, names}}`: what it may choose for a Mate (`""`: the service's own choice). Its `agents` have no
+The admin gets the whole state as before; in `retired` also `earlier`, how many conversations are kept of that Mate. **Another person gets only** `me`, `reads`, `persons`, `others`, `wishes`, `asked`, `settings` (these two), `version`,
+`keeper`, `min_window`, `skills`, `know`, `agents`, `retired` and `grapevine` of its own Mates (in `agents` also those of others that are open to it), and
+`models: {claude, vibe, grok, antigravity, opencode: {title, list, names}}`: what it may choose for a Mate (`""`: the service's own choice); Grok and Antigravity once somebody has signed in there. Its `agents` have no
 `paid`, no `waits_free` and no `last.usd`. There are no `harnesses`, `costs`, `keys`, `network`, `update`.
 
 ## A time for playing (ticket 45)
@@ -100,10 +102,62 @@ emptied, in seconds, and how many messages stood in it.
 
 | Address | Request | Answer |
 |---|---|---|
-| `POST /api/agents/<Mate>/settings` | any of `door` (`all`, `mine`, `none`), `seen` (true, false), `pages` (`me`, `family`) | `{ok, door, seen, pages}`. 403 `frame`, `which: "doors"`: further than the frame; 409 `seen`: a Mate that talks to every other one cannot be hidden; 400 `what` |
+| `POST /api/agents/<Mate>/settings` | any of `door` (`all`, `mine`, `none`), `seen` (true, false), `pages` (`me`, `family`), `lets`, `whole` (the next part) | `{ok, door, seen, pages, lets, whole}`. 403 `frame`, `which: "doors"`: further than the frame; 409 `seen`: a Mate that talks to every other one cannot be hidden; 400 `what` |
 
 What counts is the narrower of `door` and `me.doors` (for the admin: the person's `doors` in `/api/family`). Two Mates write to each other when neither door is `none`, and those of two persons when both are `all`.
 With both doors open a Mate can be written to by one whose person `sees` only its own: that one's list does not name it, but whoever knows its name reaches it.
+
+## A Mate opened to others (ticket 46)
+
+A person's own Mate is that person's alone, and a Mate of the family is everybody's: so it is until somebody says otherwise. Who may write to it says `lets`, in `/settings`: an object of `all` and of
+persons (`p3`), each `no`, `ask` (each message waits for a yes) or `write`; what is said for a person holds above `all`, and `null` for a person takes it back. Of a `common` Mate `ask` and `write` only, and the admin sets it. The admin
+and the person whose Mate it is need no leave (400 `what`). Everybody may open a Mate of their own, whatever the frame. What waited when it changes goes to the Mate where they may write now, and has a no where they may not any more.
+
+**A room.** Whoever writes to somebody else's Mate does it in a room of its own there. Its address is the Mate's with the writer's sign behind it, `@Tom/garten~p3`, and it is used wherever a Mate's address is: `talk`, `picture`, `message`, `halt`, `anew`, `pages`, `/m/@Tom/garten~p3/...`.
+For whom it is, these six; the person whose Mate it is, and the admin, `talk`, `picture` and `pages`, and the admin also `earlier` and `kind`; nobody anything else. Every other name and every other person: 404, in the same words.
+In a room lies what the Mate is, has learned and has made (its role, `.agents/`, `guidance/` without `person.md`, `work/`, and for the planner its tools), brought up to date before each run; not what its person and it said to each other, its history, its notes (`STATE.md`, `MASTERPLAN.md`,
+`TODOLIST.md`, `DECISIONS.md`), what it alone was told or what its person's Mates know. What the Mate changes in the room stays in the room. Files over 5 MB, and more than 50 MB or 3,000 files, do not come along; the Mate is told.
+Why a conversation of its own for each who writes: one that ran with the connections of the owner's account, or in a wider frame, holds what this person is not to be told, and a run that goes on with it, or reads it in the folder, can be talked into telling it. And what
+a run for somebody else could write into the Mate's own folder, the next run of its owner would read, with the owner's connections.
+
+| In `agents[]` | For whom | What |
+|---|---|---|
+| `lets`, `whole` | whose Mate it is, and the admin | as set. `{}` and false for the others |
+| `guests` | the same | the persons who have a room there: `["p3"]` |
+| `how` | the others | `write` or `ask`; also in a `common` Mate |
+| `of`, `whole` | for whom the room is | whose Mate it is; true: this person may read the Mate's whole conversation with `GET /api/agents/<Mate>/talk`, and write nothing into it |
+| `asked` | the others | how many of this person's messages wait there for a yes |
+
+The entry of a room has the room's address as `name` and what goes on in the room (`state`, `now`, `question`, `open`, `busy`); of the Mate itself only its `job`, its program and whether it is paused. `persons` has the one whose Mate it is, also for somebody who `sees` only its own.
+
+| Address | Who | Request | Answer |
+|---|---|---|---|
+| `POST .../message` to one that asks | the others | as ever | `{ok, id, asked: true}`: it waits, no run begins and nothing is counted. 429 `asked`: five of this person wait there already; 413 `large`: more than 10,000 letters, for somebody has to read it |
+| `POST /api/asked` | whose Mate it is; of a `common` one the admin | `{id, yes}`, with a yes also `always: true`: this person may write from now on, and all that waits of it goes | `{ok}`. With the yes it is as if the message had been written then: it has a new `id`, counts for its writer's day, and waits (`held`) where that is used up. 404 `asked`: there is none, or it is somebody else's to answer; 409 `busy` |
+| `POST /api/agents/<Mate>/give` | the admin | `{}`: one of the admin's own becomes the whole family's | `{ok, name}`, its new address. Its conversation, its history, its notes, what it alone was told and the rooms there are gone. 404: not one of the admin's own; 403 `keeper`: a concierge; 409 `taken`: the family has one of that name; 409 `busy`; 503 `running` |
+
+In `talk`: `asked`: `waits` or `no`, with `a` null. In a room everybody who reads it sees that, in a `common` Mate only whoever wrote it and the admin. The Mate never sees a message that got a no; the last ten of them stand there. In a room `by` is always there.
+A new Mate for the whole family: the admin tells the concierge so (`den-spawn <name> <program> "<job>" family`, which is refused to every other person's Mates).
+
+**What another person's Mate asks** (`den-send`, both doors open) is answered in such a room too, in that of the person whose Mate asks, also where the Mate is not open to that person. The answer goes back in the Mate's own name, and `/api/grapevine` shows both as from Mate to Mate.
+The person whose Mate was asked, and the admin, read it in the room (`guests`); whoever's Mate asked only when the Mate is open to them. What a Mate of the family asks has a room of the family's, `@Tom/garten~p0`, which is in `guests` as `p0`. Closed doors: no run begins for what waits there.
+Without a room, in the conversation itself: what the admin's Mates ask, since the admin reads and writes there anyway, and what a Mate of the family is asked.
+
+**In which frame a run in a room goes** (`NARROWER` in `den.py`, for every part of the frame below):
+
+| Part | Of the owner's and the writer's holds | So |
+|---|---|---|
+| `models` | what stands in both; where one of the two has every one, the other's. The Mate's own model if it is in it, else the first that is offered | nothing in both: no run, `state` says `frame` |
+| `internet` | true only when both have it | the room has a user of its own in the system, so it takes the internet from no other run and gets it from none |
+| `signin` | `box` only when both have `box` | nobody's own sign-in is lent, and the box's not to somebody who is to have its own: else no run |
+| `sees`, `doors`, `new` | `own`, `none`, `no` | from a room the Mate sees no other, writes to none, learns from none, makes none, and notes nothing for the others |
+| `messages` | the writer's | its messages, and the runs for them, count for its day alone |
+| `words` | both | the Mate is told the admin's words on the one and on the other |
+| `short`, `aloud` | the writer's | for that is who reads and hears it |
+| `play`, `play_each` | the writer's | they hold for whoever plays, whoever's Mate made the game. A page with a script that is made in a child's room counts as a game |
+| the connections of an account (mail, calendar, files) | never | they are in no frame: only the admin's Mates have them, in the admin's own conversation |
+
+A Mate of the family has one conversation, which everybody reads, and runs in the family's own frame (`p0`), as before: the admin sets it, and nobody's connections are in it. What the admin writes to somebody else's Mate stands in that person's own conversation, as before.
 
 ## What the Mates know
 
@@ -134,7 +188,7 @@ else's Mates; "" for the person's own word (and at `all` for what the box does n
 
 | Part | Values | Grown-up | Child |
 |---|---|---|---|
-| `models` | a list of `"<claude, vibe or opencode>:<model>"`; nothing behind the colon: the service's own choice; an empty list: every one | `[]` | `[]` |
+| `models` | a list of `"<claude, vibe, grok, antigravity or opencode>:<model>"`; nothing behind the colon: the service's own choice; an empty list: every one | `[]` | `[]` |
 | `internet` | true, false | true | false |
 | `signin` | `box` (the sign-in the box holds), `own` | `box` | `box` |
 | `sees` | `all`, `own` | `all` | `own` |
@@ -175,7 +229,7 @@ In a family all of these are the admin's, but for the first row and what is name
 | Address | Request | Answer |
 |---|---|---|
 | `GET /`, `/index.html`, `/icon.svg`, `/favicon.ico`, `/fonts/<file>` | | the page and its parts; everybody |
-| `GET /api/agents/<Mate>/talk` | | `{talk: [{id, q, a, ask, from, re, at, done, pics, shows}], sent, open, mate}`. `pics`: the pictures that came with the message, `shows`: those below `work/` that its answer names, each `{path, mark}`; left out where there is none. `mate.eyes`: can its model see a picture (true, false, null: not known) |
+| `GET /api/agents/<Mate>/talk` | | `{talk: [{id, q, a, ask, from, re, at, done, pics, shows}], sent, open, mate}`. `pics`: the pictures that came with the message, `shows`: those below `work/` that its answer names, each `{path, mark}`; left out where there is none, and one that the box cannot show (yet: until the run has ended a program may keep it to itself). `mate.eyes`: can its model see a picture (true, false, null: not known) |
 | `GET /api/agents/<Mate>/picture?path=` | | the picture itself, from `talk/pictures/` or `work/`; 404 for anything else. `mark` behind it (`&v=`) lets the browser keep it |
 | `GET /api/agents/<Mate>/files?path=` | | `{path, entries}` or `{path, text}`; `error`: `outside`, `not found` |
 | `GET /api/agents/<Mate>/pages`, `/skills` | | `{pages: [{file, folder, first, kind, url, title}]}`, `{skills, fields}` |
@@ -190,7 +244,8 @@ In a family all of these are the admin's, but for the first row and what is name
 | `GET /api/report` | | `{text}` |
 | `POST /api/settings` | any of `daily_cap_usd`, `language`, `look`, `aloud` (new answers are read out; a family has it in each frame), `refresh_tokens`, `opencode_websearch`, `claude_model`, `vibe_model`, `opencode_model` | the settings |
 | `POST /api/keys`, `/api/update`, `/api/test/<program>` | `{<key's name>: value}`, `{}`, `{}` | `{ok}`; what came of it stands in the state |
-| `GET /api/login/<program>`; `POST` there, and `/input`, `/stop` | `{mode, provider}`; `{text}` or `{key}`; `{}` | `{screen, urls, alive, code}`; `{ok}`. `<program>`: also `tailscale`, with `{hostname}` |
+| `GET /api/login/<program>`; `POST` there, and `/input`, `/stop` | `{mode}`; `{text}` or `{key}`; `{}` | `{screen, urls, alive, code}`; `{ok}`. `<program>`: also `tailscale`, with `{hostname}` |
+| `POST /api/login/opencode/part` | `{id}` of `opencode.before` | `{ok}`: a connection of an earlier version is taken away |
 | `POST /api/network/tailscale/https`, `/off` | `{}` | `{ok}` |
 | `GET /design/<file>` | | the mockups; not in the image |
 

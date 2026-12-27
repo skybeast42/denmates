@@ -5,12 +5,13 @@
 The box's server runs as the user den and cannot start a program as somebody else. It asks the keeper, which can do
 eight things and nothing else:
   way      say how a run is kept to its Mate's folder on this computer ("" when no way holds: then no run starts)
-  person   make a person's user, p0 to p99, with its home, its folder in DENMATES and the one for its Mates' door
+  person   make a person's user, p0 to p99, with its home, its folder in DENMATES and the one for its Mates' door; and one more for
+           each two persons of whom one lets the other write to a Mate (ticket 46): p1p3, for what the Mates of p1 do for p3
   move     give a Mate that lies right in DENMATES, or the archive there, to a person
   net      let that user reach the internet, or only this computer itself
   run      start one of the PROGRAMS as that user in the folder of one of its Mates, and end it with everything it started
   pass     lay a renewed sign-in into that user's home while such a run goes
-  forget   take away the conversations that Claude Code keeps there of a Mate that was deleted
+  forget   take away the conversations that Claude Code and Grok keep there of a Mate that was deleted
   renew    get the newest version of Denmates, or let the box start again with it (server/renew.py; ticket 40)
 usage: python3 -I keeper.py <DENMATES in the box>          (image/entrypoint.sh starts it)
 
@@ -23,25 +24,29 @@ is written HERE, for that user alone, and only while no family is recorded in DE
 known side by side. What such a run is kept from is the box's own home, with every sign-in, key and setting: that holds by its
 user alone. Where a way holds too, it writes in its own Mate's folder only, and reads the other Mates' as before.
 """
-import ctypes, fcntl, json, os, pwd, re, select, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time
+import ctypes, fcntl, json, os, pwd, re, select, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time, urllib.parse
 
 SOCKET = "/run/den/keeper.sock"
 DOOR = "/run/den/door"   # in it a folder for each person, where the server lays the door for that person's Mates (server/den.py)
 FIRST_UID = 52000        # the user p7 has the number 52007: far from those a computer gives its people
 OWNER = "/home/den"      # the home of the box's own user; of it a person's run reaches the programs only
 HOMES = f"{OWNER}/.homes"      # the persons' homes: in the box's volume, so that an update leaves them (entrypoint.sh keeps them theirs)
-PROGRAMS = {"claude": f"{OWNER}/.local/bin/claude", "vibe": f"{OWNER}/.local/bin/vibe", "opencode": f"{OWNER}/.opencode/bin/opencode"}
+PROGRAMS = {"claude": f"{OWNER}/.local/bin/claude", "vibe": f"{OWNER}/.local/bin/vibe", "grok": f"{OWNER}/.local/bin/grok",
+            "antigravity": f"{OWNER}/.local/bin/agy", "opencode": f"{OWNER}/.opencode/bin/opencode"}
 READS = ["/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/opt", "/proc", "/sys",
          os.path.dirname(os.path.dirname(os.path.abspath(__file__))),      # the box's own code and commands
-         *(f"{OWNER}/{p}" for p in (".local/bin", ".local/share/claude", ".local/share/uv", ".opencode/bin"))]
+         *(f"{OWNER}/{p}" for p in (".local/bin", ".local/share/claude", ".local/share/uv", ".local/share/den-programs", ".opencode/bin"))]
 DEVICES = [f"/dev/{d}" for d in ("null", "zero", "full", "random", "urandom", "tty", "ptmx", "pts")]
 SHARED = ("_household", "_shared")    # what Mates know together, in DENMATES the whole family's, in a person's folder that person's Mates': a run may read both
 MATE = r"[a-z][a-z0-9]{1,30}"
 HERE, ONE = ".", "p1"    # DENMATES itself as a place, and the one user whose place it can be
+ROOMS = "_rooms"         # in DENMATES: the rooms of the Mates that somebody opened to others, a folder for each two persons (server/den.py)
+WHO = r"p(0|[1-9][0-9]?)(?:p(0|[1-9][0-9]?))?"
 RECORD = "_family/persons.json"      # in DENMATES: a family lives here
 ARCHIVE = "_archive"
 # The only files the server may lay down for a run: those a program reads its sign-in from.
-SIGN_IN = {"claude": (".claude/.credentials.json", ".claude.json"), "vibe": (".vibe/oidc_tokens.json", ".vibe/auth_mechanism.json"), "opencode": (".den-connection.json",)}
+SIGN_IN = {"claude": (".claude/.credentials.json", ".claude.json"), "vibe": (".vibe/oidc_tokens.json", ".vibe/auth_mechanism.json"), "grok": (".grok/auth.json",),
+           "antigravity": tuple(f".gemini/antigravity-cli/antigravity-oauth-token{x}" for x in ("", "-unified", "-unified-session")), "opencode": (".den-connection.json",)}
 CONNECTION, KEPT_BY = SIGN_IN["opencode"][0], ".local/share/opencode/opencode.db"     # OpenCode takes a connection by a command of its own, and keeps it in this file (connect)
 GRACE = 6                # seconds a run's programs get to end by themselves
 ROOT, DEN = "", None     # DENMATES; the box's own user
@@ -68,9 +73,15 @@ def value(req, key, pattern):
     return v
 
 
+def number(who):
+    """The number of a person's user. That of two persons lies above those of one, and above the strangers that `look` tries with."""
+    one, guest = re.fullmatch(WHO, who).groups()
+    return FIRST_UID + int(one) + (100 * (int(guest) + 2) if guest else 0)
+
+
 def user(req):
-    who = value(req, "who", r"p(0|[1-9][0-9]?)")
-    uid = FIRST_UID + int(who[1:])
+    who = value(req, "who", WHO)
+    uid = number(who)
     if uid == DEN.pw_uid:
         raise Refused(f"{who} would be the box's own user")
     return who, uid
@@ -83,6 +94,8 @@ def place(req):
         if req.get("who") != ONE or os.path.lexists(f"{ROOT}/{RECORD}"):
             raise Refused("that place is the one of a person who lives here alone")
         return HERE
+    if re.fullmatch(WHO, str(req.get("who")))[2]:     # two persons have the one folder that is named after them
+        return value(req, "place", f"{ROOMS}/{req['who']}")
     return value(req, "place", r"@[^\W_]([\w -]{0,38}\w)?")
 
 
@@ -291,7 +304,7 @@ def ask_person(req):
     who reads the answers, and to whom DENMATES belongs on the computer: so the person there can open and delete all."""
     (who, uid), name, home = user(req), place(req), f"{HOMES}/{req['who']}"
     if PLACES and (name == HERE) != (HERE in PLACES.values()):       # one person becomes a family, or that step was taken back
-        if any(anyone(FIRST_UID + int(w[1:])) for w in PLACES):
+        if any(anyone(number(w)) for w in PLACES):
             raise Refused("a run is still going")
         PLACES.clear()
     if PLACES.get(who, name) != name or any(w != who and n.casefold() == name.casefold() for w, n in PLACES.items()):
@@ -308,6 +321,8 @@ def ask_person(req):
     folder(HOMES, 0, 0o711)
     folder(home, uid, 0o2770)
     folder(f"{home}/tmp", uid, 0o2770)
+    if name.startswith(ROOMS + "/"):
+        folder(f"{ROOT}/{ROOMS}", DEN.pw_uid, 0o711, FOUND["rights"])      # each finds the way to its own there, and no list of them
     if name != HERE:                 # DENMATES itself stays the box's own
         folder(f"{ROOT}/{name}", uid, 0o2770, FOUND["rights"])
     if who not in PLACES:            # the first time since the box started: its temporary files begin empty, as /tmp does
@@ -351,7 +366,7 @@ def ask_move(req):
         raise Refused("there is no such Mate, or the person has one of that name")
     if FOUND["rights"]:
         hand_over(f"{ROOT}/{mate}", uid)
-        hand_over(f"{ROOT}/{mate}", uid, FIRST_UID + int(ONE[1:]))      # it ran while one person lived here alone
+        hand_over(f"{ROOT}/{mate}", uid, number(ONE))      # it ran while one person lived here alone, or was the admin's until now
     os.rename(f"{ROOT}/{mate}", f"{ROOT}/{name}/{mate}")
     if FOUND["rights"]:              # the server writes there before the Mate's first run has ended: its first message
         forked(put_right, uid, f"{ROOT}/{name}/{mate}")
@@ -513,7 +528,7 @@ def lay(home, files):
 
 
 def connect(home, path, env):
-    """OpenCode takes what it is connected to (ChatGPT, Copilot) from its own database only, and a command of its own lays it
+    """OpenCode takes what it is connected to (its own account, or what was connected there before) from its own database only, and a command of its own lays it
     there. The file it is read from goes at once; the database is cleared of it when the run has ended (take_back)."""
     f = os.path.join(home, CONNECTION)
     try:
@@ -642,14 +657,17 @@ def ask_pass(req):
 
 def ask_forget(req):
     """Claude Code keeps each conversation in a folder named after the one it ran in, every sign that is no letter and no digit
-    turned into "-". Of a Mate that was deleted this one folder goes, as the person's user, by whom it was made."""
+    turned into "-"; Grok does so too, with that name as an address writes it (%2F). Of a Mate that was deleted these folders go, as
+    the person's user, by whom they were made."""
     (who, uid, name), mate = known(req), value(req, "mate", MATE)
-    at = f"{HOMES}/{who}/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", f"{ROOT}/{lies(name, mate)}")
+    ran = f"{ROOT}/{lies(name, mate)}"
+    at = [f"{HOMES}/{who}/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", ran), f"{HOMES}/{who}/.grok/sessions/" + urllib.parse.quote(ran, safe="")]
 
     def work():
         as_user(uid, uid)
-        shutil.rmtree(at, ignore_errors=True)     # it goes through no link, and not when `at` is one
-        return os.path.isdir(at)
+        for folder in at:
+            shutil.rmtree(folder, ignore_errors=True)     # it goes through no link, and not when it is one
+        return any(map(os.path.isdir, at))
     if forked(work):
         raise Refused("the conversations could not all be removed")
     return {}

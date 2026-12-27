@@ -154,7 +154,7 @@ asks that FoodData Central be named as the source. Read at https://fdc.nal.usda.
 
 ## 2. Fetched by the box at its first start, not in the image
 
-The image holds none of the three AI programs. At its first start the box runs each maker's own installer,
+The image holds none of the five AI programs. At its first start the box runs each maker's own installer,
 which fetches the program from the maker onto the person's computer, into the box's own storage. Each is
 used under its maker's terms. Each brings parts of others in turn, under their own licences.
 
@@ -163,10 +163,12 @@ used under its maker's terms. Each brings parts of others in turn, under their o
 | Claude Code (Anthropic) | `https://claude.ai/install.sh`, from `downloads.claude.ai` | "© Anthropic PBC. All rights reserved. Use is subject to Anthropic's Commercial Terms of Service." Its page adds: the Commercial Terms of Service "for Team, Enterprise, and Claude API users", the Consumer Terms of Service "for Free, Pro, Max, and Ultra users" | https://github.com/anthropics/claude-code/blob/main/LICENSE.md and https://code.claude.com/docs/en/legal-and-compliance |
 | OpenCode | `https://opencode.ai/v2/install`, from `registry.npmjs.org` | MIT. "Copyright (c) 2025 opencode" | https://github.com/anomalyco/opencode/blob/dev/LICENSE; the npm package `@opencode/cli` names MIT too |
 | Vibe (Mistral AI) | `https://mistral.ai/vibe/install.sh` | Apache-2.0. "Copyright 2025 Mistral AI" | https://github.com/mistralai/mistral-vibe/blob/main/LICENSE; `mistral-vibe` on pypi.org names Apache-2.0 too |
+| Grok (xAI) | `https://x.ai/cli/install.sh` | the source: Apache-2.0. Its use: xAI's terms of service | https://github.com/xai-org/grok-build; https://x.ai/legal |
+| Antigravity (Google) | the box itself, from `storage.googleapis.com`, held against the maker's checksum: its installer takes no version | no licence found on its pages. Its use: the Antigravity terms | https://antigravity.google/terms |
 | uv (Astral), with a Python and the Python packages of Vibe | Vibe's installer fetches uv where it is missing, and uv fetches the rest | uv: MIT ("Copyright (c) 2025-2026 Astral Software Inc.", "Copyright (c) 2026 OpenAI") or Apache-2.0 | https://github.com/astral-sh/uv, the files `LICENSE-MIT` and `LICENSE-APACHE` |
 
 The box takes the versions named in `image/programs.txt`. Once a day it asks each maker for the newest version
-(`downloads.claude.ai`, `opencode.ai`, `pypi.org`) and fetches it with the same installer.
+(`downloads.claude.ai`, `opencode.ai`, `pypi.org`, `x.ai`, and Google's address for Antigravity) and fetches it the same way.
 
 ## 3. Asked by the box while it runs
 

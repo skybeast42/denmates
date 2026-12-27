@@ -4,6 +4,31 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.8.0 (2026-12-27)
+
+A Mate of your own, opened to others in the family.
+
+- For each of your Mates you say who may write to it: only you, as before; anybody who asks you first; or anybody. For the whole family or for single persons.
+- Who asks first waits for your yes: you see the message on the page and say yes, no, or "from now on always". Nothing runs and nothing is counted before that.
+- Each who writes has a conversation of its own there. The Mate brings along what it is, has learned and has made, and not what you and it said to each other, its notes, or your mail, calendar and files. You can read these conversations.
+- In them the Mate may do no more than what both of you may: no internet for a child that has none.
+- What others change stays in their copy. What you make together belongs into a Mate of the family.
+- The same holds when the Mate of another person asks yours something.
+- You can have a new Mate made for the whole family, or give one of your own to it. Your conversation with it and its notes are deleted first.
+
+Two more AI services: Grok and Antigravity.
+
+- Sign in with a Grok subscription or a Google account under Settings, as with Claude and Mistral. The box fetches both programs at its first start and keeps them up to date, as the others.
+- Your Mates run on them as on the others, and in a family you choose the models for each person in the same list.
+- Settings says once, for all AI services, what their makers may do with what you write, and where you switch that off.
+- OpenCode has one sign-in now, the one to its own account. ChatGPT and GitHub Copilot are no longer offered there. What you connected before goes on working until you disconnect it on OpenCode's card.
+
+Pictures in the chat are larger.
+
+- One picture alone stands there in its own form, no longer small and narrow. Several stand side by side as tiles. Each still opens large.
+- A picture that a Mate has just made no longer stays empty until you load the page again.
+- On Grok a Mate can paint pictures.
+
 ## 0.7.0 (2026-12-27)
 
 Your Mates no longer get at your sign-ins and keys, also when you use Denmates alone.

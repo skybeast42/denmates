@@ -1,20 +1,26 @@
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 """Try how a newer version of an AI program comes into the box (server/programs.py, server/trial.py, run_update in server/den.py),
 without a box, without a network and without a real program. The makers are pretend ones: a stand-in for curl hands out what
-their addresses would, installers that take a version the way the real ones do, and one small program under the three names,
+their addresses would, installers that take a version the way the real ones do, and one small program under the five names,
 which speaks with the trial's pretend service as the real ones speak with theirs, and prints what they print.
 A good version is taken; a bad one is held and said, and a still newer one tried; a refusal, no network or a trial that does not
 work here leaves everything as it was and holds nothing; the trial sees nothing of the person; a stop at any moment leaves a
 program that works; no Mate is interrupted.
 usage: python3 tests/check_programs.py <apps/den folder> <empty scratch folder>
 """
-import contextlib, json, os, signal, subprocess, sys, threading, time
+import contextlib, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tarfile, threading, time
 from pathlib import Path
 
 app, scratch = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 home, maker, conf = scratch / "home", scratch / "maker", scratch / "conf"
 for d in (home, maker / "bin", conf, scratch / "beasts", scratch / "tmp"):
     d.mkdir(parents=True, exist_ok=True)
+# a copy of the box's files, for the list of versions names the checksums of Antigravity's real files, and here come pretend ones
+for d in ("server", "image", "bin", "template", "beasts"):
+    shutil.copytree(app / d, scratch / "app" / d, symlinks=True)
+for f in ("VERSION", "NEWS.json", "CHANGELOG.md"):
+    shutil.copy(app / f, scratch / "app" / f)
+app = scratch / "app"
 for k in [k for k in os.environ if k.startswith("DEN_") or k.endswith("_API_KEY")]:
     del os.environ[k]
 os.environ.update(HOME=str(home), DEN_CONF=str(conf), DEN_BEASTS=str(scratch / "beasts"), DEN_APP=str(app), TMPDIR=str(scratch / "tmp"),
@@ -42,10 +48,10 @@ after = lambda *n: next((a[i + 1] for i, x in enumerate(a[:-1]) if x in n), "")
 if a == ["--version"]:
     if KIND == "dead":
         sys.exit("cannot start")
-    print({"claude": f"{VERSION} (Claude Code)", "vibe": f"vibe {VERSION}", "opencode": f"opencode v{VERSION}"}[NAME]); sys.exit()
+    print({"claude": f"{VERSION} (Claude Code)", "vibe": f"vibe {VERSION}", "grok": f"grok {VERSION} (d45bc0d81417)", "antigravity": VERSION, "opencode": f"opencode v{VERSION}"}[NAME]); sys.exit()
 if a[:2] == ["run", "--help"]:
     print("--session --model --format --auto"); sys.exit()
-if NAME == "opencode" and a[:1] != ["run"] or NAME != "opencode" and "-p" not in a:
+if {"opencode": a[:1] != ["run"], "antigravity": "--input-format" not in a}.get(NAME, "-p" not in a):
     sys.exit()
 with open("@SEEN@", "a") as f:
     f.write(json.dumps({"name": NAME, "version": VERSION, "home": sorted(p.name for p in home.iterdir()), "at": str(home),
@@ -54,11 +60,15 @@ if KIND == "slow" and Path("@SEEN@.wait").exists():
     time.sleep(120)
 if KIND == "option":
     sys.exit("error: unknown option " + a[1])
-task, sid = sys.stdin.read(), after("--resume", "-s")
+task, sid = sys.stdin.read(), after("--resume", "-s", "-r", "--conversation")
+if NAME == "antigravity":
+    task = json.loads(task)["message"]["content"]
 if KIND == "forgets":
     sid = ""
 kept = home / "talks" / f"{sid}.json"
 talk = json.loads(kept.read_text()) if sid else []
+if KIND != "rules" and NAME != "vibe" and not talk and Path("AGENTS.md").exists():   # the rules of the folder it runs in; Vibe reads them only in a folder it trusts
+    talk.append({"role": "user", "content": Path("AGENTS.md").read_text()})
 sid = sid or "s" + uuid.uuid4().hex[:12]
 talk.append({"role": "user", "content": task})
 if NAME == "claude":
@@ -67,6 +77,12 @@ if NAME == "claude":
 elif NAME == "vibe":
     c = tomllib.loads((home / ".vibe/config.toml").read_text())
     url, model = c["providers"][0]["api_base"] + "/chat/completions", after("--model") or c["active_model"]
+elif NAME == "grok":
+    c = tomllib.loads((home / ".grok/config.toml").read_text())["model"][after("-m")]
+    url, model = c["base_url"] + "/chat/completions", c["model"]
+elif NAME == "antigravity":
+    assert json.loads((home / ".gemini/antigravity-cli/settings.json").read_text())["modelProvider"] == "gemini"
+    url, model = os.environ["GOOGLE_GEMINI_BASE_URL"] + "/v1beta/models/pretend", ""
 else:
     who, model = after("-m").split("/")
     url = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])["providers"][who]["settings"]["baseURL"] + "/chat/completions"
@@ -74,7 +90,27 @@ form = {"type": "object", "properties": {"command": {"type": "string"}, "why": {
 tools = [{"name": "Look", "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}}}, {"name": "Shell", "input_schema": form}] if NAME == "claude" else \
     [{"type": "function", "function": {"name": "shell", "parameters": form}}]
 events, usage = [], {}
+def google(turn):   # one question to a service that speaks as Google's
+    many = turn % 2 == 0
+    body = {"contents": [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]} for m in talk],
+            "tools": [{"functionDeclarations": [{"name": "run_command", "parameters": {"type": "OBJECT", "properties": {"CommandLine": {"type": "STRING"}, "why": {"type": "STRING"}}, "required": ["CommandLine", "why"]}}]}]}
+    req = urllib.request.Request(url + (":streamGenerateContent?alt=sse" if many else ":generateContent"), json.dumps(body).encode(), {"Content-Type": "application/json"})
+    said = urllib.request.urlopen(req, timeout=20).read().decode()
+    x = json.loads(said[6:] if many else said)     # a second line, as others end with, would break it here as it breaks the real one
+    part, u = x["candidates"][0]["content"]["parts"][0], x["usageMetadata"]
+    args = (part.get("functionCall") or {}).get("args")
+    return {"prompt_tokens": u["promptTokenCount"], "completion_tokens": u["candidatesTokenCount"]}, args and dict(args, command=args["CommandLine"]), part.get("text", "")
 for turn in range(4):
+    if NAME == "antigravity":
+        usage, call, text = google(turn)
+        if not call:
+            talk.append({"role": "assistant", "content": text})
+            break
+        assert call["why"], "a value the tool asks for is missing"
+        if KIND != "asks":
+            subprocess.run(call["command"], shell=True)
+        talk += [{"role": "assistant", "content": "a tool"}, {"role": "tool", "content": "done"}]
+        continue
     req = urllib.request.Request(url, json.dumps({"model": model, "messages": talk, "tools": tools, "stream": turn % 2 == 0}).encode(), {"Content-Type": "application/json"})
     said = urllib.request.urlopen(req, timeout=20).read().decode()
     rows = [json.loads(x[6:]) for x in said.splitlines() if x.startswith("data: {")] or [json.loads(said)]
@@ -105,6 +141,13 @@ elif NAME == "vibe":
     Path(after("--output-dir"), "session.json" if new else "export.json").write_text(json.dumps({"session_id": sid, "cost_usd": 0.01, "steps": 1,
         "usage": {"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"]}, "config": {}}))
     print(text)
+elif NAME == "grok":
+    print(json.dumps({"type": "text", "data": text}))
+    print(json.dumps({"type": "usage", "usage": {"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"]}}))
+    print(json.dumps({"type": "over" if new else "end", "stopReason": "end_turn", "sessionId": sid, "num_turns": 1, "modelUsage": {model: {}}}))
+elif NAME == "antigravity":
+    print(json.dumps({"event": "step_update", "step_update": {"step_type": "agent_response", "state": "DONE", "usage": {"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"]}}}))
+    print(json.dumps({"event": "outcome" if new else "result", "result": {"conversation_id": sid, "status": "SUCCESS", "response": text}}))
 else:
     print(json.dumps({"type": "text", "sessionID": sid, "part": {"text": text}}))
     print(json.dumps({"type": "step-done" if new else "step_finish", "sessionID": sid, "part": {"cost": 0.01, "tokens": {"input": usage["prompt_tokens"], "output": 10}}}))
@@ -119,6 +162,7 @@ MAKE = f'''make() {{   # <name> <version> <file>: what this version is like stan
 '''
 (maker / "claude.sh").write_text(MAKE + 'make claude "$1" "$HOME/.local/share/claude/versions/$1"; mkdir -p "$HOME/.local/bin"; ln -sfn "$HOME/.local/share/claude/versions/$1" "$HOME/.local/bin/claude"\n')
 (maker / "opencode.sh").write_text(MAKE + '[ "$1" = --version ] && [ "$3" = --no-modify-path ] || exit 2\nmake opencode "$2" "$HOME/.opencode/bin/opencode"\n')
+(maker / "grok.sh").write_text(MAKE + '[ $# = 1 ] || exit 2\nmake grok "$1" "$HOME/.grok/bin/grok"\n')
 (maker / "vibe.sh").write_text(MAKE + 'v=$(sed "s/mistral-vibe==//" "$UV_CONSTRAINT"); e="$UV_TOOL_DIR/mistral-vibe/bin"; make vibe "$v" "$e/vibe"; cp "$e/vibe" "$e/vibe-acp"\n'
                              'mkdir -p "$UV_TOOL_BIN_DIR"; for n in vibe vibe-acp; do ln -sfn "$e/$n" "$UV_TOOL_BIN_DIR/$n"; done\n')
 (maker / "bin" / "curl").write_text(f'''#!/bin/bash
@@ -126,20 +170,42 @@ MAKE = f'''make() {{   # <name> <version> <file>: what this version is like stan
 case "${{@: -1}}" in
   https://claude.ai/install.sh) f=claude.sh ;; https://mistral.ai/vibe/install.sh) f=vibe.sh ;; https://opencode.ai/v2/install) f=opencode.sh ;;
   https://downloads.claude.ai/claude-code-releases/latest) f=claude.new ;; https://pypi.org/pypi/mistral-vibe/json) f=vibe.new ;;
-  https://opencode.ai/update/api/latest/cli/npm) f=opencode.new ;; *) exit 22 ;;
+  https://opencode.ai/update/api/latest/cli/npm) f=opencode.new ;; https://x.ai/cli/install.sh) f=grok.sh ;; https://x.ai/cli/stable) f=grok.new ;;
+  https://antigravity-cli-auto-updater-*/manifests/linux_*.json) f=antigravity.new ;;
+  https://storage.googleapis.com/antigravity-public/antigravity-cli/*)   # the file itself, by its version: refused, or cut off in the middle, as the installers above do it
+    v="${{@: -1}}"; v="${{v#*antigravity-cli/}}"; v="${{v%%-*}}"; f="agy-$v.tar.gz"; kind="$(cat "{maker}/antigravity-$v" 2>/dev/null)"
+    [ "$kind" != refused ] || exit 22
+    [ "$kind" != half ] || [ ! -e "{SEEN}.wait" ] || {{ head -c 400 "{maker}/$f"; echo here > "{scratch}/half"; sleep 120; }} ;;
+  *) exit 22 ;;
 esac
 cat "{maker}/$f"
 ''')
 (maker / "bin" / "curl").chmod(0o755)
 
-ALL, KNOWN = ("claude", "vibe", "opencode"), programs.listed()
+ALL = ("opencode", "claude", "vibe", "grok", "antigravity")
+LISTED = programs.listed()
+KNOWN = {h: LISTED[h] for h in ALL}
 up = lambda v, n: ".".join([*v.split(".")[:2], str(int(v.split(".")[2]) + n)])   # n versions further on
+
+
+def pack(v, kind="good"):
+    """Antigravity's file of this version, as its maker has it: (address, checksum)."""
+    text = (maker / "program.py").read_text().replace("@NAME@", "antigravity").replace("@VERSION@", v).replace("@KIND@", kind).encode()
+    with tarfile.open(maker / f"agy-{v}.tar.gz", "w:gz") as t:
+        about = tarfile.TarInfo("antigravity")
+        about.size, about.mode = len(text), 0o755
+        t.addfile(about, io.BytesIO(text))
+    return programs.PARCEL.format(v, 1), hashlib.sha512((maker / f"agy-{v}.tar.gz").read_bytes()).hexdigest()
 
 
 def release(h, v, kind="good"):
     """The maker brings out a version."""
     (maker / f"{h}-{v}").write_text(kind)
-    (maker / f"{h}.new").write_text(v if h == "claude" else json.dumps({"info": {"version": v}} if h == "vibe" else {"version": v}))
+    if h == "antigravity":
+        url, sum_ = pack(v, kind)
+        (maker / "antigravity.new").write_text(json.dumps({"version": v, "url": url, "sha512": sum_}))
+        return
+    (maker / f"{h}.new").write_text(v if h in ("claude", "grok") else json.dumps({"info": {"version": v}} if h == "vibe" else {"version": v}))
 
 
 def do(*what, wait=True):
@@ -155,9 +221,11 @@ def runs(h):
 seen = lambda: [json.loads(x) for x in SEEN.read_text().splitlines()] if SEEN.exists() else []
 state = lambda: json.loads((conf / "programs.json").read_text()) if (conf / "programs.json").exists() else {"held": {}, "tried": {}}
 
+programs.LIST.write_text("".join(f"antigravity {KNOWN['antigravity']} 1 {(sum_ := pack(KNOWN['antigravity'])[1])} {sum_}\n" if ln.startswith("antigravity ") else ln for ln in programs.LIST.read_text().splitlines(True)))
+
 # ---------- 1. the first start ----------
 print("\n1. the first start installs the versions of the list")
-ok(sorted(KNOWN) == sorted(ALL), "the list names a version of each of the three programs", KNOWN)
+ok(sorted(LISTED) == sorted(den.HARNESSES) and programs.WANTED == list(ALL), "the list names a version of each of the five programs, a new box is to have all of them, and OpenCode comes first: a new box answers on its free model", (LISTED, programs.WANTED))
 for h in ALL:
     release(h, up(KNOWN[h], 5))   # newer ones are out
 (maker / "offline").touch()
@@ -182,9 +250,9 @@ os.environ.update(den.read_keys())   # as the server hands its programs the keys
 out = do("fetch")
 for k in den.KEY_NAMES:
     os.environ.pop(k, None)
-ok(state()["tried"] == {h: up(KNOWN[h], 5) for h in ALL} and {h: runs(h) for h in ALL} == KNOWN, "the three newer versions are laid beside and passed; the old ones still run", out)
+ok(state()["tried"] == {h: up(KNOWN[h], 5) for h in ALL} and {h: runs(h) for h in ALL} == KNOWN, "the five newer versions are laid beside and passed; the old ones still run", out)
 new = [x for x in seen() if x["version"] == up(KNOWN[x["name"]], 5)]
-ok(len(new) == 6 and [("-s" in x["args"] or "--resume" in x["args"]) for x in new] == [False, True] * 3, "each did two runs, the second in the conversation of the first")
+ok(len(new) == 10 and [bool({"-s", "--resume", "-r", "--conversation"} & set(x["args"])) for x in new] == [False, True] * 5, "each did two runs, the second in the conversation of the first")
 ok(not any("of-the-person" in v for x in seen() for v in x["env"].values()) and not any(x["at"].startswith(str(home)) or ".claude" in x["home"] for x in seen()),
    "in a trial there is no key and no sign-in of the person, and another home")
 ok(all(x["env"][k] == "http://127.0.0.1:9" for x in seen() for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY")), "and no way to a service that would count it")
@@ -210,6 +278,12 @@ for kind, said in (("words", "the first run"), ("option", "unknown option"), ("a
     held = state()["held"]
     ok({h: runs(h) for h in ALL} == base and state()["tried"] == {} and {h: held.get(h, {}).get("version") for h in ALL} == {h: up(base[h], 1) for h in ALL}
        and all(said in x["why"] for x in held.values()), f"held, and the version before runs on: {kind} ({held.get('claude', {}).get('why', '')[:70]})", out)
+READS = [h for h in ALL if h != "vibe"]
+for h in READS:
+    release(h, up(base[h], 1), "rules")
+out = do("fetch", "--again")
+ok(all(runs(h) == base[h] and "did not read the Mate's rules" in state()["held"][h]["why"] for h in READS),
+   "held too: one that leaves out the rules of the Mate it runs for", out)
 ok("update failed" not in out and all(programs.there(h) == [base[h]] for h in ALL), "that is no failed update, and the held version takes no room")
 SEEN.unlink()
 out = do("fetch")
@@ -250,6 +324,12 @@ out = do("fetch")
 ok("unclear" in out and "claude: update failed" in out and state()["held"] == {} and runs("claude") == base["claude"], "so in the whole: not held, said as a failed update, tried again", out)
 place.write_text(good)
 del os.environ["DEN_HARNESSES"]
+
+programs.LIST.write_text(re.sub(r"(?m)^(antigravity \S+ \S+) \S+ \S+$", r"\1 " + "0" * 128 + " " + "0" * 128, was := programs.LIST.read_text()))
+programs.remove("antigravity", KNOWN["antigravity"])
+ok(programs.lay("antigravity", KNOWN["antigravity"]) == ("away", "what came is not what its maker names: the checksum is another one") and KNOWN["antigravity"] not in programs.there("antigravity"),
+   "a file of Antigravity with another checksum than the list names is not taken")
+programs.LIST.write_text(was)
 
 # ---------- 5. stopped in the middle ----------
 print("\n5. the box is stopped in the middle")
@@ -396,7 +476,7 @@ t = threading.Thread(target=den.run_update)
 t.start()
 while len([w for w in waits if state()["tried"]]) < 5 and t.is_alive():
     sleep(0.05)
-ok(len(state()["tried"]) == 3 and {h: runs(h) for h in ALL} == base and den.UPDATE["looking"] and not den.UPDATE["running"] and not den.HOLD.is_set(),
+ok(len(state()["tried"]) == 5 and {h: runs(h) for h in ALL} == base and den.UPDATE["looking"] and not den.UPDATE["running"] and not den.HOLD.is_set(),
    "while a Mate works, newer versions are fetched and tried and none is put in place; other Mates may begin", (state(), waits[-3:]))
 den.run_update()
 ok(t.is_alive(), "a second click changes nothing")

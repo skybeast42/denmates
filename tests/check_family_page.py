@@ -3,7 +3,8 @@
 free port of this computer, and a pretend keeper as in check_persons.py (it makes and moves folders and starts nothing).
 A box with one person becomes a family by the page; a second browser, which knows nothing, is a child's device: a wrong
 PIN, the right one, a message to its own Mate, everything else refused, also by hand past the page; the admin reads along
-and changes the frame; a link to a Mate's page asks who one is and then leads there; signed out.
+and changes the frame; a link to a Mate's page asks who one is and then leads there; signed out. Then he opens a Mate of his own to the
+others: she asks, he says yes, she reads the answer and nothing of his; and he gives one to the whole family (ticket 46).
 Each device is a browser of its own (a profile in the scratch folder). It opens the page as anybody would, and a script that
 the pretend box adds at the end of the page presses what a person presses and says what it saw. tests/page_stub.py
 --family=... has the exercise of every control, in both looks and all languages; this one holds the page against the server.
@@ -49,7 +50,7 @@ def keeper(req, fds=()):
         return {"way": "landlock", "why": "", "rights": True}, Conn(), None
     if req["do"] == "person":
         with contextlib.suppress(FileExistsError):
-            os.mkdir(beasts / req["place"])
+            os.makedirs(beasts / req["place"])
     elif req["do"] == "move":
         time.sleep(0.4)   # the page waits meanwhile
         os.rename(beasts / req["mate"], beasts / req["place"] / req["mate"])
@@ -123,6 +124,22 @@ DRIVE = r"""<script>
       $("#fk-new").value = "Der Hund heißt Bello."; $("#fk-add").requestSubmit(); await until(function () { return KNOWN.entries.some(function (e) { return e.text === "Der Hund heißt Bello."; }); }, "a note of his is kept");
       go("familie", null, true); await wait(300); press('#v-familie [data-person="p2"]', "Mia"); await wait(100); press('#v-familie [data-act="fampin"]', "a new PIN"); await wait(100); $("#np-pin").value = "1357"; $("form.dlg-box").requestSubmit(); await until(function () { return !$(".dlg") && $("#fv-say") && $("#fv-say").textContent === t("fm_newpin_done"); }, "a new PIN for Mia"); await fetch("/drive-ready", {method: "POST"}); },
     out: async function () { await until(function () { return whoAt; }, "the new PIN has signed her device out"); say(!S && LOOK === "c", "the doors, in the look this device had"); await signIn("p2", "1357"); await until(function () { return S && S.me && S.me.who === "p2"; }, "the new one opens"); await signOut(); await until(function () { return whoAt && !S; }, "she signs out"); say(await status("GET", "/api/state") === 401, "and the box knows it"); },
+    opens: async function () {
+      await until(function () { return S && S.me && S.me.admin; }, "his device again"); go("tuer", "@Paul/garten", true); await wait(200); var b = function (v) { return $('#v-tuer [data-mset="lets"][data-v="' + v + '"]'); };
+      say(b("no") && b("no").getAttribute("aria-pressed") === "true" && $("#v-tuer").textContent.indexOf(t("op_tells", {name: "Garten"})) < 0, "his Mate is his alone"); press(b("ask"), "asks me each time");
+      await until(function () { return S.agents.filter(function (a) { return a.name === "@Paul/garten"; })[0].lets.all === "ask" && b("ask").getAttribute("aria-pressed") === "true"; }, "now the others may ask"); say($("#v-tuer").textContent.indexOf(t("op_tells", {name: "Garten"})) > 0, "and the page says what it may tell them"); },
+    asks: async function () {
+      await until(function () { return whoAt; }, "the doors"); await signIn("p2", "1357"); await until(function () { return S && S.me && S.me.who === "p2"; }, "Mia signs in"); var G = "@Paul/garten~p2", a = S.agents.filter(function (x) { return x.name === G; })[0]; say(!!a && a.how === "ask" && a.of === "Paul", "his Mate stands among hers", names().join());
+      await showAgent(G, "talk"); await wait(300); say($("#hv-read").textContent.indexOf(t("fm_reads", {name: "Paul"})) >= 0, "it says that Paul can read along"); $("#say").value = "Wann sind die Erdbeeren reif?"; $("#composer").requestSubmit(); await until(function () { return !SENT && $("#msgs").textContent.indexOf(t("op_waits", {name: "Paul"})) >= 0; }, "her message waits for his yes, and the page says so", 20000);
+      say(!$("#msgs .is-work") && stateOf(S.agents.filter(function (x) { return x.name === G; })[0]) !== "work", "nothing seems to work on it");
+      var R = {"/api/agents/@Paul/garten/talk": 404, "/api/agents/@Paul/garten~p2/files?path=": 404, "/api/agents/@Paul/finanzen~p2/talk": 404, "/api/agents/@Paul/garten~p3/talk": 404}; for (var p in R) { var c = await status("GET", p); say(c === R[p], "refused by hand: " + p, c); } var d = await status("POST", "/api/asked", {id: G + "/" + LIVE.talk[LIVE.talk.length - 1].id, yes: true}); say(d === 404, "she cannot say yes herself", d); },
+    yes: async function () {
+      await until(function () { return S && S.me && S.me.admin && $("#fam-wish .wish.asked"); }, "he sees that somebody asks"); say($("#fam-wish .says").textContent === "Wann sind die Erdbeeren reif?" && $("#fam-wish .wish.asked b").textContent === t("op_asks", {who: "Mia", name: "Garten"}), "who, which Mate, and the words", $("#fam-wish").textContent);
+      press('#fam-wish [data-act="askedyes"]', "yes"); await until(function () { return !$("#fam-wish .wish.asked"); }, "answered, it is gone"); await showAgent("@Paul/garten", "talk"); await wait(400); say($("#msgs").textContent.indexOf("Erdbeeren") < 0 && $("#hv-guests").textContent.indexOf("Mia") > 0, "it is not in his own conversation, which says that she has one"); $("#guest-fold").open = true; press('#hv-guests [data-act="readguest"]', "hers"); await until(function () { return $("#guestdlg .msgs") && $("#guestdlg .msgs").textContent.indexOf("Erdbeeren") >= 0; }, "he reads it there"); },
+    reads: async function () {
+      await until(function () { return S && S.me && S.me.who === "p2"; }, "her device"); await showAgent("@Paul/garten~p2", "talk"); await until(function () { return $("#msgs").textContent.indexOf("Mitte Juni.") >= 0; }, "she reads the answer"); say($("main").textContent.indexOf("GEHEIM") < 0 && JSON.stringify(S).indexOf("GEHEIM") < 0, "and nothing of what Paul and it wrote"); },
+    gives: async function () {
+      await until(function () { return S && S.me && S.me.admin; }, "his device"); go("tuer", "@Paul/finanzen", true); await wait(200); press('#v-tuer [data-act="askgive"]', "to the whole family"); await wait(100); say(!!$("#givedlg"), "asked once"); press('#givedlg [data-act="givego"]', "give"); await until(function () { return cur === "@Familie/finanzen" && !$(".dlg") && S.agents.some(function (a) { return a.name === cur && a.common; }); }, "it is the family's", 20000); say($("#hv-read").textContent.indexOf(t("fm_reads_all")) >= 0, "and its page says that everybody reads along"); },
     then: async function () { await until(function () { return whoAt; }, "a link to a Mate's page asks who one is"); say(THEN === "/m/@Mia/schule/plan/", "and keeps where it led", THEN); await fetch("/drive-say", {method: "POST", body: JSON.stringify(out)}); out = null; await signIn("p2", "1357"); }
   };
   try { await ROLES[role](); } catch (e) { if (out) say(false, "the run stopped: " + (e.stack || e)); }
@@ -202,6 +219,22 @@ try:
     opened.clear()
     device("oma", "/?then=/m/@Mia/schule/plan/&drive=then", until=lambda: any(x.startswith("/m/~") for x in opened))
     ok(any(x.startswith("/m/~") and x.endswith("/@Mia/schule/plan/") for x in opened), "signed in, it leads to that page, at an address with a key", opened)
+    # a Mate of his own that he opens to the others (ticket 46)
+    (beasts / "@Paul/garten/talk/inbox/20260101T000000Z-0001.md").write_text("GEHEIM-gefragt\n")
+    (beasts / "@Paul/garten/talk/outbox/20260101T000000Z-0001.md").write_text("GEHEIM-gesagt\n")
+    device("paul", "/?drive=opens")
+    device("mia", "/?drive=asks")
+    room = beasts / "_rooms/p1p2/garten/talk"
+    ok(room.parent.is_dir() and not list(room.glob("inbox/*.md")), "what waits for a yes does not lie with the Mate", list(room.rglob("*")))
+    device("paul", "/?drive=yes")
+    lies = list(room.glob("inbox/*.md"))
+    ok([f.read_text() for f in lies] == ["By: Mia\n\nWann sind die Erdbeeren reif?\n"] and len(list(beasts.glob("@Paul/garten/talk/inbox/*.md"))) == 1, "with the yes it lies in her room, under her name", lies)
+    for f in lies:
+        (room / "outbox").mkdir(exist_ok=True)
+        (room / "outbox" / f.name).write_text("Mitte Juni.\n")
+    device("mia", "/?drive=reads")
+    device("paul", "/?drive=gives")
+    ok((beasts / "@Familie/finanzen/AGENTS.md").exists() and not (beasts / "@Paul/finanzen").exists(), "and lies in the family's folder")
 finally:
     server.shutdown()
 print(f"\nchecks: {checks[0]}  problems: {len(bad)}")

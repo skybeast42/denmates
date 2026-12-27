@@ -60,6 +60,7 @@ sun = lambda x, y: (250, 210, 60) if (x - 250) ** 2 + (y - 50) ** 2 < 900 else (
 work = beasts / "garten" / "work" / "2026-12-27_beet"
 work.mkdir(parents=True)
 (work / "beet.png").write_bytes(png(320, 200, sun))
+(work / "hoch.png").write_bytes(png(300, 640, sun))
 (work / "plan.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200"><rect width="300" height="200" fill="#f3ead8"/><rect x="30" y="40" width="100" height="120" fill="#7fa65a"/><rect x="160" y="40" width="110" height="120" fill="#c98b4b"/><text x="50" y="105" font-size="18">Salat</text><text x="180" y="105" font-size="18">Rüben</text></svg>')
 
 DRIVE = r"""<script>
@@ -94,6 +95,9 @@ DRIVE = r"""<script>
     $("#composer").requestSubmit(); await until(function () { return !SENT && LIVE.talk.length === 2 && last().q === ""; }, "pictures without a word are a message"); say(!$$("#msgs .msg.me")[1].querySelector(".txt"), "and no empty bubble stands above them");
     var real = window.fetch; window.fetch = function (u, o) { return String(u).indexOf("/message") > 0 ? Promise.resolve(new Response(JSON.stringify({error: "pictures", why: "large", n: 1}))) : real(u, o); }; addPics([big]); await until(function () { return thumbs() === 1; }, "one more"); $("#say").value = "Und das?"; $("#composer").requestSubmit(); await until(function () { return thumbs() === 1 && $("#tray .bad") && $("#tray .bad").textContent === t("pic_err") && $("#say").value === "Und das?"; }, "when the box does not take it, words and picture are still there"); window.fetch = real; press('#tray [data-act="picoff"]', "leave it out"); $("#say").value = "";
     await fetch("/drive-answer", {method: "POST"}); await loadTalk(true); await until(function () { return $$("#msgs .msg.them .pic img").length === 2 && $$("#msgs .msg.them .pic img").every(function (i) { return i.complete && i.naturalWidth > 0; }); }, "an answer that names two pictures shows them, a drawing too"); var A = $("#msgs .msg.them .txt").textContent; say(A.split("plan.svg").length === 2 && A.indexOf("beet.png") < 0, "a line that is only a path is not shown, one in a sentence stays", A); say(A.indexOf("![") < 0 && A.indexOf("Hier ist das Beet") >= 0 && !document.querySelector('#msgs img[src*="example.org"]'), "and nothing from outside the box", A);
+    var box = function (e) { var r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }, T = $$("#msgs .msg.them .pic").map(box); say(T.length === 2 && T.every(function (b) { return b[0] >= 130 && Math.abs(b[0] - b[1]) <= 1; }), "two are tiles, as high as wide", JSON.stringify(T));
+    await fetch("/drive-answer?one", {method: "POST"}); var M = $("#msgs"), drawn = 0; await loadTalk(true); await until(function () { return $$("#msgs .msg.them").pop().querySelector(".pic.on"); }, "an answer with one picture, high and narrow"); var one = $$("#msgs .msg.them").pop().querySelector(".pic"), H = box(one); say(H[0] >= 130 && Math.abs(H[0] / H[1] - .5) < .02 && H[1] <= innerHeight * .56, "it is shown large, and a very high one is cut a little", JSON.stringify(H)); say(nearEnd(M) && one.getBoundingClientRect().bottom <= M.getBoundingClientRect().bottom + 1, "and the conversation stands at its end, with all of the picture in sight");
+    new MutationObserver(function () { drawn++; }).observe(M, {childList: true}); await loadTalk(false); await loadTalk(false); say(drawn === 0 && one.isConnected, "nothing is drawn anew once the browser has it", drawn); M._h = ""; paintTalk(cur, false); say(JSON.stringify(box($$("#msgs .msg.them").pop().querySelector(".pic"))) === JSON.stringify(H), "a conversation drawn anew keeps its form at once");
     press("#msgs .msg.them .pic", "a picture"); await wait(100); say(!!$("#picdlg img") && $("main").inert && document.activeElement === $('#picdlg [data-act="langclose"]') && $("#picdlg a").getAttribute("download") === "beet.png", "it opens large, and can be saved"); document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); await wait(60); say(!$(".dlg") && !$("main").inert, "Escape closes it"); if ($(".dlg")) dropDialog();
     await setMateModel("garten", ""); await setH("garten", "opencode"); await setMateModel("garten", "opencode/deepseek-v4.1-flash-free"); await loadTalk(false); addPics([big]); await until(function () { return $("#tray .saynote") && $("#tray .saynote").textContent.indexOf(t("pic_blind", {name: disp("garten")})) >= 0; }, "a model without eyes: said before sending", $("#tray").textContent); await setMateModel("garten", "opencode/muse-ember-1.1-free"); await loadTalk(false); await until(function () { return !$("#tray .saynote") && thumbs() === 1; }, "and gone with a model that sees");
     $("#say").focus(); await wait(60); say($("#composer").classList.contains("wide"), "while one writes the field may take a row of its own"); $("#say").blur(); await wait(600); say(!$("#composer").classList.contains("wide"), "and goes back");
@@ -113,14 +117,14 @@ class Box(den.H):
         super()._own(code, ctype, b, more)
 
     def do_POST(self):
-        if self.path in ("/drive-say", "/drive-answer"):
+        if self.path in ("/drive-say", "/drive-answer", "/drive-answer?one"):
             b = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             if self.path == "/drive-say":
                 said.extend(json.loads(b))
                 came.set()
             else:
                 for m in den.open_messages(beasts / "garten"):
-                    (beasts / "garten/talk/outbox" / m).write_text("Hier ist das Beet:\n\n![Beet](work/2026-12-27_beet/beet.png)\n\nDazu ein Plan: `work/2026-12-27_beet/plan.svg`.\n\n`work/2026-12-27_beet/beet.png`\n\nwork/2026-12-27_beet/plan.svg\n\n![x](https://example.org/a.png)\n")
+                    (beasts / "garten/talk/outbox" / m).write_text("Eine Sonnenblume.\n\nwork/2026-12-27_beet/hoch.png\n" if "one" in self.path else "Hier ist das Beet:\n\n![Beet](work/2026-12-27_beet/beet.png)\n\nDazu ein Plan: `work/2026-12-27_beet/plan.svg`.\n\n`work/2026-12-27_beet/beet.png`\n\nwork/2026-12-27_beet/plan.svg\n\n![x](https://example.org/a.png)\n")
                     break
             self.send_response(204)
             self.end_headers()

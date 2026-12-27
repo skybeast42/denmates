@@ -1,11 +1,13 @@
 # Every version of the box's files that is in the box's history, as "<sha256>  <path>" (a ROLE.md with
 # its Harness line set back). den-upgrade-beasts reads it for a Mate that has no record yet (.den_files):
 # a file equal to one of these was not changed by the Mate. Made by: bash pack.sh --shipped. Never by hand.
+3988c808ae68a6254f8131d400574e1812de9fd86b372576faef736750495c93  beasts/concierge/.agents/skills/spawn/SKILL.md
 4603a20dd00fe71bacc1fd6be7380ebfabf0f15d52a30a576e11a4e09a99a772  beasts/concierge/.agents/skills/spawn/SKILL.md
 55760bd98d3bfa9fc24ebfbd9cb3db1fa5b4cc3626b968f0ee20de68474ea2d8  beasts/concierge/.agents/skills/spawn/SKILL.md
 58cfe6ba60cabe8e007a772d9ee0f7f0b170f3ae4a848367356bd5eaa8d705ac  beasts/concierge/.agents/skills/spawn/SKILL.md
 6e7471891bf63e364887f8a46907067cd2fa881f6951534ae1e5c6c5627a3c09  beasts/concierge/.agents/skills/spawn/SKILL.md
 acad3fb1bec48e6b2bafe558b0c9bede8cf08ec91ef7488cbf7b5a652b9b4f0b  beasts/concierge/.agents/skills/spawn/SKILL.md
+fca2b9d40620b7bebbace48154e82ecef83b569ca42f6325139d4eef0a6dc7bd  beasts/concierge/.agents/skills/spawn/SKILL.md
 0957e06a133d8f48e372e9d550a86be8ba23ced8ff54d1c709d373b9ed9c1c2b  beasts/concierge/ROLE.md
 0cfc9d19202d401ce3506661519b54eb10b759a5c892d197d648e9b5c7625325  beasts/concierge/ROLE.md
 361d42f018f6bc1c06de80810e82af897770c9948d9f782bbc256a2d9ae3cbcb  beasts/concierge/ROLE.md
@@ -54,6 +56,7 @@ ed60ee58b0c3990e46c35b4364992a6c1ba0a38a59cadc23147e3b8124e8972b  beasts/nutriti
 7c2f99e300d257437da3bbcc32518c9d93c3b7f5a77639da8a5d2444ab836c21  template/.agents/skills/page/SKILL.md
 fa4e51a3533a0e4bddd42675c88f62a9e6c30e22bf7d72d5ca9015144476615d  template/.agents/skills/page/SKILL.md
 c83b94174d44048100859573b860d1897a379e19913360ab7338e723bbb65815  template/.agents/skills/pdf/SKILL.md
+85f20e78737b0c7406047464f600ab468a0c7bef8b6bb0fb911ccab114fceb9c  template/.agents/skills/picture/SKILL.md
 ee0fab8876c2d939e4021b1adb4cd9eb8078a44b6f8beeb822c10934111e8b04  template/.agents/skills/picture/SKILL.md
 bd6d93b78c0b9a0898711a1375ac7747681cdf2cb876d94424dbfe5354ab31ed  template/.agents/skills/research/SKILL.md
 50a51ece760c9abcc0cbc28f7039d167d5a843057851446687531fdad6ede9b3  template/.agents/skills/resume/SKILL.md

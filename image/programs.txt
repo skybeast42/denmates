@@ -1,5 +1,8 @@
 # The version of each AI program that this version of Denmates was tried with. The first start installs these, and a box takes
 # a newer one only when it passes a trial (server/programs.py). To renew before a release: python3 server/programs.py newest
+# Behind Antigravity's version stand its build and the checksums (SHA-512) of its files for amd64 and arm64: its maker's installer takes no version.
 claude 2.1.358
 vibe 3.2.9
+grok 1.0.116
+antigravity 1.6.4 4620199824064512 ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272 4ccca64dd7eb8aafcc0513350f4d7f3b46c71c2a71751eca329a0c492b4c59fe627d9e741786dcba0fb02c70143747392eb1380573ce0629690868afee409265
 opencode 2.6.7

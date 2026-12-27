@@ -23,11 +23,11 @@ They do not chat behind your back: every message costs a run, so a Mate rests un
 ## Pick the model
 
 - **Free, without a sign-in.** The box starts on a free model at once. After some use it pauses for a while. Some free models learn from what you write, so they are for trying out.
-- **Your subscription.** Claude or Mistral, signed in from the box's page.
+- **Your subscription.** Claude, Mistral, Grok or Google (Antigravity), signed in from the box's page.
 - **An API key.** With a daily limit in dollars that you set.
-- **Others.** ChatGPT, GitHub Copilot and OpenRouter can be connected through OpenCode, under their makers' terms. We have not worked with these ourselves yet: tell us how it goes.
+- **Others.** An OpenCode account opens the paid models there, and with an API key of OpenAI, OpenRouter or DeepSeek your Mates run on theirs. We have not worked with these ourselves yet: tell us how it goes.
 
-Every Mate can have its own. What a Mate knows lies in its files and not in the model: plain text in a folder on your computer, `DENMATES`. So you can change the maker and the Mate carries on. What a Mate is working on goes to the service behind the model you picked, and what it looks up goes to a search service.
+Every Mate can have its own. What a Mate knows lies in its files and not in the model: plain text in a folder on your computer, `DENMATES`. So you can change the maker and the Mate carries on. What a Mate is working on goes to the service behind the model you picked, and what it looks up goes to a search service. Claude, Mistral, Grok and Google may use it to improve their models as long as that is switched on in your account there; you can switch it off there.
 
 ## For a family
 
@@ -35,7 +35,7 @@ Every Mate can have its own. What a Mate knows lies in its files and not in the 
 
 Many parents wonder how their child can make a good start with AI. Put it in front of the computer and say "off you go"? Rather not. Here you build a kind of sandpit: you mark it out, you can look in, and it is fun, too. It is not perfect. It is like the knives in the drawer: you show your child how to handle them.
 
-Each has their own Mates and a PIN. One person, the admin, chooses the models, whether they look things up on the internet and how much a day, and can read along. Everybody sees that on their own page. Where there is a tunnel in the picture, two Mates may write to each other; where there is none, they may not. The planner belongs to all: everybody tells it what they would like to eat. If somebody wants one more Mate, the admin says yes or no. And each of you decides who knows what your Mates have noted: the Mates of the whole family, your own, or one alone. The admin can change both the notes and who sees them.
+Each has their own Mates and a PIN. One person, the admin, chooses the models, whether they look things up on the internet and how much a day, and can read along. Everybody sees that on their own page. Where there is a tunnel in the picture, two Mates may write to each other; where there is none, they may not. The planner belongs to all: everybody tells it what they would like to eat. If somebody wants one more Mate, the admin says yes or no. You can open a Mate of your own to the others: they ask you each time, or they may write. Each then has a conversation of their own with it, and does not see yours. And each of you decides who knows what your Mates have noted: the Mates of the whole family, your own, or one alone. The admin can change both the notes and who sees them.
 
 You set it up on the box's page, under Settings. A box for one person alone stays as simple as it is.
 
@@ -46,7 +46,7 @@ You set it up on the box's page, under Settings. A box for one person alone stay
 - **Have the answers read to you.** The page reads new answers aloud, with your browser's voice. On for children from the start, for others when you turn it on. Some browsers send the text to their maker for it.
 - **A time for playing.** Children love to have a Mate build them games. In a family you set how many minutes a day they play them, and how many each; a child begins with 30 and 3. A better version of a game has fresh minutes. What they learn with has no limit: the Mate marks what it makes as a game or as learning, and you can change that. You see how long your child played and learned.
 - **They remember you, and you can look.** What a Mate learns about you it notes for the others, too. You read these notes on the page, and change or remove what is wrong.
-- **Show them a picture.** Paste a photo into the chat. A Mate looks at it, cuts it, turns it, brightens it or writes on it. It draws plans and charts, too. It does not make photos or paintings.
+- **Show them a picture.** Paste a photo into the chat. A Mate looks at it, cuts it, turns it, brightens it or writes on it. It draws plans and charts, too. On Grok it can also paint pictures.
 - **Pages, lists and PDFs.** A plan to open on the phone, a list to tick, a letter to print.
 - **Long jobs.** A Mate writes down where the work stands. When the conversation has grown long, it starts a fresh one from its notes and goes on. The page shows what it is doing, and you can pause it.
 - **Your mail and your calendar.** If you sign in with Claude, your Mates can use what you connected to Claude there. They cannot send mail or invitations, nor share a file: they write a draft or propose it, and the last step is yours.

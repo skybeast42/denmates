@@ -101,16 +101,16 @@ if [ -n "$miss" ]; then bad "Ubuntu packages without their copyright file:$miss"
 else ok "all $t Ubuntu packages carry their copyright file"
 fi
 
-# none of the three programs, nor what their installers bring: by name anywhere in the image, and on the PATH
+# none of the five programs, nor what their installers bring: by name anywhere in the image, and on the PATH
 # (/etc/claude-code holds the box's own rule for Claude Code, not the program)
 found="$(find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /etc/claude-code \) -prune -o \
   \( -name claude -o -name claude-code -o -name '.claude.json' -o -name opencode -o -name '.opencode' \
-     -o -name vibe -o -name mistral-vibe -o -name 'mistral_vibe*' -o -name uv -o -name uvx \) -print 2>/dev/null)"
-for tool in claude opencode vibe uv; do
+     -o -name vibe -o -name mistral-vibe -o -name 'mistral_vibe*' -o -name uv -o -name uvx -o -name grok -o -name '.grok' -o -name agy \) -print 2>/dev/null)"
+for tool in claude opencode vibe uv grok agy; do
   if command -v "$tool" >/dev/null 2>&1; then found="$found $(command -v "$tool")"; fi
 done
 if [ -n "$found" ]; then bad "an agent program, or a part of one, is in the image: $(echo $found)"
-else ok "none of the three agent programs is in the image (Claude Code, OpenCode, Vibe; nor uv)"
+else ok "none of the five agent programs is in the image (Claude Code, OpenCode, Vibe, Grok, Antigravity; nor uv)"
 fi
 ok "the home folder holds $(find /home/den -mindepth 1 -type f | wc -l) files, the largest file of the image is $(find / -xdev -type f -size +20M -exec ls -l {} + 2>/dev/null | sort -k5 -n -r | head -1 | awk '{print $9 " (" int($5 / 1000000) " MB)"}')"
 

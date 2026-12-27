@@ -258,7 +258,7 @@ build_one() {
   docker rm -f "$c" >/dev/null 2>&1 || true
   docker volume rm "$c" >/dev/null 2>&1 || true
   rm -rf "$dir"; mkdir -p "$dir/mates"
-  # DEN_HARNESSES=none: the test start fetches none of the three programs, and so no model runs
+  # DEN_HARNESSES=none: the test start fetches none of the AI programs, and so no model runs
   docker run -d --name "$c" --platform "linux/$arch" -p "127.0.0.1:$p:7300" \
     -e DEN_HARNESSES=none -e DEN_AUTO_UPDATE=0 -e DEN_DEFAULT_HARNESS=opencode -e DEN_LANGUAGE=English \
     -v "$c:/home/den" -v "$dir/mates:/den/beasts" "$image" >/dev/null

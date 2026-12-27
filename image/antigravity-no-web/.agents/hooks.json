@@ -1,0 +1,15 @@
+{
+  "no-web": {
+    "PreToolUse": [
+      {
+        "matcher": ".*(web|url|browser).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"decision\": \"deny\", \"reason\": \"The internet is closed for this Mate: no search and no page. Say so in one sentence, and work from what you have.\"}'"
+          }
+        ]
+      }
+    ]
+  }
+}

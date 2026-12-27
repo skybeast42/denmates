@@ -35,8 +35,8 @@ git config --global user.name >/dev/null 2>&1 || git config --global user.name "
 git config --global user.email >/dev/null 2>&1 || git config --global user.email "agent@den.local"
 git config --global init.defaultBranch main
 git config --global --add safe.directory '*'
-# the three AI programs change their version only through the box, which tries a newer one first (server/programs.py)
-export DISABLE_AUTOUPDATER=1 OPENCODE_DISABLE_AUTOUPDATE=1 VIBE_ENABLE_UPDATE_CHECKS=false
+# the AI programs change their version only through the box, which tries a newer one first (server/programs.py)
+export DISABLE_AUTOUPDATER=1 OPENCODE_DISABLE_AUTOUPDATE=1 VIBE_ENABLE_UPDATE_CHECKS=false GROK_DISABLE_AUTOUPDATER=1 AGY_CLI_DISABLE_AUTO_UPDATE=true
 python3 "$DEN_APP/server/programs.py" first > /tmp/den-install.log 2>&1 &
 # the-first-mates: begin (tests/check_retire.py runs the lines down to "end" in a scratch folder)
 h="${DEN_DEFAULT_HARNESS:-claude}"

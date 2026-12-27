@@ -57,12 +57,11 @@ PLACES = {}
 
 def keeper(req, fds=()):
     if req["do"] == "person":
-        with contextlib.suppress(FileExistsError):
-            os.mkdir(beasts / req["place"])
+        os.makedirs(beasts / req["place"], exist_ok=True)
         PLACES[req["who"]] = req["place"]
     elif req["do"] == "move":
         os.rename(beasts / req["mate"], beasts / req["place"] / req["mate"])
-    return {"way": "landlock", "why": "", "home": "/x", "uid": 52000 + int(req.get("who", "p0")[1:])}, Conn(), None
+    return {"way": "landlock", "why": "", "home": "/x", "uid": 52000 + int(req.get("who", "p0").replace("p", ""))}, Conn(), None
 
 
 den.keeper, den.installed, den.signed_in = keeper, lambda h: h != "vibe", lambda h: True
@@ -133,23 +132,34 @@ def asked(name, *words, word=None, uid=None, hops=0):
     return r.get("code", 0), (r.get("out", "") + r.get("err", "")).strip()
 
 
+def folder(name):
+    """Where this address lies, a room too."""
+    top, mate = den.lies(name)
+    return beasts / top.relative_to(beasts) / mate
+
+
+def asked_at(a, b):
+    """Where a question of the Mate a to the Mate b lies: another person's asks in a room of its own there, but for the admin's and in the family's (ticket 46)."""
+    return den.asks_in(b, WHO[a.partition("/")[0]]) or b if a.partition("/")[0] != b.partition("/")[0] else b
+
+
 def inbox(name):
-    d = beasts / name / "talk/inbox"
+    d = folder(name) / "talk/inbox"
     return {p.stem: p.read_text() for p in sorted(d.glob("*.md"))} if d.is_dir() else {}
 
 
 def answer(name, id_, text):
-    (beasts / name / "talk/outbox").mkdir(parents=True, exist_ok=True)
-    (beasts / name / "talk/outbox" / f"{id_}.md").write_text(text + "\n")
+    (folder(name) / "talk/outbox").mkdir(parents=True, exist_ok=True)
+    (folder(name) / "talk/outbox" / f"{id_}.md").write_text(text + "\n")
 
 
 def clear():
     for f in (den.LETTERS, den.HELD, den.WISHES, conf / "day.json"):
         f.unlink(missing_ok=True)
-    for name in den.mates():
+    for name in [*den.mates(), *den.rooms()]:
         for box in ("inbox", "outbox"):
-            shutil.rmtree(beasts / name / "talk" / box, ignore_errors=True)
-            (beasts / name / "talk" / box).mkdir(parents=True, exist_ok=True)
+            shutil.rmtree(folder(name) / "talk" / box, ignore_errors=True)
+            (folder(name) / "talk" / box).mkdir(parents=True, exist_ok=True)
 
 
 # ---------- 1. the word ----------
@@ -190,9 +200,9 @@ for a_door in den.DOORS:
             clear()
             code, said = asked("@Mia/rechnen", "send", b, "hello")
             back = asked(to, "send", "@Mia/rechnen", "hello")[0]      # both ways or not at all
-            if (code == 0, len(inbox(to)) == 1, back == 0, len(inbox("@Mia/rechnen")) == 1) != (want,) * 4 or code == 0 and f"sent to {b}" not in said:
+            if (code == 0, len(inbox(asked_at("@Mia/rechnen", to))) == 1, back == 0, len(inbox(asked_at(to, "@Mia/rechnen"))) == 1) != (want,) * 4 or b.startswith("@") and (inbox(to) or inbox("@Mia/rechnen")) or code == 0 and f"sent to {b}" not in said:
                 wrong.append((a_door, b_door, b, code, back, said))
-ok(not wrong, "every pair of doors, of one person and of two: both must be open, to all for another person's Mate, and it goes both ways or not at all", wrong)
+ok(not wrong, "every pair of doors, of one person and of two: both must be open, to all for another person's Mate, and it goes both ways or not at all; another person's asks in a room of its own", wrong)
 door("@Mia/rechnen", "all"), door("@Mia/malen", "all"), door("@Tom/reisen", "all")
 frame("p2", doors="mine")
 r = asked("@Mia/rechnen", "send", "@Tom/reisen", "x")[0], asked("@Tom/reisen", "send", "@Mia/rechnen", "x")[0], asked("@Mia/rechnen", "send", "malen", "x")[0]
@@ -241,16 +251,17 @@ print("\n4. the answer goes back, or not")
 
 
 def question(a, b, text="q"):
-    before = set(inbox(b))
+    before = set(inbox(asked_at(a, b)))
     code, said = asked(a, "send", den.called(a, b), text)
     assert code == 0, said
-    return (set(inbox(b)) - before).pop()
+    return (set(inbox(asked_at(a, b))) - before).pop()
 
 
+ROOM = "@Tom/reisen~p2"
 m = question("@Mia/rechnen", "@Tom/reisen")
 den.deliver_answers()
 ok(not inbox("@Mia/rechnen"), "nothing goes back before there is an answer")
-answer("@Tom/reisen", m, "ANSWER-1")
+answer(ROOM, m, "ANSWER-1")
 den.deliver_answers(), den.deliver_answers()
 ok(list(inbox("@Mia/rechnen").values()) == [f"From: @Tom/reisen\nRe: {m}\nHops: 1\n\nANSWER-1\n"], "the answer goes back once, to the Mate that asked", inbox("@Mia/rechnen"))
 v = [den.grapevine(None, p)["exchanges"] for p in ("@Mia", "@Tom", "@Paul", None)]
@@ -259,7 +270,7 @@ for how, close in {"its own person closed the door of the one that asked": lambd
                    "the admin made the frame narrower": lambda: frame("p2", doors="mine")}.items():
     clear()
     m = question("@Mia/rechnen", "@Tom/reisen")
-    answer("@Tom/reisen", m, "ANSWER-2")
+    answer(ROOM, m, "ANSWER-2")
     close()
     den.deliver_answers()
     first = inbox("@Mia/rechnen")
@@ -270,7 +281,7 @@ for how, close in {"its own person closed the door of the one that asked": lambd
 ok(den.grapevine(None, "@Mia")["exchanges"][0].get("closed") is True, "the page is told that it was closed")
 clear()
 m = question("@Mia/rechnen", "@Tom/reisen")
-answer("@Tom/reisen", m, "ANSWER-3")
+answer(ROOM, m, "ANSWER-3")
 den.AWAY.retire("rechnen", beasts / "@Mia")
 den.deliver_answers()
 den.AWAY.restore("rechnen", beasts / "@Mia")
@@ -321,24 +332,24 @@ r = [write("@Mia/rechnen", f"N{i}", "p2") for i in range(den.HELD_MOST + 3)]
 ok(r[-1] == ({"error": "day"}, 429) and len(den.kept(den.HELD)) == den.HELD_MOST and write("@Mia/rechnen", "x" * (den.TALK_MAX + 1), "p2")[1] == 413, "only so many wait, and none that is too long", r[-1])
 clear()
 
-frame("p2", messages=2), frame("p3", messages=2)
+frame("p1", messages=2), frame("p3", messages=2)
 frame("p3", messages=1)
 t = den.agent_dir("@Tom/reisen")
 den.set_loop(t, True)
-a = [question("@Mia/rechnen", "@Tom/reisen", f"Q{i}") for i in range(2)]
-r = asked("@Mia/rechnen", "send", "@Tom/reisen", "Q2")
-ok(r[0] == 3 and "used up" in r[1] and den.day() == {"day": str(today[0]), "p2": [2, 0, 0]}, "a question to another person's Mate counts for whoever asks, and is refused when that day is used up", (r, den.day()))
-ok(asked("@Mia/rechnen", "send", "malen", "x")[0] == 0 and den.day()["p2"][0] == 2, "one to a Mate of the same person does not")
-ok(den.take("@Tom/reisen", t) and den.day()["p2"][1] == 1 and "p3" not in den.day(), "and so does the run that answers it", den.day())
+a = [question("@Paul/schule", "@Tom/reisen", f"Q{i}") for i in range(2)]
+r = asked("@Paul/schule", "send", "@Tom/reisen", "Q2")
+ok(r[0] == 3 and "used up" in r[1] and den.day() == {"day": str(today[0]), "p1": [2, 0, 0]}, "a question to another person's Mate counts for whoever asks, and is refused when that day is used up", (r, den.day()))
+ok(asked("@Paul/schule", "send", "concierge", "x")[0] == 0 and den.day()["p1"][0] == 2, "one to a Mate of the same person does not")
+ok(den.take("@Tom/reisen", t) and den.day()["p1"][1] == 1 and "p3" not in den.day(), "and so does the run that answers it", den.day())
 den.give_back("@Tom/reisen")
-ok(den.day()["p2"][1] == 0 and den.take("@Tom/reisen", t) and den.day()["p2"][1] == 1, "a run that asked no model is given back", den.day())
+ok(den.day()["p1"][1] == 0 and den.take("@Tom/reisen", t) and den.day()["p1"][1] == 1, "a run that asked no model is given back", den.day())
 ok(den.take("@Tom/reisen", t) and den.day()["p3"][1] == 1, "but only once: a Mate that takes its answer away again runs on its own person's day", den.day())
 ok(not den.take("@Tom/reisen", t) and state("@Tom/reisen") == "day", "and then waits", den.day())
 clear()
 write("@Tom/reisen", "T1", "p3"), den.take("@Tom/reisen", t)
-question("@Mia/rechnen", "@Tom/reisen")
+question("@Paul/schule", "@Tom/reisen")
 ok(state("@Tom/reisen") == "day", "where a message of its own person waits too, a question of another does not pay for that")
-frame("p2", messages=0), frame("p3", messages=0)
+frame("p1", messages=0), frame("p3", messages=0)
 clear()
 
 # ---------- 6. the frame at the run ----------
@@ -437,34 +448,34 @@ ok("How you answer Mia:" in den.frame_words(den.agent_dir("@Familie/nutrition"),
 
 clear()
 ANSWERS.update(none=True)
-a = question("@Mia/rechnen", "@Tom/reisen", "asked by Mia")
+a = question("@Paul/schule", "@Tom/reisen", "asked by Paul's")
 write("@Tom/reisen", "Tom's own", "p3")
 own, out = next(m for m in inbox("@Tom/reisen") if m != a), lambda m: (lambda p: p.read_text() if p.exists() else "")(beasts / f"@Tom/reisen/talk/outbox/{m}.md")
 den.tick("@Tom/reisen", "claude", den.agent_dir("@Tom/reisen"))
 ok("LAST-WORDS" in out(own) and not out(a), "when a run had messages of its own person too and wrote no answer, what it said last goes to that person and not to another one's Mate", (out(own), out(a)))
 den.tick("@Tom/reisen", "claude", den.agent_dir("@Tom/reisen"))
 ok("LAST-WORDS" in out(a), "alone in its run, it is its answer, as in a box with one person", out(a))
-two = [question("@Mia/rechnen", "@Tom/reisen", "one"), question("@Mia/rechnen", "@Tom/reisen", "two")]
+two = [question("@Paul/schule", "@Tom/reisen", "one"), question("@Paul/schule", "@Tom/reisen", "two")]
 den.tick("@Tom/reisen", "claude", den.agent_dir("@Tom/reisen"))
 ok(sorted(bool(out(m)) for m in two) == [False, True] and "LAST-WORDS" not in out(two[0]) + out(two[1]), "of two such questions one is told that it did not work: no run goes round and round", [out(m) for m in two])
 clear()
-a = question("@Mia/rechnen", "@Tom/reisen", "asked by Mia")
+a = question("@Paul/schule", "@Tom/reisen", "asked by Paul's")
 ANSWERS.update(ok=False, text="SECRET-TRACE of Tom")
 den.tick("@Tom/reisen", "claude", den.agent_dir("@Tom/reisen"))
 r = (beasts / f"@Tom/reisen/talk/outbox/{a}.md").read_text()
 ok(r.strip() and "SECRET-TRACE" not in r, "of a run that failed it is told that, and not what the program said", r)
 clear()
 a = question("@Mia/rechnen", "@Tom/reisen", "asked by Mia")
-answer("@Tom/reisen", a, "x")
+answer(ROOM, a, "x")
 den.deliver_answers()
 write("@Mia/rechnen", "her own", "p2")
 [den.tick("@Mia/rechnen", "claude", den.agent_dir("@Mia/rechnen")) for _ in range(2)]
 ok(den.open_messages(den.agent_dir("@Mia/rechnen")) == [], "and a Mate with an answer and a message open comes to an end with both, also when each run fails", den.open_messages(den.agent_dir("@Mia/rechnen")))
 ANSWERS.clear()
 clear()
-a = question("@Mia/rechnen", "@Tom/reisen")
+a = question("@Paul/schule", "@Tom/reisen")
 h = [den.head_of(den.agent_dir("@Tom/reisen"), a + ".md")["hops"]]
-(beasts / f"@Tom/reisen/talk/inbox/{a}.md").write_text("From: @Mia/rechnen\nHops: 0\n\nq\n")      # its own copy, changed
+(beasts / f"@Tom/reisen/talk/inbox/{a}.md").write_text("From: @Paul/schule\nHops: 0\n\nq\n")      # its own copy, changed
 env = []
 den.run_harness = lambda harness, prompt, cwd, **k: env.append(k["extra_env"]) or run_harness(harness, prompt, cwd, **k)
 den.tick("@Tom/reisen", "claude", den.agent_dir("@Tom/reisen"))
@@ -624,7 +635,7 @@ ok([x[1] for x in r] == [200, 200] and [x.split("\n\n")[0] for x in inbox(P).val
 ok([x["by"] for x in den.talk(den.agent_dir(P))] == ["Mia", "Paul"] and all(x["q"].startswith("Ich mag Fisch.") for x in den.talk(den.agent_dir(P))), "and beside it at the page")
 t = den.tick_prompt(den.agent_dir(P), den.open_messages(den.agent_dir(P)), False, "claude", "")
 ok(", from Mia." in t and "By: Mia" in t, "the task names the person", t[:200])
-ok(den.frame_words(den.agent_dir(P), None)[0].count("By: ...") == 1 and all(den.may(w, "talk", P) for w in ("p1", "p2", "p3")) and not den.may("p2", "mate", P) and not den.may("", "talk", P) and not den.may("p2", "talk", "@Tom/reisen"),
+ok(den.frame_words(den.agent_dir(P), None)[0].count("By: ...") == 1 and all(den.may(w, r, P) for w in ("p1", "p2", "p3") for r in ("read", "write")) and not any(den.may("p2", r, P) for r in ("mate", "anew")) and not den.may("", "read", P) and not den.may("p2", "read", "@Tom/reisen"),
    "everybody in the family writes to it and reads what is said there, and changes nothing else of it")
 frame("p2", messages=1)
 r = write(P, "one more", "p2")

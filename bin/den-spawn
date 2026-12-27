@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 # den-spawn <name> <harness> "<job>": make a new Mate in $DEN_BEASTS from the template.
+# den-spawn <name> <harness> "<job>" family: in a family, for the Mates of its admin alone: one that belongs to all of them.
 # den-spawn --shipped: list the Mates that ship with the box and are not in it now, each with its job. A Mate
 #   made under one of these names is that Mate: the box lays its role, its tools and its reference files.
 set -euo pipefail
@@ -41,7 +42,7 @@ done < <("$DEN_APP/bin/den-away" --names 2>/dev/null || true)
 while IFS= read -r own; do
   [ "$name" != "$own" ] || { echo "the name $name is the box's own: its folder holds the skills and the knowledge that all Mates share. Choose another name" >&2; exit 2; }
 done < <("$DEN_APP/bin/den-skills" --names 2>/dev/null || true)
-case "$harness" in claude|vibe|opencode) ;; *) echo "harness must be claude, vibe or opencode" >&2; exit 2;; esac
+case "$harness" in claude|vibe|grok|antigravity|opencode) ;; *) echo "harness must be claude, vibe, grok, antigravity or opencode" >&2; exit 2;; esac
 [ -n "$job" ] || { echo "job is empty" >&2; exit 2; }
 dest="$DEN_BEASTS/$name"
 [ -e "$dest" ] && { echo "name taken: $name" >&2; exit 3; }

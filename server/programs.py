@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
-"""The three AI programs of the box: which version runs, and how another one comes in. Standard library only.
+"""The AI programs of the box: which version runs, and how another one comes in. Standard library only.
 
 They lie in the home volume, not in the image. image/programs.txt names the version of each that Denmates was tried with.
 The first start installs those. A newer one is laid beside the one that runs, by the maker's own installer, and tried
@@ -11,11 +11,11 @@ usage: python3 programs.py <command>
   first            at the box's start (image/entrypoint.sh): install what is missing, or go back to one that works
   fetch [--again]  look for newer versions, lay them beside and try them; --again: also one that is held
   turn             let the box work with what passed; the server calls this while no Mate works
-  newest           print the makers' newest versions
+  newest           print the makers' newest versions, as image/programs.txt takes them
 Every line that begins with a program's name says what came of it. "<program>: update failed" is what the server looks for
 (update_failure in server/den.py). Ends with 75 when another one of these is at work.
 """
-import contextlib, fcntl, json, os, re, shutil, signal, subprocess, sys, time
+import contextlib, fcntl, hashlib, json, os, re, shutil, signal, subprocess, sys, tarfile, time
 from pathlib import Path
 
 HOME = Path.home()
@@ -23,14 +23,22 @@ CONF = Path(os.environ.get("DEN_CONF", HOME / ".config" / "den"))
 LIST = Path(__file__).resolve().parent.parent / "image" / "programs.txt"
 STATE = CONF / "programs.json"           # held: the version of a program that failed its trial; tried: the one that passed and waits for its turn
 WORK = HOME / ".cache" / "den-programs"  # an installer's home while it works, in the same volume, so that what it brought is moved in one step
-PROGRAM = {"claude": HOME / ".local/bin/claude", "vibe": HOME / ".local/bin/vibe", "opencode": HOME / ".opencode/bin/opencode"}
+# In the order in which they are fetched: OpenCode early, for a new box answers on its free model.
+PROGRAM = {"opencode": HOME / ".opencode/bin/opencode", "claude": HOME / ".local/bin/claude", "vibe": HOME / ".local/bin/vibe", "grok": HOME / ".local/bin/grok",
+           "antigravity": HOME / ".local/bin/agy"}
 # Where the versions lie beside each other: inside the folders that a run of a family's person may read (READS in server/keeper.py).
 # Claude Code's is the one its own installer uses.
-ROOM = {"claude": HOME / ".local/share/claude/versions", "vibe": HOME / ".local/share/uv/den-vibe", "opencode": HOME / ".opencode/bin"}
+ROOM = {"claude": HOME / ".local/share/claude/versions", "vibe": HOME / ".local/share/uv/den-vibe", "grok": HOME / ".local/share/den-programs",
+        "antigravity": HOME / ".local/share/den-programs", "opencode": HOME / ".opencode/bin"}
 WANTED = [h for h in (os.environ.get("DEN_HARNESSES") or " ".join(PROGRAM)).split() if h in PROGRAM]
-# the makers' installers, and where they say which version is the newest (the first and the last are what the installers ask themselves)
-INSTALLER = {"claude": "https://claude.ai/install.sh", "vibe": "https://mistral.ai/vibe/install.sh", "opencode": "https://opencode.ai/v2/install"}
-NEWEST = {"claude": "https://downloads.claude.ai/claude-code-releases/latest", "vibe": "https://pypi.org/pypi/mistral-vibe/json",
+# the makers' installers, and where they say which version is the newest (all but Vibe's are what the installers ask themselves)
+INSTALLER = {"claude": "https://claude.ai/install.sh", "vibe": "https://mistral.ai/vibe/install.sh", "grok": "https://x.ai/cli/install.sh", "opencode": "https://opencode.ai/v2/install"}
+# Antigravity's installer knows only the newest version. So the box does itself what that one does: it asks the same address for the file and its
+# checksum, fetches it, checks it and unpacks it. Of the version Denmates was tried with, image/programs.txt has the build and the checksums.
+KIND = "arm64" if os.uname().machine in ("aarch64", "arm64") else "amd64"
+MANIFEST = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_{}.json"
+PARCEL = "https://storage.googleapis.com/antigravity-public/antigravity-cli/{}-{}/" + {"amd64": "linux-x64/cli_linux_x64", "arm64": "linux-arm/cli_linux_arm64"}[KIND] + ".tar.gz"
+NEWEST = {"claude": "https://downloads.claude.ai/claude-code-releases/latest", "vibe": "https://pypi.org/pypi/mistral-vibe/json", "grok": "https://x.ai/cli/stable", "antigravity": MANIFEST.format(KIND),
           "opencode": "https://opencode.ai/update/api/latest/cli/npm"}
 NUMBER = r"\d{1,6}\.\d{1,6}\.\d{1,6}"
 BUSY = 75
@@ -42,15 +50,18 @@ def number(v):
 
 def listed():
     """The versions Denmates was tried with."""
-    rows = [ln.split() for ln in LIST.read_text().splitlines() if not ln.startswith("#")]
-    return {r[0]: r[1] for r in rows if len(r) == 2 and re.fullmatch(NUMBER, r[1])}
+    return {r[0]: r[1] for r in rows()}
+
+
+def rows():
+    return [r for r in (ln.split() for ln in LIST.read_text().splitlines() if not ln.startswith("#")) if len(r) > 1 and re.fullmatch(NUMBER, r[1])]
 
 
 def state():
     try:
         s = json.loads(STATE.read_text())
-        return {k: {h: x for h, x in s[k].items() if h in PROGRAM} for k in ("held", "tried")}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {k: {h: x for h, x in (s.get(k) or {}).items() if h in PROGRAM} for k in ("held", "tried")}
+    except (OSError, ValueError, TypeError, AttributeError):
         return {"held": {}, "tried": {}}
 
 
@@ -103,7 +114,7 @@ def get(url):
 def newest(h):
     """The newest version by its maker's word."""
     said = get(NEWEST[h]).strip()
-    v = said if h == "claude" else json.loads(said)["info"]["version"] if h == "vibe" else json.loads(said)["version"]
+    v = said if h in ("claude", "grok") else json.loads(said)["info"]["version"] if h == "vibe" else json.loads(said)["version"]
     if not re.fullmatch(NUMBER, str(v)):
         raise ValueError("its maker names no version")
     return v
@@ -125,12 +136,12 @@ def version_of(path):
 
 def place(h, v):
     """The file of one version."""
-    return ROOM[h] / (v if h == "claude" else f"opencode-{v}" if h == "opencode" else f"{v}/mistral-vibe/bin/vibe")
+    return ROOM[h] / (v if h == "claude" else f"{v}/mistral-vibe/bin/vibe" if h == "vibe" else f"{h}-{v}")
 
 
 def there(h):
     """The versions that lie in the box, the newest first."""
-    names = [p.name.removeprefix("opencode-") if h == "opencode" else p.name for p in (ROOM[h].iterdir() if ROOM[h].is_dir() else ())]
+    names = [p.name if h in ("claude", "vibe") else p.name.removeprefix(f"{h}-") for p in (ROOM[h].iterdir() if ROOM[h].is_dir() else ())]
     return sorted((v for v in names if re.fullmatch(NUMBER, v)), key=number, reverse=True)
 
 
@@ -141,6 +152,33 @@ def remove(h, v):
         place(h, v).unlink(missing_ok=True)
 
 
+def parcel(v):
+    """Where this version of Antigravity lies at its maker, and its checksum (SHA-512)."""
+    known = next((r for r in rows() if r[0] == "antigravity" and r[1] == v and len(r) == 5), None)
+    if known:
+        return PARCEL.format(v, known[2]), known[3 if KIND == "amd64" else 4]
+    now = json.loads(get(MANIFEST.format(KIND)))
+    if now["version"] != v or not now["url"].startswith("https://"):
+        raise OSError(f"its maker has {now['version']} by now")
+    return now["url"], now["sha512"]
+
+
+def unpack(v, to):
+    """Fetch this version of Antigravity, check it and lay its program there."""
+    (url, want), pack = parcel(v), WORK / "agy.tar.gz"
+    with open(pack, "wb") as f:
+        p = subprocess.run(["curl", "-fsSL", "--connect-timeout", "20", "--max-time", "3600", url], stdout=f, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    if p.returncode:
+        raise OSError(f"{url} cannot be read (curl {p.returncode})")
+    with open(pack, "rb") as f:
+        if hashlib.file_digest(f, "sha512").hexdigest() != want:
+            raise OSError("what came is not what its maker names: the checksum is another one")
+    with tarfile.open(pack) as t, open(to, "wb") as f:
+        shutil.copyfileobj(t.extractfile("antigravity"), f)
+    to.chmod(0o755)
+    pack.unlink()
+
+
 def lay(h, v):
     """Lay a version beside the others, by its maker's own installer: ("there", ""), ("away", why) when it could not be fetched, or
     ("bad", why) when its maker's installer was content and the program does not start or is another version."""
@@ -149,26 +187,29 @@ def lay(h, v):
     remove(h, v)
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
-    # Claude Code and OpenCode: the installer takes the version, and a home of its own to work in. What it brought is moved from there.
-    env, args = {"HOME": str(WORK), "TMPDIR": str(WORK)}, [v] if h == "claude" else ["--version", v, "--no-modify-path"]
-    brought = WORK / (f".local/share/claude/versions/{v}" if h == "claude" else ".opencode/bin/opencode")
+    # Claude Code, Grok and OpenCode: the installer takes the version, and a home of its own to work in. What it brought is moved from there.
+    env, args = {"HOME": str(WORK), "TMPDIR": str(WORK)}, [v] if h in ("claude", "grok") else ["--version", v, "--no-modify-path"]
+    brought = WORK / {"claude": f".local/share/claude/versions/{v}", "grok": ".grok/bin/grok", "antigravity": "agy"}.get(h, ".opencode/bin/opencode")
     if h == "vibe":   # its installer takes no version: uv, which it works with, does. Vibe cannot be moved later, so it is laid where it stays
         (WORK / "version.txt").write_text(f"mistral-vibe=={v}\n")
         env, args, brought = {"UV_CONSTRAINT": str(WORK / "version.txt"), "UV_TOOL_DIR": str(ROOM[h] / v), "UV_TOOL_BIN_DIR": str(ROOM[h] / v / "bin"),
                               "UV_NO_MODIFY_PATH": "1", "PATH": f"{ROOM[h] / v / 'bin'}:{os.environ['PATH']}"}, [], None
     try:
         p, script = None, WORK / "install.sh"
+        if h == "antigravity":
+            unpack(v, brought)
         if h == "claude" and version_of(PROGRAM[h]):   # the one that runs can install another version too, and fetches less than half
             p, said = run([str(PROGRAM[h]), "install", v], 3600, env=env, cwd=str(WORK))
-        if not p or p.returncode or not brought.is_file():
+        if h != "antigravity" and (not p or p.returncode or not brought.is_file()):
             script.write_text(get(INSTALLER[h]))
             p, said = run(["bash", str(script), *args], 3600, env=env, cwd=str(WORK))
         if brought and brought.is_file():
             place(h, v).parent.mkdir(parents=True, exist_ok=True)
-            os.replace(brought, place(h, v))
-    except OSError as e:
-        p, said = None, str(e)
-    done = p is not None and p.returncode == 0 and place(h, v).is_file()
+            os.replace(os.path.realpath(brought), place(h, v))
+        code = p.returncode if p else 0
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.TimeoutExpired) as e:
+        code, said = 1, str(e)
+    done = code == 0 and place(h, v).is_file()
     if done and version_of(place(h, v)) == v:
         os.sync()   # all of it is on the disk before anything leads to it
         return "there", ""
@@ -240,18 +281,25 @@ def sweep(h, keep):
 
 def first():
     for h in WANTED:
-        if version_of(PROGRAM[h]):
-            print(f"{h}: installed")
-            continue
-        old = next((v for v in there(h) if version_of(place(h, v)) == v and turn(h, v)), None)   # what was turned to does not start
-        if old:
-            print(f"{h}: version {old}, which is still there, runs again")
-            continue
-        v = listed()[h]
-        print(f"{h}: installing version {v}")
-        laid, why = lay(h, v)
-        print(f"{h}: installed now" if laid == "there" and turn(h, v) else f"{h}: FAILED, the box tries again in about an hour. {why}")
+        install(h)
     print("all done")
+
+
+def install(h):
+    """See to it that this program is there. True when it is."""
+    if version_of(PROGRAM[h]):
+        print(f"{h}: installed")
+        return True
+    old = next((v for v in there(h) if version_of(place(h, v)) == v and turn(h, v)), None)   # what was turned to does not start
+    if old:
+        print(f"{h}: version {old}, which is still there, runs again")
+        return True
+    v = listed()[h]
+    print(f"{h}: installing version {v}")
+    laid, why = lay(h, v)
+    done = laid == "there" and turn(h, v)
+    print(f"{h}: installed now" if done else f"{h}: FAILED, the box tries again in about an hour. {why}")
+    return done
 
 
 def fetch(again=False):
@@ -309,7 +357,11 @@ def main():
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     if what == "newest":
         for h in PROGRAM:
-            print(h, newest(h))
+            if h == "antigravity":
+                both = [json.loads(get(MANIFEST.format(k))) for k in ("amd64", "arm64")]
+                print(h, both[0]["version"], re.search(r"-(\d+)/", both[0]["url"])[1], *(x["sha512"] for x in both))
+            else:
+                print(h, newest(h))
         return 0
     if what not in ("first", "fetch", "turn"):
         print(__doc__)

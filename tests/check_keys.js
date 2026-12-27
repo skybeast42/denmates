@@ -55,8 +55,8 @@ for (const r of [/\bt\("((?:[^"\\]|\\.)*)"\s*[,)]/g, /\bt\('((?:[^'\\]|\\.)*)'\s
  "mic_err_denied", "mic_err_nomic", "mic_err_net", "mic_err_nospeech", "mic_err_other",
  "Tailscale is not in this box.", "Connect Tailscale first.",
  "The box cannot read its settings (the file settings.json). Until that file is repaired, the page stays closed."].forEach(k => used.add(k));
-// a family (ticket 29): its texts have keys of their own (fm_...), and each one the page's code names counts, also behind a "?"
-for (const x of page.slice(b).matchAll(/"(fm_\w+)"/g)) used.add(x[1]);
+// a family (ticket 29), and a Mate opened to others in it (ticket 46): their texts have keys of their own (fm_..., op_...), and each one the page's code names counts, also behind a "?"
+for (const x of page.slice(b).matchAll(/"((?:fm|op)_\w+)"/g)) used.add(x[1]);
 ["story", "travel", "money"].forEach(th => used.add("c_latin_" + th));   // the three figures only a family has
 // the skills of the box and the own skills of the Mates that ship with it: the page says each in the person's
 // words, under a key it puts together from the names the box sends

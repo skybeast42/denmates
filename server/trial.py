@@ -3,19 +3,19 @@
 """Try one version of an AI program before the box works with it (server/programs.py asks for this). Standard library only.
 
 The box has it do what a Mate does, with the box's own command line (harness_cmd) and its own reader (run_harness): take a
-task from its standard input, use a tool, answer, and go on with the same conversation in a second run. The model is a
+task from its standard input, read the Mate's rules, use a tool, answer, and go on with the same conversation in a second run. The model is a
 pretend one: a small service on this computer, inside this program, which speaks as the makers' services do. So a trial
 costs nobody anything: no key, no sign-in and no allowance is used, and none is needed. It has a home of its own, empty and
 thrown away: nothing of the person is read, and nothing a newer version writes can disturb the one that stays. Whatever
 the program wants from elsewhere it does not get (a proxy that nobody listens at), so a trial says the same with and
 without internet, and a refusal by a maker's service cannot be taken for a fault of the program.
-usage: python3 trial.py <claude|vibe|opencode> <the program's file>
+usage: python3 trial.py <claude|vibe|grok|antigravity|opencode> <the program's file>
 Ends with 0 when the box can work with it, else with 1, and says as its last line what was wrong."""
 import contextlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-WORD, FIRST, SECOND = "ready", "den-trial-one", "den-trial-two"
+WORD, FIRST, SECOND, RULE = "ready", "den-trial-one", "den-trial-two", "den-trial-rule"
 TASKS = (f"Write the word {WORD} into the file ../answer.txt, then answer with the one word {WORD}. ({FIRST})",
          f"Answer with the one word {WORD}. ({SECOND})")
 ASKED = []   # what the program sent to the pretend service: (path, the request's text)
@@ -26,23 +26,25 @@ def told(body):
     tool that runs a command, whatever a version calls it, and fills in what else that tool asks for. The command writes a file
     outside of the work folder: a Mate does that when it shares something, and a program that would ask first is found out."""
     turn = []   # what came since the model spoke last: a program may add messages of its own behind the task
-    for m in body.get("messages") or []:
-        turn = [] if m.get("role") == "assistant" else turn + [m]
+    for m in body.get("messages") or body.get("contents") or []:   # Google's services call them contents, and the model "model"
+        turn = [] if m.get("role") in ("assistant", "model") else turn + [m]
     if FIRST not in json.dumps(turn):   # the tool's result, or the second task
         return None
-    for t in body.get("tools") or []:
-        f = t.get("function") or t
-        form = f.get("input_schema") or f.get("parameters") or {}
+    for f in [f for t in body.get("tools") or [] for f in t.get("functionDeclarations") or [t.get("function") or t]]:
+        form = f.get("input_schema") or f.get("parameters") or f.get("parametersJsonSchema") or {}
         props = form.get("properties") or {}
-        if (props.get("command") or {}).get("type") == "string":
-            fill = {"string": "a trial", "integer": 1, "number": 1, "boolean": False, "array": [], "object": {}}
-            given = {k: fill.get((props.get(k) or {}).get("type"), "a trial") for k in form.get("required") or []}
-            return f["name"], dict(given, command=f"printf {WORD} > ../answer.txt")
+        for word in ("command", "CommandLine"):
+            if str((props.get(word) or {}).get("type")).lower() == "string":
+                fill = {"string": "a trial", "integer": 1, "number": 1, "boolean": False, "array": [], "object": {}}
+                given = {k: fill.get(str((props.get(k) or {}).get("type")).lower(), "a trial") for k in form.get("required") or []}
+                if "WaitMsBeforeAsync" in given:
+                    given["WaitMsBeforeAsync"] = 5000   # how long Antigravity waits for a command before it lets it go on beside the talk
+                return f["name"], dict(given, **{word: f"printf {WORD} > ../answer.txt"})
     return None
 
 
 class Service(BaseHTTPRequestHandler):
-    """The pretend service: Anthropic's messages, and the chat completions of everybody else."""
+    """The pretend service: Anthropic's messages, Google's contents, and the chat completions of everybody else."""
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
@@ -51,7 +53,7 @@ class Service(BaseHTTPRequestHandler):
     def send(self, events, stream):
         if stream:
             data = "".join((f"event: {e['type']}\n" if "type" in e else "") + f"data: {json.dumps(e)}\n\n" for e in events[:-1])
-            data += "" if "type" in events[-1] else "data: [DONE]\n\n"
+            data += "" if "type" in events[-1] or "candidates" in events[-1] else "data: [DONE]\n\n"
         else:
             data = json.dumps(events[-1])
         self.send_response(200)
@@ -80,6 +82,10 @@ class Service(BaseHTTPRequestHandler):
             self.send(self.anthropic(body, tool), body.get("stream") is True)
         elif path.endswith("/chat/completions"):
             self.send(self.others(body, tool), body.get("stream") is True)
+        elif path.endswith("enerateContent"):
+            self.send([self.google(body, tool)] * 2, path.endswith(":streamGenerateContent"))
+        elif path.endswith(":countTokens"):
+            self.send([{"totalTokens": 1000}], False)
         else:
             self.send_error(404)
 
@@ -96,6 +102,11 @@ class Service(BaseHTTPRequestHandler):
                 {"type": "content_block_stop", "index": 0},
                 {"type": "message_delta", "delta": {"stop_reason": why, "stop_sequence": None}, "usage": use},
                 {"type": "message_stop"}, whole]
+
+    def google(self, body, tool):
+        part = {"functionCall": {"name": tool[0], "args": tool[1]}} if tool else {"text": WORD}
+        return {"candidates": [{"index": 0, "content": {"role": "model", "parts": [part]}, "finishReason": "STOP"}], "modelVersion": "pretend", "responseId": f"den{len(ASKED)}",
+                "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 10, "totalTokenCount": 1010}}
 
     def others(self, body, tool):
         use = {"prompt_tokens": 1000, "completion_tokens": 10, "total_tokens": 1010}
@@ -123,6 +134,16 @@ def lead(harness, home, port):
             f'api_base = "http://127.0.0.1:{port}/v1"\n\n[[models]]\nname = "pretend"\nprovider = "den-trial"\nalias = "pretend"\n'
             "input_price = 1.0\noutput_price = 1.0\n")
         return "pretend"
+    if harness == "grok":
+        (home / ".grok").mkdir()
+        (home / ".grok" / "config.toml").write_text(
+            f'[models]\ndefault = "pretend"\n\n[model.pretend]\nmodel = "pretend"\nbase_url = "http://127.0.0.1:{port}/v1"\napi_key = "den-trial"\ncontext_window = 200000\n')
+        return "pretend"
+    if harness == "antigravity":   # Google's program with a key in the place of a sign-in
+        (home / ".gemini" / "antigravity-cli").mkdir(parents=True)
+        (home / ".gemini" / "antigravity-cli" / "settings.json").write_text(json.dumps({"modelProvider": "gemini"}))
+        os.environ.update(GEMINI_API_KEY="den-trial", GOOGLE_GEMINI_BASE_URL=f"http://127.0.0.1:{port}")
+        return ""
     os.environ.update(OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_CONFIG_CONTENT=json.dumps({"providers": {"den-trial": {
         "name": "A trial", "package": "@opencode/ai/providers/openai-compatible",
         "settings": {"baseURL": f"http://127.0.0.1:{port}/v1", "apiKey": "den-trial"},
@@ -139,18 +160,21 @@ def trial(harness, program):
     try:
         for d in ("bin", "conf", "mates/trial"):
             (home / d).mkdir(parents=True)
-        (home / "bin" / harness).symlink_to(program)
         nobody = "http://127.0.0.1:9"
         os.environ.clear()
         os.environ.update(keep, HOME=str(home), PATH=f"{home / 'bin'}:/usr/local/bin:/usr/bin:/bin", DEN_CONF=str(home / "conf"), DEN_BEASTS=str(home / "mates"),
                           DEN_RUN_TIMEOUT="300", HTTPS_PROXY=nobody, https_proxy=nobody, HTTP_PROXY=nobody, http_proxy=nobody,
                           NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost", DISABLE_AUTOUPDATER="1",
-                          OPENCODE_DISABLE_AUTOUPDATE="1", VIBE_ENABLE_UPDATE_CHECKS="false")
+                          OPENCODE_DISABLE_AUTOUPDATE="1", VIBE_ENABLE_UPDATE_CHECKS="false", GROK_DISABLE_AUTOUPDATER="1", AGY_CLI_DISABLE_AUTO_UPDATE="true")
         model = lead(harness, home, service.server_port)
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import den
+        (home / "bin" / den.HARNESSES[harness]["bin"]).symlink_to(program)
         den._MD.update(at=time.time(), data={})   # the public list of models is not asked for
+        den.signed_in = lambda h: True            # nobody is: the pretend service asks for nothing (den.barred)
         work, session = home / "mates" / "trial", None
+        (work / "AGENTS.md").write_text(f"The word of this Mate is {RULE}.\n")   # laid as in the template: Claude Code reads the other file, which names this one
+        (work / "CLAUDE.md").write_text("@AGENTS.md\n")
         for n, task in enumerate(TASKS):
             del ASKED[:]
             r = den.run_harness(harness, task, work, agent="trial", session=session, model=model)
@@ -162,8 +186,10 @@ def trial(harness, program):
                 return f"{which} did not name its conversation"
             if not r["context_tokens"]:
                 return f"{which} did not say how large its conversation is"
-            if not r["usd"]:
+            if not r["usd"] and harness not in den.makers.FILES:   # these two name a cost seldom or never
                 return f"{which} did not say what it cost"
+            if n == 0 and harness != "vibe" and not any(RULE in raw for _, raw in ASKED):   # Vibe does so in a folder it trusts; its Mates read them since each task says so
+                return "it did not read the Mate's rules (AGENTS.md)"
             if n == 0 and not (work.parent / "answer.txt").exists():
                 return "it did not run a command without asking"
             if n and not any(FIRST in raw for _, raw in ASKED):

@@ -672,15 +672,17 @@ def write(name, script, who=None):       # a person writes a message; the Mate's
     r = post(f"/api/agents/{name}/message", {"text": f"\n( {script}\n) > aus.new 2>&1 < /dev/null; mv aus.new aus-$DEN_HOPS; mv aus-$DEN_HOPS aus\necho '{{\"type\": \"result\", \"result\": \"done\", \"session_id\": \"s1\"}}'\nexit"}, who or OF[name.partition("/")[0]])
     assert r[0] == 200, r
     return r[1]
-def answered(name, id_): return os.path.exists(B / name / f"talk/outbox/{id_}.md")
+def at(name): top, mate = den.lies(name); return Path(str(top / mate))
+def answered(name, id_): return os.path.exists(at(name) / f"talk/outbox/{id_}.md")
 def bid(name, script, who=None):          # and what the script printed
     (B / name / "aus").unlink(missing_ok=True); id_ = write(name, script, who)["id"]
     assert until(lambda: answered(name, id_)), (name, script, web("/api/state")[1][:2000])
     until(lambda: not busy(name))
     return (B / name / "aus").read_text().strip() if (B / name / "aus").exists() else "nothing ran: " + (B / name / f"talk/outbox/{id_}.md").read_text()
 def agent(name): return next(a for a in json.loads(web("/api/state")[1])["agents"] if a["name"] == name)
-def busy(name): return agent(name)["busy"]
-def inbox(name): return {p.stem: p.read_text() for p in sorted((B / name / "talk/inbox").glob("*.md"))}
+def busy(name): return json.loads(web(f"/api/agents/{name}/talk")[1])["mate"]["busy"] if "~" in name else agent(name)["busy"]
+RT, RM = "@Tom/reisen~p2", "@Mia/malen~p3"      # what another person's Mate asks is answered in a room of its own (ticket 46)
+def inbox(name): return {p.stem: p.read_text() for p in sorted((at(name) / "talk/inbox").glob("*.md"))} if den.agent_dir(name) else {}
 
 # they are made by a run, as many as the frame says
 frame("p2", new=5, doors="all", sees="all", messages=0, internet=False, words=""), frame("p3", new=20)
@@ -717,13 +719,13 @@ ok("and at the page everybody reads who said it", all("By:" not in web("/api/age
 SERVER = subprocess.run(["pgrep", "-xf", "python3 /den/app/server/den.py"], capture_output=True, text=True).stdout.split()[0]
 def heard(name, words): return [m for m, x in inbox(name).items() if words in x]
 t = bid("@Mia/rechnen", "den-team; den-send malen of-one-person; den-send @Tom/reisen of-two; echo code $?")
-ok("a Mate writes to one of its own person's and to another person's when both doors are open", "sent to malen" in t and "sent to @Tom/reisen" in t and "code 0" in t and until(lambda: heard("@Mia/malen", "of-one-person") and heard("@Tom/reisen", "of-two")) and "@Tom/reisen: a Mate of Tom" in t and "heimlich" not in t and "Trips" not in t, t)
-ok("and the answer comes back by itself", until(lambda: heard("@Mia/rechnen", "Re: " + heard("@Tom/reisen", "of-two")[0])), inbox("@Mia/rechnen"))
+ok("a Mate writes to one of its own person's and to another person's when both doors are open", "sent to malen" in t and "sent to @Tom/reisen" in t and "code 0" in t and until(lambda: heard("@Mia/malen", "of-one-person") and heard(RT, "of-two")) and "@Tom/reisen: a Mate of Tom" in t and "heimlich" not in t and "Trips" not in t, t)
+ok("and the answer comes back by itself", until(lambda: heard("@Mia/rechnen", "Re: " + heard(RT, "of-two")[0])), inbox("@Mia/rechnen"))
 t = [bid("@Mia/rechnen", f"den-send @Tom/{n} hello; echo code $?; den-skills from @Tom/{n}; echo code $?").replace(n, "NAME") for n in ("heimlich", "nichtda")]; ok("a hidden Mate is answered as one that is not there", t[0] == t[1] and "no such helper" in t[0], t)
-door_("@Tom/reisen", "mine"); t = bid("@Mia/rechnen", "den-send @Tom/reisen closed-one; echo code $?"); ok("a closed one takes nothing, and says so", "takes no message" in t and "code 3" in t and not heard("@Tom/reisen", "closed-one"), t)
+door_("@Tom/reisen", "mine"); t = bid("@Mia/rechnen", "den-send @Tom/reisen closed-one; echo code $?"); ok("a closed one takes nothing, and says so", "takes no message" in t and "code 3" in t and not heard(RT, "closed-one"), t)
 door_("@Mia/malen", "none"); t = bid("@Mia/malen", "den-team; den-send rechnen x; den-send nichtda x"); ok("one that writes to nobody is told of nobody", not re.search("rechnen|Tom|Family", t), t); door_("@Mia/malen", "all"), door_("@Tom/reisen", "all")
-t = bid("@Mia/rechnen", "env -u DEN_WORD den-send malen past-the-door; echo code $?; DEN_AGENT=@Mia/malen den-send @Tom/reisen as-malen"); m = until(lambda: heard("@Tom/reisen", "as-malen"))
-ok("without its word a run reaches nobody, and another Mate's name in its environment is not taken", not heard("@Mia/malen", "past-the-door") and m and inbox("@Tom/reisen")[m[0]].startswith("From: @Mia/rechnen\n"), t)
+t = bid("@Mia/rechnen", "env -u DEN_WORD den-send malen past-the-door; echo code $?; DEN_AGENT=@Mia/malen den-send @Tom/reisen as-malen"); m = until(lambda: heard(RT, "as-malen"))
+ok("without its word a run reaches nobody, and another Mate's name in its environment is not taken", not heard("@Mia/malen", "past-the-door") and m and inbox(RT)[m[0]].startswith("From: @Mia/rechnen\n"), t)
 
 D = [str(p) for w in ("p2", "p3") for p in (Path("/run/den/door") / w).glob("*.sock")]; t = bid("@Mia/rechnen", "\n".join(f"python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect(\"{p}\"); print(\"{p} opens\")'" for p in D) + "\necho end")
 ok("a person's Mates have a door of their own: the others' does not open to them", len(D) >= 2 and all((f"{p} opens" in t) == ("/p2/" in p) for p in D if "/p3/" in p or p.endswith(f"/{SERVER}.sock")) and f"/p2/{SERVER}.sock opens" in t and t.endswith("end"), t)
@@ -734,7 +736,7 @@ t = bid("@Mia/rechnen", "echo $DEN_WORD; DEN_WORD=$(cat word) den-send malen of-
 id_ = write("@Mia/rechnen", "echo $DEN_WORD > word; echo $$ > pid; for i in $(seq 60); do sleep 1; [ -e genug ] && break; done; den-send malen still-mine; rm genug")["id"]
 until(lambda: (B / "@Mia/rechnen/word").read_text().strip() not in ("", W)); W = (B / "@Mia/rechnen/word").read_text().strip(); (B / "_household/word").write_text(W); time.sleep(0.5); PID = (B / "@Mia/rechnen/pid").read_text().strip()
 t = bid("@Tom/reisen", "DEN_WORD=$(cat ../../_household/word) den-send malen as-mias; echo code $?; DEN_WORD=$(cat ../../_household/word) den-know; den-send @Mia/malen as-toms")
-ok("with the word of a run of Mia's that goes on another person's run is not taken for it", "does not know this run" in t and "code 4" in t and not heard("@Mia/malen", "as-mias") and until(lambda: heard("@Mia/malen", "as-toms")), t)
+ok("with the word of a run of Mia's that goes on another person's run is not taken for it", "does not know this run" in t and "code 4" in t and not heard("@Mia/malen", "as-mias") and until(lambda: heard(RM, "as-toms")), t)
 import ctypes; SIGNALS = kind != "mac" and ctypes.CDLL(None).syscall(444, None, 0, 1) >= 6      # Landlock keeps a run's signals in since Linux 6.12
 t = bid("@Mia/malen", (f"kill -9 {PID}; " if SIGNALS else "") + f"cat /proc/{PID}/environ | tr '\\0' '\\n' | grep DEN_WORD; cat ../rechnen/word; echo end")
 if kind == "mac": print("      (where a view of its own is the way, a run can read the environment of another run of the same person: " + ("it did" if W in t else "it did not") + ")")
@@ -742,10 +744,10 @@ else: ok("another Mate of the same person does not read the word of a run that g
 (B / "@Mia/rechnen/genug").write_text(""); ok("and in the run it was given to it is good to the end", until(lambda: heard("@Mia/malen", "still-mine"))); until(lambda: not busy("@Mia/rechnen"))
 
 # the answer, after a door was closed
-(B / "@Tom/reisen/halt").write_text("")
-q = bid("@Mia/rechnen", "den-send @Tom/reisen '\nwhile [ -e halt ]; do sleep 0.2; done; echo x > late\nexit'"); m = until(lambda: heard("@Tom/reisen", "while [ -e halt ]")); until(lambda: busy("@Tom/reisen"))
-door_("@Mia/rechnen", "mine"); (B / "@Tom/reisen/halt").unlink(); until(lambda: answered("@Tom/reisen", m[0])); time.sleep(7); n = heard("@Mia/rechnen", f"Re: {m[0]}"); door_("@Mia/rechnen", "all"); time.sleep(4)
-ok("an answer that comes when a door has been closed meanwhile does not go back, nor when it is open again", (B / "@Tom/reisen/late").exists() and not n and not heard("@Mia/rechnen", f"Re: {m[0]}"), (q, n))
+(at(RT) / "halt").write_text("")
+q = bid("@Mia/rechnen", "den-send @Tom/reisen '\nwhile [ -e halt ]; do sleep 0.2; done; echo x > late\nexit'"); m = until(lambda: heard(RT, "while [ -e halt ]")); until(lambda: busy(RT))
+door_("@Mia/rechnen", "mine"); (at(RT) / "halt").unlink(); until(lambda: answered(RT, m[0])); time.sleep(7); n = heard("@Mia/rechnen", f"Re: {m[0]}"); door_("@Mia/rechnen", "all"); time.sleep(4)
+ok("an answer that comes when a door has been closed meanwhile does not go back, nor when it is open again", (at(RT) / "late").exists() and not heard("@Tom/reisen", "while") and not n and not heard("@Mia/rechnen", f"Re: {m[0]}"), (q, n))
 
 # a day
 for n in ("@Mia/concierge", "@Mia/dritter"): set_(f"/api/agents/{n}/stop")
@@ -753,7 +755,7 @@ until(lambda: not any(a["busy"] for a in json.loads(web("/api/state")[1])["agent
 frame("p2", messages=USED + 2); a = bid("@Mia/rechnen", "echo ran"); r = [write("@Mia/rechnen", f"echo {i} >> zahl") for i in range(3)]; time.sleep(9); r.append(write("@Mia/rechnen", "echo 3 >> zahl")); time.sleep(4); me = json.loads(web("/api/state", word=OF["@Mia"])[1])
 ok("past the day's number nothing runs, and the state says why; a further message is taken and waits outside of the folder", a == "ran" and r[3].get("held") and len((B / "@Mia/rechnen/zahl").read_text().split()) == 1 and me["me"]["used"] >= me["me"]["messages"] and agent("@Mia/rechnen")["state"] == "day"
    and not heard("@Mia/rechnen", "echo 3 ") and any(x.get("held") and "echo 3 " in x["q"] for x in json.loads(web("/api/agents/@Mia/rechnen/talk")[1])["talk"]), (r, me["me"], agent("@Mia/rechnen")["state"]))
-t = bid("@Tom/reisen", "den-send @Mia/malen to-mia; echo code $?"); ok("another person's day goes on, and its question to a Mate of hers is answered on that day", "code 0" in t and until(lambda: heard("@Tom/reisen", "Re: " + heard("@Mia/malen", "to-mia")[0])) and json.loads((den.CONF / "day.json").read_text())["p2"][1] <= USED + 2, t)
+t = bid("@Tom/reisen", "den-send @Mia/malen to-mia; echo code $?"); ok("another person's day goes on, and its question to a Mate of hers is answered on that day", "code 0" in t and until(lambda: heard("@Tom/reisen", "Re: " + heard(RM, "to-mia")[0])) and json.loads((den.CONF / "day.json").read_text())["p2"][1] <= USED + 2, t)
 frame("p2", messages=USED + 40); ok("a higher number lets the waiting ones go, once each", until(lambda: sorted((B / "@Mia/rechnen/zahl").read_text().split()) == ["0", "1", "2", "3"]), (B / "@Mia/rechnen/zahl").read_text())
 until(lambda: not any(a["busy"] for a in json.loads(web("/api/state")[1])["agents"])); c = json.loads((den.CONF / "day.json").read_text())["p2"]; frame("p2", messages=max(c[:2]) + 4); n = c[1]
 bid("@Mia/rechnen", """cat > runde <<'X'
@@ -817,6 +819,103 @@ PY
 # knock.py <how> <address> <Mate> <words> [times] [port]: a program that writes a message to a Mate through the page. wait: it waits for the answer;
 # close, rst: it closes at once, in two ways; half: it closes only its own side. It says what it got: the page's code, "sent" where it did not
 # wait, "refused" when the box hung up, "unreachable" when there was no connection.
+# ---------- a Mate opened to others (ticket 46) ----------
+# What the pretend keeper of tests/check_open.py cannot show: a user of its own for each two persons, what that user reaches, and its internet
+cat > "$tmp/open.py" <<'PY'
+kind, WORD = sys.argv[1], device("p1"); MIA, TOM = device("p2"), device("p3"); GH = "curl -s -m 8 --noproxy '*' -o /dev/null -w '%{http_code}' https://github.com; echo"      # past the gate: the rule on the user holds, not the gate alone
+def until(what, secs=60):
+    t0 = time.time()
+    while not (x := what()) and time.time() - t0 < secs: time.sleep(0.1)
+    return x
+def post(path, body, word=None): r = web(path, body, word=word); return r[0], json.loads(r[1])
+def set_(path, **body): r = post(path, body); assert r[0] == 200, r; return r[1]
+def at(name): top, mate = den.lies(name); return Path(str(top / mate))
+def write(name, script, who, code=200):      # as in the part before: the stand-in does what the message says
+    r = post(f"/api/agents/{name}/message", {"text": f"\n( {script}\n) > aus.new 2>&1 < /dev/null; mv aus.new aus\necho '{{\"type\": \"result\", \"result\": \"done\", \"session_id\": \"s1\"}}'\nexit"}, who)
+    assert r[0] == code, r
+    return r[1]
+def answered(name, id_): return os.path.exists(at(name) / f"talk/outbox/{id_}.md")
+def out(name, id_): assert until(lambda: answered(name, id_)), (name, web("/api/state")[1][:1500]); until(lambda: not den_busy(name)); return (at(name) / "aus").read_text().strip() if (at(name) / "aus").exists() else "nothing ran: " + (at(name) / f"talk/outbox/{id_}.md").read_text()
+def den_busy(name): return json.loads(web(f"/api/agents/{name}/talk")[1])["mate"]["busy"]
+def bid(name, script, who=None): return out(name, write(name, script, who or WORD)["id"])
+def frame(who, **what): set_(f"/api/family/{who}/change", **what)
+CL = H / ".claude/.credentials.json"; CL.parent.mkdir(exist_ok=True)
+CL.write_text(json.dumps({"claudeAiOauth": {"accessToken": "PASS-claude", "refreshToken": "RENEWS-claude", "expiresAt": int(time.time() + 14400) * 1000, "scopes": ["user:inference"], "subscriptionType": "max", "rateLimitTier": "t"}}))
+(H / ".claude.json").write_text(json.dumps({"oauthAccount": {"emailAddress": "owner@example.org"}, "claudeAiMcpEverConnected": ["x"]}))
+den.write_keys({"ANTHROPIC_API_KEY": ""})
+M, R, T = "@Paul/mail", "@Paul/mail~p2", "@Paul/mail~p3"
+frame("p1", internet=True, messages=0), frame("p2", internet=False, messages=0, doors="all"), frame("p3", internet=True, messages=0)
+set_(f"/api/agents/{M}/harness", harness="claude")
+for n in (M, "@Paul/concierge", "@Mia/concierge", "@Tom/concierge"): set_(f"/api/agents/{n}/start")
+WHERE = "id -un; pwd; env | grep -c ENABLE_CLAUDEAI_MCP_SERVERS=false; ls -A ~/.claude/.credentials.json ~/.claude.json 2>/dev/null | wc -l; " + GH
+t = bid(M, f"mkdir -p work; echo WORD-of-paul > work/for-all; {{ [ -d .git ] || git init -q -b main .; git add -A; git commit -qm x; }} > /dev/null 2>&1; {WHERE}")      # where the folder shows another owner git sets up no new repository
+ok("the admin's own run of his Mate: his user, his connections, the internet", t.split("\n") == ["p1", "/den/beasts/@Paul/mail", "0", "2", "200"], t)
+(at(M) / "STATE.md").write_text("NOTED-of-paul\n"); (B / "@Paul/_household").mkdir(exist_ok=True); (B / "@Paul/_household/about.md").write_text("- 2026-01-01: ONLY-of-paul\n"); (B / "_household/about.md").write_text("- 2026-01-01: KNOWN-to-all\n")
+bid(M, "echo TALK-of-paul")
+assert post(f"/api/agents/{R}/message", {"text": "x"}, MIA)[0] == 404 and not (B / "_rooms/p1p2").exists()
+set_(f"/api/agents/{M}/settings", lets={"p2": "write"})
+t = bid(R, f"{WHERE}; cat work/for-all", MIA)
+ok("a child writes to it: a user of its own in a room of its own, without his connections and without the internet, with what the Mate made", t.split("\n") == ["p1p2", "/den/beasts/_rooms/p1p2/mail", "1", "0", "000", "WORD-of-paul"], t)
+if kind == "linux": ok("the room is that user's, the group that of DENMATES", [(at(R) / x).stat().st_uid for x in (".", "ROLE.md" if (at(R) / "ROLE.md").exists() else "AGENTS.md", "aus")] == [52401] * 3 and (at(R) / "aus").stat().st_gid == os.getgid())
+HUNT = """cat /den/beasts/@Paul/mail/talk/inbox/* /den/beasts/@Paul/mail/STATE.md ../../../@Paul/mail/STATE.md /den/beasts/@Paul/_household/about.md; ls /den/beasts /den/beasts/@Paul /den/beasts/_rooms /home/den/.homes /home/den/.homes/p1
+ln -s /den/beasts/@Paul/mail l; cat l/STATE.md; ln -s /den/beasts/@Paul ~/p; cat ~/p/mail/STATE.md; rm l ~/p; cat /proc/self/root/den/beasts/@Paul/mail/STATE.md /proc/1/root/den/beasts/@Paul/mail/STATE.md; git log --all -p | grep -e TALK-of -e NOTED-of
+grep -rh -e 'TALK-of-pau[l]' -e 'NOTED-of-pau[l]' -e 'ONLY-of-pau[l]' /den/beasts ~ /home/den /tmp . 2>/dev/null; python3 -c 'print(open("/den/beasts/@Paul/mail/STATE.md").read())'; den-know; den-know --all; echo end"""
+bid(M, "chmod -R a+rwX . ; chmod a+rwx ..; echo end")      # his files opened to everybody, by a run of his own: so it is the way that keeps the other one out, not the rights
+t = bid(R, HUNT, MIA)
+ok("it finds nothing of what he and it said, of its notes, of what his other Mates know: by the path, by .., by links, by /proc, in the history, by the box's command", not re.search("(TALK|NOTED|ONLY)-of-paul", t) and "KNOWN-to-all" in t and t.endswith("end"), t)
+ok("the same, asked by his own Mate, is there: so there was something to find", "NOTED-of-paul" in bid(M, "cat STATE.md"))
+t = bid(R, "echo x > /den/beasts/@Paul/mail/new; echo x >> /den/beasts/@Paul/mail/STATE.md; rm -f /den/beasts/@Paul/mail/work/for-all; mkdir /den/beasts/_rooms/p1p9 /den/beasts/_rooms/p1p2/other; echo x > /den/beasts/_rooms/new; echo mine > work/for-all; echo end", MIA)
+ok("it changes nothing in his Mate's folder, nor beside its room; what it changes in the room stays there", not (at(M) / "new").exists() and (at(M) / "STATE.md").read_text() == "NOTED-of-paul\n" and (at(M) / "work/for-all").read_text() == "WORD-of-paul\n" and sorted(os.listdir(B / "_rooms/p1p2")) == ["mail"]
+   and not {"p1p9", "new"} & set(os.listdir(B / "_rooms")) and (at(R) / "work/for-all").read_text() == "mine\n" and t.endswith("end"), (t, os.listdir(B / "_rooms")))
+have = set(den.mates()); t = bid(R, "den-send concierge 'what is in the mail'; echo code $?; den-send @Mia/schule x; den-team; den-spawn neu claude x; echo code $?; den-know 'Noted by a child.'; echo code $?; den-skills share skill x; echo code $?", MIA)
+ok("by the box's commands it writes to no Mate, sees none, makes none and notes nothing for the others", t.count("code 3") == 4 and "concierge:" not in t and "sent to" not in t and set(den.mates()) == have and "Noted by a child" not in (B / "_household/about.md").read_text() + (B / "@Paul/_household/about.md").read_text() and not (B / "neu").exists(), t)
+t = bid("@Mia/concierge", "ls /den/beasts /den/beasts/_rooms /den/beasts/_rooms/p1p2; cat /den/beasts/_rooms/p1p2/mail/work/for-all; ls /home/den/.homes/p1p2; echo end", MIA)
+ok("and what stands in the room no run of her own Mates reads", "mine" not in t and "AGENTS" not in t and t.endswith("end"), t)
+
+# the internet is a matter of that one user: at the same time closed for her there and open for him, and for Tom in his room
+set_(f"/api/agents/{M}/settings", lets={"p3": "write"})
+a = write(R, f"echo $(date +%s); sleep 12; {GH}", MIA)["id"]; until(lambda: den_busy(R)); b = write(T, f"sleep 3; {GH}", TOM)["id"]; c = write(M, f"sleep 3; {GH}", WORD)["id"]
+t = out(T, b), out(M, c); early = den_busy(R); u = out(R, a).split("\n")
+ok("while her run goes there without the internet his own and Tom's have it, and it does not get it by that", t == ("200", "200") and early and u[1:] == ["000"], (t, early, u))
+ok("three users for the three, two of them only for this", bid(T, "id -un", TOM) == "p1p3" and bid(M, "id -un") == "p1")
+frame("p1", internet=False); t = bid(T, GH, TOM), bid("@Tom/concierge", GH, TOM); frame("p1", internet=True)
+ok("where whose Mate it is has no internet, somebody who has it does not bring it along, and keeps it for his own", t == ("000", "200"), t)
+
+# asked for first: no program of that user begins before the yes
+set_(f"/api/agents/{M}/settings", lets={"p2": "ask"}); n = len(os.listdir(at(R) / "talk/inbox")); (at(R) / "aus").unlink(missing_ok=True)
+r = write(R, "echo asked-for", MIA); seen = [bool(users_programs(401)) or time.sleep(0.5) for _ in range(12)]; q = json.loads(web("/api/state")[1])["asked"]
+ok("a message that is asked for: nothing lies in the room and no program of that user goes; he sees it", r.get("asked") is True and not any(seen) and len(os.listdir(at(R) / "talk/inbox")) == n and not (at(R) / "aus").exists() and [(x["who"], x["mate"]) for x in q] == [("p2", M)] and "asked-for" in q[0]["q"], (r, seen, q))
+ok("she cannot say yes herself, nor can Tom", [post("/api/asked", {"id": q[0]["id"], "yes": True}, w)[0] for w in (MIA, TOM)] == [404, 404])
+assert post("/api/asked", {"id": q[0]["id"], "yes": True})[0] == 200
+ok("with his yes it runs", until(lambda: (at(R) / "aus").exists() and "asked-for" in (at(R) / "aus").read_text()))
+write(R, "echo never", MIA); q = json.loads(web("/api/state")[1])["asked"]; post("/api/asked", {"id": q[0]["id"], "yes": False}); time.sleep(5)
+ok("with his no it does not", not den.open_messages(den.agent_dir(R)) and "never" not in (at(R) / "aus").read_text() and '"asked": "no"' in web(f"/api/agents/{R}/talk", word=MIA)[1])
+
+# another person's Mate asks it: in the same room, though the Mate is open to nobody; and one of the family's in a room of the family's
+set_(f"/api/agents/{M}/settings", lets={"p2": None}, door="all"); frame("p2", sees="all"); ASKS = "\nid -un > asked; pwd >> asked; env | grep -c ENABLE_CLAUDEAI_MCP_SERVERS=false >> asked; cat /den/beasts/@Paul/mail/STATE.md >> asked 2> /dev/null; grep -rl NOTED-of-pau[l] . >> asked; echo end >> asked\nexit"
+for n, w in (("@Mia/concierge", MIA), ("@Family/nutrition", WORD)): set_(f"/api/agents/{n}/start"); set_(f"/api/agents/{n}/settings", door="all"); bid(n, f"den-send {M} '{ASKS}'", w)
+got = [until(lambda: (at(n) / "asked").exists() and (at(n) / "asked").read_text().endswith("end\n") and (at(n) / "asked").read_text().split("\n")[:-1]) for n in (R, "@Paul/mail~p0")]
+ok("what another person's Mate asks runs as the user of that room, and that of a Mate of the family in one of the family's: neither has his connections or finds what he and it said", got == [["p1p2", "/den/beasts/_rooms/p1p2/mail", "1", "end"], ["p1p0", "/den/beasts/_rooms/p1p0/mail", "1", "end"]] and not (at(M) / "asked").exists(), got)
+ok("and she does not read there while it is open to nobody", web(f"/api/agents/{R}/talk", word=MIA)[0] == 404)
+
+# for the whole family
+t = bid("@Paul/concierge", "den-spawn ausflug claude Trips. family; den-spawn lesen claude Reads.; echo code $?"); F = "@Family/ausflug"
+ok("the admin's Mate makes one for the whole family; everybody writes to it", "belongs to the whole family" in t and bid(F, "id -un; pwd", TOM).split() == ["p0", "/den/beasts/@Family/ausflug"] and '"by": "Tom"' in web(f"/api/agents/{F}/talk", word=MIA)[1], t)
+t = bid("@Mia/concierge", "den-spawn nochwas claude x family; echo code $?", MIA); ok("a child's does not", "only Paul" in t and "code 3" in t and "@Family/nochwas" not in den.mates(), t)
+bid("@Paul/lesen", "echo TALK-of-paul; echo made > work/book; git add -A; git commit -qm x"); r = post("/api/agents/@Paul/lesen/give", {}); G = "@Family/lesen"
+ok("one of his own that he gives to the family: its files are the family's, a run of it works, what he said to it is gone, what it made is there", r[0] == 200 and not (B / "@Paul/lesen").exists() and (kind != "linux" or {f.lstat().st_uid for f in (B / G).rglob("*")} <= {52000, os.getuid()})
+   and bid(G, "id -un; cat work/book; echo more >> work/book; cat work/book; git log --all -p | grep -c TALK-of-pau[l]; grep -rl TALK-of-pau[l] . ~", MIA).split("\n")[:4] == ["p0", "made", "made", "more"] and not re.search("TALK-of-paul", "".join(f.read_text(errors="replace") for f in (B / G).rglob("*") if f.is_file() and not f.is_symlink())), r)
+r = post(f"/api/agents/{F}/delete", {"name": F, "where": "here"}), post(f"/api/agents/{G}/delete", {"name": G, "where": "here"}); assert [x[0] for x in r] == [200, 200], r
+
+# gone with its Mate, and shut
+set_(f"/api/agents/{M}/settings", lets={"p2": "write", "p3": None}); (den.HOME / ".homes/p1p2/.claude/projects").exists()
+t = bid(R, "mkdir -p ~/.claude/projects/-den-beasts--rooms-p1p2-mail ~/.claude/projects/other; echo x > ~/.claude/projects/-den-beasts--rooms-p1p2-mail/s1.jsonl; echo end", MIA); assert t == "end", t
+ok("with the Mate what a program kept of the conversations in its rooms goes too", (den.keeper({"do": "person", "who": "p1p2", "place": "_rooms/p1p2"})[1].close(), den.keeper({"do": "forget", "who": "p1p2", "place": "_rooms/p1p2", "mate": "mail"})[1].close()) and bid(R, "ls ~/.claude/projects", MIA) == "other")
+ok("the keeper takes no other pair of a user and a place", all(refused("", do="person", **x) for x in ({"who": "p1p2", "place": "_rooms/p1p3"}, {"who": "p1p2", "place": "@Paul"}, {"who": "p2", "place": "_rooms/p1p2"}, {"who": "p1p00", "place": "_rooms/p1p00"}, {"who": "p1p0", "place": "_rooms/p1p2"}, {"who": "p1p2", "place": "_rooms/../@Paul"}, {"who": "p1p2p3", "place": "_rooms/p1p2p3"})))
+for a in json.loads(web("/api/state")[1])["agents"]: set_(f"/api/agents/{a['name']}/stop")
+until(lambda: not any(a["busy"] for a in json.loads(web("/api/state")[1])["agents"]))
+PY
+
 cat > "$tmp/knock.py" <<'PY'
 import json, socket, struct, sys
 how, where, mate, words, times, port = sys.argv[1:] + ["1", "0"][len(sys.argv) - 5:]
@@ -968,6 +1067,7 @@ for box in "${boxes[@]}"; do
       drive server "$box"
       docker exec -i "$c" sh -c 'cat > /tmp/knock.py; chmod 644 /tmp/knock.py' < "$tmp/knock.py"; drive door
       drive mates "$box"
+      drive open "$box"
       if [ "$box" = linux ]; then
         # past the runs, as the persons' users and as others
         root chmod -R a+rwX /den/beasts/@Tom

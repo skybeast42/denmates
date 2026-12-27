@@ -1,4 +1,26 @@
 {
+ "0.8.0": {
+  "de": ["In der Familie öffnest du einen Mate für andere: für alle oder für einzelne, sofort oder erst nach deinem Ja. Jeder hat dort sein eigenes Gespräch. Was du mit deinem Mate besprichst, bekommen die anderen nicht zu sehen.",
+         "Zwei KI-Dienste sind dazugekommen: Grok und Antigravity von Google. Melde dich unter Einstellungen an, dann laufen deine Mates auch damit.",
+         "Bei OpenCode meldest du dich jetzt mit einem OpenCode-Konto an. ChatGPT und GitHub Copilot stehen dort nicht mehr zur Wahl. Was schon verbunden ist, läuft weiter, bis du es trennst.",
+         "Bilder stehen im Gespräch jetzt groß und in ihrer eigenen Form. Und auf Grok kann ein Mate auch Bilder malen."],
+  "en": ["In a family you open a Mate to others: to all or to single persons, at once or only after your yes. Everybody has a conversation of their own there. What you and your Mate say to each other the others do not get to see.",
+         "Two AI services are new: Grok, and Antigravity by Google. Sign in under Settings, and your Mates run on them too.",
+         "At OpenCode you now sign in with an OpenCode account. ChatGPT and GitHub Copilot are no longer offered there. What is connected already goes on working until you disconnect it.",
+         "Pictures now stand in the conversation large and in their own form. And on Grok a Mate can paint pictures, too."],
+  "fr": ["En famille, vous ouvrez un Mate à d'autres : à tous ou à certaines personnes, tout de suite ou seulement après votre oui. Chacun y a sa propre conversation. Ce que vous dites avec votre Mate, les autres ne le voient pas.",
+         "Deux services IA s'ajoutent : Grok, et Antigravity de Google. Connectez-vous dans les Réglages, et vos Mates tournent aussi dessus.",
+         "Chez OpenCode, vous vous connectez maintenant avec un compte OpenCode. ChatGPT et GitHub Copilot n'y sont plus proposés. Ce qui est déjà connecté continue de fonctionner jusqu'à ce que vous le déconnectiez.",
+         "Les images s'affichent maintenant en grand dans la conversation, dans leur propre format. Et avec Grok, un Mate sait aussi peindre des images."],
+  "it": ["In famiglia apri un Mate ad altri: a tutti o a singole persone, subito o solo dopo il tuo sì. Ognuno ha lì la sua conversazione. Quello che vi dite tu e il tuo Mate, gli altri non lo vedono.",
+         "Ci sono due servizi IA in più: Grok, e Antigravity di Google. Accedi in Impostazioni, e i tuoi Mates girano anche su questi.",
+         "A OpenCode ora accedi con un account OpenCode. ChatGPT e GitHub Copilot lì non si possono più scegliere. Quello che è già collegato continua a funzionare finché non lo scolleghi.",
+         "Le immagini ora si vedono grandi nella conversazione, nella loro forma. E con Grok un Mate sa anche dipingere immagini."],
+  "es": ["En familia abres un Mate a otros: a todos o a personas concretas, enseguida o solo después de tu sí. Cada uno tiene allí su propia conversación. Lo que habláis tú y tu Mate, los demás no lo ven.",
+         "Hay dos servicios de IA más: Grok, y Antigravity de Google. Inicia sesión en Ajustes, y tus Mates funcionan también con ellos.",
+         "En OpenCode ahora inicias sesión con una cuenta de OpenCode. ChatGPT y GitHub Copilot ya no se ofrecen allí. Lo que ya está conectado sigue funcionando hasta que lo desconectes.",
+         "Las imágenes se ven ahora grandes en la conversación, con su propia forma. Y con Grok un Mate también puede pintar imágenes."]
+ },
  "0.7.0": {
   "de": ["Nutzt du Denmates allein, kommen deine Mates nicht mehr an die Anmeldungen und Keys in der Box. Jeder bekommt nur das, womit er läuft. Dafür beginnt jedes Gespräch einmal neu, aus den Notizen deiner Mates.",
          "Spielzeit für Kinder: Unter Familie stellst du ein, wie viele Minuten am Tag sie Spiele spielen, die ihre Mates gemacht haben, und wie viele je Spiel. Ein Kind beginnt mit 30 und 3.",

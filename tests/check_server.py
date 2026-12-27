@@ -797,10 +797,14 @@ out5, _, code5 = real_program([sys.executable, str(hang)], str(scratch), dict(os
 ok(code5 is None and out5 == "started\n" and time.time() - t0 < 10, "a program that never reads its task is stopped when its time is over, as any other")
 calls.clear()
 den.run_program = pretend([Script("ok") for _ in den.HARNESSES], calls)
+later = [den.run_harness(h, "Mia hat am Montag Geburtstag", writer, agent="writer")["problem"] for h in den.makers.FILES]
+ok(not calls and [x["kind"] for x in later] == ["signin"] * 2, "Grok and Antigravity are not started while nobody has signed in there, and the answer says so")
+real_barred, den.barred = den.barred, lambda harness, p: ""
 for h in den.HARNESSES:
     den.run_harness(h, "Mia hat am Montag Geburtstag", writer, agent="writer", session="s1")
-ok([c[0] for c in calls] == list(den.HARNESSES) and all(c.task == "Mia hat am Montag Geburtstag" and "Mia" not in " ".join(c) for c in calls),
-   "on each of the three programs the task is handed over that way and is nowhere in the command line")
+den.barred = real_barred
+ok([c[0] for c in calls] == [x["bin"] for x in den.HARNESSES.values()] and all(c.task == den.makers.task(h, "Mia hat am Montag Geburtstag") and "Mia" not in " ".join(c) for h, c in zip(den.HARNESSES, calls)) and json.loads(calls[list(den.HARNESSES).index("antigravity")].task)["message"]["content"] == "Mia hat am Montag Geburtstag",
+   "on each of the five programs the task is handed over that way and is nowhere in the command line")
 ok(den.shown_path(str(runner / "work" / "2026-12-24_plan" / "index.html"), runner) == "work/2026-12-24_plan/index.html" and den.shown_path("STATE.md", runner) == "STATE.md"
    and den.shown_path("/etc/passwd", runner) == "passwd" and den.shown_path("../writer/ROLE.md", runner) == "ROLE.md" and den.shown_path("a\nb\x1b.md", runner) == "ab.md"
    and len(den.shown_path("work/" + "x" * 300 + ".md", runner)) == 80 and den.shown_path(None, runner) == "",

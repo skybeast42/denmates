@@ -192,19 +192,25 @@ inst = "--installing" not in flags
 free = "opencode/deepseek-v4.1-flash-free"
 state = {
  "settings": {"daily_cap_usd": 5.0, "language": None if "--first" in flags else lang, "opencode_model": "",
-              "claude_model": "", "vibe_model": "",
+              "claude_model": "", "vibe_model": "", "grok_model": "", "antigravity_model": "",
               "refresh_tokens": 200000, "look": "d" if first else look, "password": net not in ("off", "missing")},
  "harnesses": {"claude": {"title": "Claude Code", "help": "", "installed": inst, "signed_in": False, "test": None, "login_running": False},
                "vibe": {"title": "Vibe", "help": "", "installed": inst, "signed_in": True if inst else False, "test": None, "login_running": False},
+               # Grok is signed in to, Antigravity is not
+               "grok": {"title": "Grok", "help": "", "installed": inst, "signed_in": inst, "test": None, "login_running": False},
+               "antigravity": {"title": "Antigravity", "help": "", "installed": inst, "signed_in": False, "test": None, "login_running": False},
                "opencode": {"title": "OpenCode", "help": "", "installed": inst, "signed_in": None, "login_running": False,
                             "test": {"ok": True, "running": False, "secs": 4, "text": "ready"} if inst else None}},
  "models": {"claude": {"list": ["opus", "claude-fable-5-2", "sonnet", "haiku"], "chosen": "", "auto": "claude-fable-5-2", "fixed": False,
                        "names": {"opus": "Opus 5.6", "claude-fable-5-2": "Fable 5.2", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5"}},
-            "vibe": {"list": ["mistral-large-4-0", "mistral-5-0-flash", "mistral-5-0-nano", "zai-glm-5-3"] if inst else [], "chosen": "", "auto": "mistral-5-0-flash", "fixed": False}},
+            "vibe": {"list": ["mistral-large-4-0", "mistral-5-0-flash", "mistral-5-0-nano", "zai-glm-5-3"] if inst else [], "chosen": "", "auto": "mistral-5-0-flash", "fixed": False},
+            "grok": {"list": ["grok-4.6", "grok-4.5"] if inst else [], "names": {"grok-4.6": "grok-4.6", "grok-4.5": "grok-4.5"}, "chosen": "", "auto": "grok-4.6", "fixed": False},
+            "antigravity": {"list": [], "names": {}, "chosen": "", "auto": "", "fixed": False}},
  "min_window": 200000, "free": {"wait_until": None, "blocked": []},
  "opencode": {"fixed": False, "auto": free if inst else "", "chosen": "", "preferred": True, "small": 0,
               "models": [free, "opencode/mimo-v2.6-flash-free", "opencode/flint-v1.1-free", "openai/gpt-5.5"] if inst else [],
-              "data": {"opencode/flint-v1.1-free": "learns"} if inst else {}},
+              "data": {"opencode/flint-v1.1-free": "learns"} if inst else {},
+              "before": [{"id": "cred1", "service": "openai", "name": "ChatGPT"}] if inst else []},   # connected in an earlier version
  "agents": agents, "network": nets[net],
  # ticket 24: the Mates the person retired (none at first), where the archive lies, and the Mate that always stays
  "retired": [], "archive": ["_archive"], "keeper": "concierge",
@@ -213,7 +219,7 @@ state = {
                           "per_agent": {"nutrition": 5.0 if "--overcap" in flags else 0.42} if count > 1 else {}},
  "version": "0.5.0",
  "box": {"version": "0.5.0", "own": [], "looked": "2026-12-24T06:00:00+00:00", "step": "", "problem": "", "failed": "", "newer": "", "way": "", "news": []},   # ticket 40
- "update": {"versions": {"claude": "2.1.119 (Claude Code)", "vibe": "1.4.2", "opencode": "0.9.14"} if inst else {},
+ "update": {"versions": {"claude": "2.1.119 (Claude Code)", "vibe": "1.4.2", "grok": "1.0.116", "antigravity": "1.6.4", "opencode": "0.9.14"} if inst else {},
             "last": "2026-12-24T06:00:00+00:00", "running": False, "failed": None},
 }
 hello = {"de": ("Hallo", "Hallo! Wobei kann ich helfen?", "Was kannst du?"), "en": ("Hello", "Hello! What can I help with?", "What can you do?"),
@@ -621,7 +627,7 @@ BOX_JS = r"""
       if ("daily_cap_usd" in body) s.costs.cap_usd = s.settings.daily_cap_usd = Math.max(0, Number(body.daily_cap_usd));
       if ("refresh_tokens" in body) s.settings.refresh_tokens = Math.min(Math.max(Math.trunc(Number(body.refresh_tokens)), 10000), 500000);
       if ("opencode_model" in body) { s.settings.opencode_model = s.opencode.chosen = body.opencode_model || ""; s.opencode.auto = body.opencode_model || B.free; }
-      ["claude", "vibe"].forEach(function (h) { if ((h + "_model") in body) s.settings[h + "_model"] = s.models[h].chosen = body[h + "_model"] || ""; });
+      ["claude", "vibe", "grok", "antigravity"].forEach(function (h) { if ((h + "_model") in body) s.settings[h + "_model"] = s.models[h].chosen = body[h + "_model"] || ""; });
       if (body.look === "c" || body.look === "d") s.settings.look = body.look;
       if ("opencode_websearch" in body) {   // web search for Mates on OpenCode: on or off, and nothing else in the request
         if (typeof body.opencode_websearch !== "boolean" || Object.keys(body).length !== 1) __err.push("the page sent the box something else than on or off for web search: " + JSON.stringify(body));
@@ -642,6 +648,7 @@ BOX_JS = r"""
       var h = m[1], act = m[2] || "start"; t = term[h];
       if (method === "GET") { if (!t) return {alive: false, screen: "", urls: []}; t.polls++;
         return {screen: "Welcome.\n\nOpen this link in your browser:\n" + (t.polls > 1 ? t.url : "...") + "\n\nPaste the code here >", urls: t.polls > 1 ? [t.url] : [], alive: !t.done, code: t.done ? 0 : null}; }
+      if (act === "part") { s.opencode.before = s.opencode.before.filter(function (x) { return x.id !== body.id; }); return {ok: true}; }
       if (act === "start") {
         if (h === "tailscale") {
           if (!s.network.available) return {error: "Tailscale is not in this box."};
@@ -1214,17 +1221,17 @@ RUN_JS = r"""
 
     // settings: the AI services and their sign-in
     go("einstellungen", null, true);
-    ok($$("#harnesses > li").length === 3, "three AI services");
+    ok($$("#harnesses > li").map(function (e) { return e.id; }).join() === "h-claude,h-vibe,h-grok,h-antigravity,h-opencode", "five AI services");
     if (S.harnesses.claude.installed) {
       var buttons = $$("#harnesses [data-login]");
-      ok(buttons.length === 6, "sign-in buttons: Claude and its token, Vibe, OpenCode three ways; found " + buttons.length);
+      ok(buttons.length === 6, "sign-in buttons: one for each service, and Claude's token; found " + buttons.length);
       for (var b of buttons) {
         var id = b.dataset.login; click(b, "sign in " + id); await wait(40);
         ok(openLogin === id && !!$("#h-" + id + " .lpanel") && $$(".lpanel").length === 1, "the sign-in panel of " + id + " opens, alone");
         await pollLogin(); await pollLogin();
         ok(!!$("#h-" + id + " a.link") && $("#h-" + id + " .screen").textContent.length > 10, "the caught link and the screen show for " + id);
       }
-      ok(called('POST /api/login/claude {"mode":"token"}') && called('POST /api/login/opencode {"provider":"chatgpt"}') && called('POST /api/login/opencode {"provider":"copilot"}'), "token and providers reach the box");
+      ok(called('POST /api/login/claude {"mode":"token"}') && called('POST /api/login/opencode {}') && called('POST /api/login/grok {}') && called('POST /api/login/antigravity {}'), "the token and the sign-ins reach the box");
       ["Enter", "Up", "Down", "Escape"].forEach(function (k) { click($('#h-opencode [data-key="' + k + '"]'), "key " + k); });
       await wait();
       ok(["Enter", "Up", "Down", "Escape"].every(function (k) { return called('POST /api/login/opencode/input {"key":"' + k + '"}'); }), "the four keys reach the box");
@@ -1233,6 +1240,11 @@ RUN_JS = r"""
       ok($("#h-opencode .st").textContent.length > 0, "the end of the sign-in is said");
       click($("#h-opencode [data-closelogin]"), "close"); await wait();
       ok(called("POST /api/login/opencode/stop") && !$(".lpanel") && openLogin === null, "close ends the sign-in");
+      // what was connected through OpenCode in an earlier version goes on until the person takes it away
+      ok($("#h-opencode .before").textContent.indexOf(t("oc_before", {name: "ChatGPT"})) === 0, "an earlier connection is named on OpenCode's card");
+      click($("#h-opencode [data-part]"), "disconnect"); await wait(60);
+      ok(called('POST /api/login/opencode/part {"id":"cred1"}') && !$("#h-opencode .before").textContent, "and can be taken away");
+      ok(!!$("#model-grok") && $("#model-grok").options.length === 3 && $("#model-grok").options[0].textContent.indexOf("grok-4.6") > 0 && !$("#model-antigravity"), "Grok's models can be chosen; where none is known there is no list");
       click($("#h-claude [data-test]"), "test"); await wait();
       ok(called("POST /api/test/claude") && $("#h-claude .t").textContent.indexOf("ready") >= 0, "the test shows its answer");
       // a model for each of the three services, the sign-in's state, who runs on what
@@ -1251,7 +1263,7 @@ RUN_JS = r"""
       var sc = $('#h-claude button[data-login]:not([data-opt])'), sv = $('#h-vibe button[data-login]:not([data-opt])');
       ok(sc.textContent === t("btn_signin") && sc.classList.contains("primary") && sv.textContent === t("btn_signin_again") && !sv.classList.contains("primary"),
          "a service that is connected offers to sign in again, quietly; one that is not offers to sign in");
-      ok($$("#harnesses .who").length === 3 && $$("#harnesses .who").every(function (e) { return e.textContent.length > 8; }), "each service says which helpers run on it");
+      ok($$("#harnesses .who").length === 5 && $$("#harnesses .who").every(function (e) { return e.textContent.length > 8; }), "each service says which helpers run on it");
       // One helper is put into the states that hold it back, one after the other. Each time the card, both
       // pictures, the service's card, the helper's own view and its conversation must say the same (finding U2).
       var fa = S.agents.find(function (a) { return a.harness === "opencode"; });
@@ -1996,7 +2008,7 @@ RUN_JS = r"""
     await wait(400); await refresh();
     ok($("#src").href === "https://github.com/skybeast42/denmates/tree/v0.5.0" && $("#src-name").textContent.includes("0.5.0") && $("#src").textContent.length > 5 && $("#src").offsetHeight > 0,
        "at the foot of the page stands where the source of this version lies");
-    ok(!$("#upd").disabled && $$("#versions tr").length === 3 && $("#upd-fail").hidden, "after the update the versions show");
+    ok(!$("#upd").disabled && $$("#versions tr").length === 5 && (!S.harnesses.grok.installed || $("#versions").textContent.indexOf("?") < 0) && $("#upd-fail").hidden, "after the update the versions of all five show");
     B.state.update.failed = {at: "2026-12-24T07:10:00+00:00", programs: ["claude", "vibe"], why: "a program could not be updated"}; await refresh();
     ok(!$("#upd-fail").hidden && $("#upd-fail").textContent === t("upd_failed", {d: when("2026-12-24T07:10:00+00:00")}) + " " + t("upd_failed_p", {names: "Claude Code, Vibe"}),
        "an update that did not work is said in plain words, with the programs it left as they were: " + $("#upd-fail").textContent);
@@ -2021,7 +2033,7 @@ RUN_JS = r"""
     var other = B.code === "fr" ? "Español" : "Français", otherCode = B.code === "fr" ? "es" : "fr", before = $("#set-h").textContent;
     click($('#langdlg [data-lang="' + other + '"]'), other); await wait();
     ok(LANG === otherCode && $("#set-h").textContent !== before && !$("#langdlg"), "the page changes to " + other);
-    ok($$("#harnesses > li").length === 3 && !/\{\w+\}/.test(words()), "the texts are all there in " + other + " " + (words().match(/.{0,40}\{\w+\}.{0,20}/) || ""));
+    ok($$("#harnesses > li").length === 5 && !/\{\w+\}/.test(words()), "the texts are all there in " + other + " " + (words().match(/.{0,40}\{\w+\}.{0,20}/) || ""));
     showLangDialog(); $("#langother").value = "Nederlands"; click($("#langdlg [data-act=langother]"), "another language"); await wait();
     ok(S.settings.language === "Nederlands" && LANG === "en", "another language keeps the English page");
     await setLang(B.want); await wait();

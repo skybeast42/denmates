@@ -199,6 +199,14 @@ ok(time.time() - t0 < 3, "a long answer without one is read quickly", time.time(
 m = talk("kueche")["talk"][-1]
 ok([x["path"] for x in m["shows"]] == [F + "igel.png"] and [x["path"] for x in m["pics"]] == [f"talk/pictures/{mid}-1.png"] and "Ich habe ihn" in m["a"], "the page gets both, and the words as they are", m)
 
+(w / "zu.png").write_bytes(PNG)
+(w / "zu.png").chmod(0)      # as Grok lays one: until its run has ended nobody else may read it
+(kueche / "talk/outbox" / f"{mid}.md").write_text(f"{F}igel.png {F}zu.png {F}falsch.png {F}plan.svg\n")
+shows = lambda: [x["path"] for x in talk("kueche")["talk"][-1]["shows"]]
+ok(os.geteuid() == 0 or shows() == [F + "igel.png", F + "plan.svg"] and show("kueche", F + "zu.png")[0] == 404, "one that the box cannot show yet, or never, is not named to the page", shows())
+(w / "zu.png").chmod(0o664)
+ok(shows() == [F + "igel.png", F + "zu.png", F + "plan.svg"] and show("kueche", F + "zu.png")[0] == 200, "and is as soon as the box may read it", shows())
+
 # what the page gets for an address
 r = [show("kueche", p) for p in (F + "igel.png", f"talk/pictures/{mid}-1.png", F + "igel%20gross.jpg", F + "plan.svg")]
 ok([(x[0], x[2]["content-type"]) for x in r] == [(200, "image/png"), (200, "image/png"), (200, "image/jpeg"), (200, "image/svg+xml")] and r[0][1] == PNG and r[3][1] == SVG, "a picture is served as what it is", [x[2] for x in r])

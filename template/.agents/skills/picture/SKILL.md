@@ -14,5 +14,6 @@ description: Change a picture (cut, turn, brighten, make smaller, black and whit
    `xmlns="http://www.w3.org/2000/svg"`, a `viewBox`, `width` and `height`, and nothing from the internet in it. The
    numbers of a chart come from a script (rule 5).
 5. Name the new picture by its path in your answer, as `work/<folder>/garden.jpg`. The page shows it under your answer.
-6. You cannot make a photo or a painting, take a person or a thing out of a photo, or change a face. Say so in one
-   sentence, and offer what you can do.
+6. Asked for a photo or a painting: if you have a tool of your own that makes pictures, use it, lay the picture into
+   the work folder and name it as in 5. If you have none, you cannot do it. You also cannot take a person or a thing
+   out of a photo, or change a face. Say so in one sentence, and offer what you can do.

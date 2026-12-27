@@ -333,17 +333,25 @@ button.hask:hover{border-color:var(--st-need)}
 /* speaking in place of typing: a small button beside Send. While it listens it shows another drawing and is pressed in. */
 .composer .mic,.composer .addpic{width:48px;padding:0;flex:none;position:relative}
 .composer .mic svg,.composer .addpic svg{width:22px;height:22px}
-/* pictures that go with the message, before it is sent, and those of a conversation: small, each opens large */
+/* pictures that go with the message, before it is sent: small */
 .tray{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .tray[hidden]{display:none}
 .tray .thumb{position:relative;display:block}
 .tray img{display:block;height:72px;max-width:150px;object-fit:cover;border-radius:10px;border:1px solid var(--line-2);background:#fff}
 .tray button{position:absolute;top:-8px;right:-8px;width:28px;height:28px;padding:0;border-radius:50%;border:1.5px solid var(--line-2);background:var(--surface);color:var(--ink);font:700 16px/1 var(--font-text);cursor:pointer}
 .chat.drop .composer{outline:3px dashed var(--focus);outline-offset:-6px}
+/* those of a conversation: one alone in its own form (--r, width by height) and as large as the conversation has room for it (picForm);
+   several as tiles, two in a row. Each opens large. */
 .pics{display:flex;flex-wrap:wrap;gap:8px}
 .msg.me .pics,.msg.kin .pics{justify-content:flex-end}
-.pics .pic{display:block;padding:0;border:1px solid var(--line-2);border-radius:14px;overflow:hidden;background:#fff;cursor:zoom-in;max-width:100%}
-.pics img{display:block;height:160px;min-width:44px;max-width:100%;object-fit:cover}
+.pics .pic{display:block;width:min(var(--w),calc(55vh * var(--r)));max-width:100%;aspect-ratio:var(--r);padding:0;border:1px solid var(--line-2);border-radius:14px;overflow:hidden;background:var(--inset);cursor:zoom-in}
+.pics img{display:block;width:100%;height:100%;object-fit:cover}
+.pics .pic.on img{background:#fff}
+.pics.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:420px;max-width:100%}
+.pics.many .pic{width:auto;aspect-ratio:1}
+.msg.me .pics.many{justify-self:end}
+.wish .pics .pic{max-width:200px}
+.wish .pics.many{width:260px}
 .pics span.pic{cursor:default;opacity:.75}
 .picbox{display:flex;flex-direction:column;gap:14px;align-items:center;max-width:100%;max-height:100%}
 .picbox img{max-width:100%;max-height:calc(100vh - 120px);min-height:0;object-fit:contain;border-radius:10px;background:#fff}
@@ -435,7 +443,7 @@ button.hask:hover{border-color:var(--st-need)}
 .svc .n{font-weight:800;font-size:17px;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
 .svc .state{font-size:14.5px}
 .svc .d{display:block;font-size:14.5px;color:var(--ink-2);margin-top:2px}
-.svc .oc p,.svc .t{font-size:14.5px;color:var(--ink-2);margin-top:8px}
+.svc .oc p,.svc .before p,.svc .t{font-size:14.5px;color:var(--ink-2);margin-top:8px}
 .svc .t:empty{display:none}
 .lp:empty{display:none}
 .lpanel{margin-top:14px;padding:16px;border-radius:14px;background:var(--inset)}
@@ -1159,6 +1167,17 @@ html[data-theme="dark"] .wc,html[data-theme="dark"] .kin{--who-t:color-mix(in sr
 .wish .g{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .wish .err,.wish .muted{display:block;margin-top:4px}
 
+/* a message that waits for a yes (ticket 46), and who may write to a Mate */
+.wish.asked{align-items:flex-start;flex-wrap:wrap}
+.wish .says{margin-top:6px;max-height:min(240px,34vh);overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.wish .ways{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}
+.tells{margin-top:10px;font-size:14.5px;line-height:1.4;color:var(--ink)}
+.away.lets{margin:4px 0 0;padding:0;border:0}
+.lets1{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.lets1>label,.lets1>b{flex:0 0 150px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.lets1.wide{margin-top:4px}
+.oldin.one{padding:0 6px}
+
 /* the picture: a closed door is no button; the small mark of a Mate the others do not see */
 .fam .room.shut,.fam .tile.shut{cursor:default}
 .hid{display:inline-flex;color:var(--ink-2)}
@@ -1516,6 +1535,9 @@ html[data-look="c"].fam .bottombar,html[data-look="d"].fam .bottombar{display:no
   .wish{flex-wrap:wrap}
   .wish .g{flex-basis:calc(100% - 50px)}
   .wish .btn{flex:1}
+  .wish .ways{width:100%}
+  .lets1>label{flex-basis:96px}
+  .lets1>b{flex-basis:100%}
   .rahmen{padding:18px 16px}
   .rahmen.flat{padding:2px 16px}
   .rh .row{margin:0;width:100%}
@@ -1613,6 +1635,7 @@ html[data-look="c"].fam .scene-wide.row{--u:calc(100cqw / var(--w,1100))}
         <div class="card panel">
           <h2 data-t="h_services"></h2>
           <p data-t="svc_p"></p>
+          <p data-t="svc_data"></p>
           <p class="notice" id="apart" hidden style="margin:14px 0 0"></p>
           <p class="notice" id="install" hidden style="margin:14px 0 0"></p>
           <ul class="svc" id="harnesses"></ul>
@@ -1845,11 +1868,15 @@ en: {
 "c_wit_plain_work": "Quietly hard at work.", "c_wit_plain_rest": "Twiddling its thumbs.", "c_wit_plain_pause": "Gone for a nap.", "c_wit_plain_problem": "Looks a bit stuck.",
 "c_wit_door_need": "Waving you over.", "c_wit_kitchen_need": "Waving the spoon at you.", "c_wit_study_need": "Hand up, pencil down.", "c_wit_garden_need": "Waving from the flowerbed.", "c_wit_plain_need": "Clearing its throat.",
 "h_services": "AI services",
+"svc_data": "What you write goes to the service the {Mate} runs on. Claude, Mistral, Grok and Google may use it to improve their models as long as that is switched on in your account there. You can switch it off there. For OpenCode it stands beside the model.",
 "svc_p": "An AI service writes the answers of your {Mates}. The box starts with a free model. That is enough to try things out: after some use it pauses for a while. For every day you need a subscription or an API key. Mistral and Claude have low-priced subscriptions, and you sign in to them here.",
 "b_installing": "Setting up ...", "b_testing": "Testing ...", "b_works": "Works", "b_failed": "Test failed", "b_conn": "Connected", "b_notconn": "Not connected", "b_untested": "Not tested yet",
 "help_claude": "Sign in with your Claude subscription (Pro or Max). Or enter an Anthropic API key.",
 "help_vibe": "Sign in with your Mistral account (Le Chat plan). Or enter a Mistral API key.",
-"help_opencode": "Works right away with a free model. Or connect ChatGPT, GitHub Copilot, OpenRouter or an API key.",
+"help_grok": "Sign in with your Grok subscription (SuperGrok or X Premium).",
+"help_antigravity": "Sign in with your Google account. This is Google's program for Gemini. From 18 years.",
+"help_opencode": "Works right away with a free model. An OpenCode account opens the paid ones. Or enter an API key.",
+"oc_before": "Still connected: {name}. It stays so until you disconnect it. Here you can sign in only to an OpenCode account.",
 "btn_signin_again": "Sign in again",
 "model_own": "Automatic", "runs_here": "Running on it: {names}", "runs_none": "No {Mate} runs on it right now.",
 "m_strongest": "the strongest", "m_strong": "strong", "m_mid": "balanced", "m_fast": "fast", "m_small": "small and fast",
@@ -1869,7 +1896,7 @@ en: {
 "step_run": "Runs a command.", "step_commit": "Saves where things stand.", "step_find": "Looks through its files.", "step_web": "Looks something up on the internet.",
 "step_skill": "Reads its instructions.", "step_tool": "Uses a tool.", "step_n": "{n} times so far.",
 "d_free": "The free model is pausing, until about {time}.",
-"btn_other": "Other", "btn_signin": "Sign in", "btn_token": "Long-lived token", "btn_test": "Test", "test_answer": "Test answer",
+"btn_signin": "Sign in", "btn_token": "Long-lived token", "btn_test": "Test", "test_answer": "Test answer",
 "model": "Model", "model_auto": "Automatic (free model)",
 "free_note": "The free model runs at OpenCode's service. What you write to a {Mate} goes there. OpenCode says it does not store it and does not train on it. The offer is free for a limited time.",
 "free_note_other": "The free model runs at OpenCode's service. What you write to a {Mate} goes there. Please read OpenCode's terms for this model (opencode.ai/docs/zen).",
@@ -2043,7 +2070,7 @@ en: {
 "q34": "How do I get a new version?",
 "a34": "Open Settings. Under “Version” you see whether there is a new one, and with one click you have it. Your {Mates}, what they know and your sign-ins stay. Once a day the box asks GitHub whether there is a new version.",
 "q33": "Can I show a {Mate} a picture?",
-"a33": "Yes. Press the picture sign beside the field, paste it or drag it into the chat, up to four at a time. The page makes large ones smaller and leaves out where a photo was taken. The picture goes to the AI service of your {Mate}. It can also cut it, turn it, brighten it or write on it, and shows you the result in the chat. It does not make photos or paintings.",
+"a33": "Yes. Press the picture sign beside the field, paste it or drag it into the chat, up to four at a time. The page makes large ones smaller and leaves out where a photo was taken. The picture goes to the AI service of your {Mate}. It can also cut it, turn it, brighten it or write on it, and shows you the result in the chat. On Grok it can paint pictures, too.",
 "q32": "How do I start over with a {Mate}?",
 "a32": "Press “New conversation” above the chat. The messages are deleted, and the {Mate} begins fresh. Its notes stay, unless you delete them too. What it has made stays as it is now. Earlier versions of it are gone. The AI programs on your computer may keep a copy of the messages in their records.",
 "q11": "What if I no longer need a {Mate}?",
@@ -2086,8 +2113,8 @@ en: {
 "hs_e_h": "Looking things up on the web", "hs_e_1": "For a question that needs more than one page, write:",
 "hs_e_ex": "Research this: which balcony plants survive frost? Name your sources.",
 "hs_e_2": "The {Mate} reads at least three sources, names each with its date, and says where they disagree. So it answers from what it has read, with the source, and not from memory.",
-"hs_e_3": "When a {Mate} looks something up on the web, the search words go to a search service. That is so on all three programs. On Claude Code and Vibe the search goes through the program's own search. On OpenCode it goes to one of five search services: Exa, Firecrawl, Parallel, Tavily or TinyFish.",
-"hs_e_4": "For OpenCode you can switch the search off: in Settings, at OpenCode. The box has no such switch for Claude Code and Vibe. A search can fail now and then. The {Mate} then says so, and reads the pages whose addresses you give it.",
+"hs_e_3": "When a {Mate} looks something up on the web, the search words go to a search service. That is so on every program. On Claude Code, Vibe, Grok and Antigravity the search goes through the program's own search. On OpenCode it goes to one of five search services: Exa, Firecrawl, Parallel, Tavily or TinyFish.",
+"hs_e_4": "For OpenCode you can switch the search off: in Settings, at OpenCode. The box has no such switch for the other programs. A search can fail now and then. The {Mate} then says so, and reads the pages whose addresses you give it.",
 "hs_f_h": "What every {Mate} can do from the start",
 "hs_f_p": "These skills come with the box. Every {Mate} has them, and an update of the box keeps them current.",
 "ws_line": "Web search for {Mates} on OpenCode: {state}", "ws_on": "On", "ws_off": "Off", "ws_turn_on": "Switch on", "ws_turn_off": "Switch off",
@@ -2271,7 +2298,7 @@ en: {
 "fm_add": "Add somebody",
 "fm_add_p": "Name, PIN, done",
 "fm_add_go": "Add",
-"fm_add_child": "A child begins with a narrow frame: nothing looked up on the internet, only its own part of the home, short answers, 40 messages a day, 30 minutes for games. You change that right after. What it writes goes to the service behind the model. Some learn from it; it says so beside the model.",
+"fm_add_child": "A child begins with a narrow frame: nothing looked up on the internet, only its own part of the home, short answers, 40 messages a day, 30 minutes for games. You change that right after. What it writes goes to the service behind the model. Some learn from it; Settings says which, under AI services.",
 "fm_add_adult": "A grown-up begins with a wide frame: looking things up on the internet, everything in sight, no limit a day. You change that right after.",
 "fm_done": "{name} lives here now.",
 "fm_done_p": "{name} opens the same address on a device of their own, taps the door and enters the PIN. How other devices get here is under",
@@ -2292,6 +2319,7 @@ en: {
 "fm_models_gone": "Not offered right now",
 "fm_net": "Look things up on the internet",
 "fm_net_p": "The {Mates} answer from what the model knows.",
+"fm_net_fam": "A {Mate} of the family that may go on the internet looks things up for {name}, too.",
 "fm_sees": "{name} sees",
 "fm_sees_own_d": "only their own burrow",
 "fm_sees_all_d": "the whole burrow",
@@ -2444,6 +2472,53 @@ en: {
 "fm_sk_mine": "among one person's {Mates}",
 "fm_pin_ask": "Forgot your PIN? {boss} gives you a new one.",
 "fm_pin_new": "{boss} gives you a new one.",
+"op_lets": "Who may write to it",
+"op_ask_me": "asks me each time",
+"op_ask_of": "asks {name} each time",
+"op_write": "may write",
+"op_ask_p": "Anybody in the family can ask. {name} begins only when you say yes.",
+"op_ask_p_of": "Anybody in the family can ask. {name} begins only when {who} says yes.",
+"op_write_p": "Anybody in the family can write to {name}.",
+"op_rights": "Each has a conversation of their own there. For the others {name} may do no more than their own {Mates}.",
+"op_links": "Your connections (mail, calendar, files) stay shut.",
+"op_tells": "{name} can tell the others what it knows about you and has made for you.",
+"op_tells_of": "{name} can tell the others what it knows about {who} and has made for {who}.",
+"op_better": "For something made for the children, a {Mate} of the family is the better place.",
+"op_more": "More choices",
+"op_as_all": "like everybody",
+"op_not": "may not write",
+"op_whole": "Those who write read",
+"op_whole_own": "only their own conversation",
+"op_whole_me": "mine too",
+"op_whole_of": "that of {name} too",
+"op_note_write": "Belongs to {name}. You may write to it.",
+"op_note_ask": "Belongs to {name}. {name} says yes or no to each message.",
+"op_note_fam": "Belongs to the whole family. {name} says yes or no to each message.",
+"op_waits": "This message waits for a yes from {name}.",
+"op_waits_me": "This message waits for your yes.",
+"op_said_no": "{name} said no.",
+"op_said_no_me": "You said no.",
+"op_card": "Your message waits for {name}.",
+"op_asks": "{who} would like to write to {name}:",
+"op_always": "From now on always",
+"op_always_aria": "Yes, and {who} need not ask any more",
+"op_many": "Several of your messages wait already. Wait for the yes.",
+"op_long": "This message is too long.",
+"op_guests": "Conversations with {names}",
+"op_two": "{who} and {name}",
+"op_of_talk": "{of} conversation with {name}",
+"op_empty": "Nothing here yet.",
+"op_owner": "Whose it is",
+"op_give": "Give it to the whole family",
+"op_give_p": "Then everybody writes to it, and everybody reads along.",
+"op_give_h": "Give {name} to the whole family?",
+"op_give_gone": "Your conversation with {name} is deleted first, with its notes and the conversations of the others there. This cannot be undone.",
+"op_give_kept": "What {name} has made and learned comes along. Then everybody can see it.",
+"op_give_taken": "The family has a {Mate} of that name already.",
+"op_new_fam": "For the whole family? Just say so.",
+"op_new_fam_btn": "A new {Mate} for everybody",
+"op_new_fam_start": "I would like a {Mate} for the whole family that",
+"op_help": "You can open a {Mate} of your own to the others there: they ask you each time, or they may write. Each then has a conversation of their own with it.",
 "fm_help_h": "Together with the family",
 "fm_help_p": "Here you start with AI together. One of you chooses what goes, and sees what happens.",
 "fm_help_a_h": "Where everybody lives",
@@ -2516,11 +2591,15 @@ de: {
 "c_wit_plain_work": "Ist fleißig bei der Sache.", "c_wit_plain_rest": "Wartet in aller Ruhe.", "c_wit_plain_pause": "Macht gerade Pause.", "c_wit_plain_problem": "Hier klemmt etwas.",
 "c_wit_door_need": "Winkt dich herüber.", "c_wit_kitchen_need": "Winkt mit dem Kochlöffel.", "c_wit_study_need": "Streckt brav den Finger.", "c_wit_garden_need": "Winkt aus dem Beet.", "c_wit_plain_need": "Räuspert sich höflich.",
 "h_services": "KI-Dienste",
+"svc_data": "Was du schreibst, geht an den Dienst, auf dem der {Mate} läuft. Claude, Mistral, Grok und Google dürfen damit ihre Modelle verbessern, solange das in deinem Konto dort eingeschaltet ist. Abschalten kannst du es dort. Bei OpenCode steht es beim Modell.",
 "svc_p": "Ein KI-Dienst schreibt die Antworten deiner {Mates}. Die Box startet mit einem freien Modell. Das reicht zum Ausprobieren: Nach einiger Nutzung macht es eine Weile Pause. Für jeden Tag brauchst du ein Abo oder einen API-Key. Mistral und Claude haben günstige Abos, und du meldest sie hier an.",
 "b_installing": "Wird eingerichtet ...", "b_testing": "Wird getestet ...", "b_works": "Funktioniert", "b_failed": "Test fehlgeschlagen", "b_conn": "Verbunden", "b_notconn": "Nicht verbunden", "b_untested": "Noch nicht getestet",
 "help_claude": "Melde dich mit deinem Claude-Abo an (Pro oder Max). Oder gib einen Anthropic-API-Key ein.",
 "help_vibe": "Melde dich mit deinem Mistral-Konto an (Le-Chat-Abo). Oder gib einen Mistral-API-Key ein.",
-"help_opencode": "Läuft sofort mit einem freien Modell. Oder verbinde ChatGPT, GitHub Copilot, OpenRouter oder einen API-Key.",
+"help_grok": "Melde dich mit deinem Grok-Abo an (SuperGrok oder X Premium).",
+"help_antigravity": "Melde dich mit deinem Google-Konto an. Das ist Googles Programm für Gemini. Ab 18 Jahren.",
+"help_opencode": "Läuft sofort mit einem freien Modell. Ein OpenCode-Konto öffnet die bezahlten. Oder gib einen API-Key ein.",
+"oc_before": "Noch verbunden: {name}. Das bleibt so, bis du es trennst. Anmelden kannst du dich hier nur noch mit einem OpenCode-Konto.",
 "btn_signin_again": "Neu anmelden",
 "model_own": "Automatisch", "runs_here": "Darauf laufen: {names}", "runs_none": "Darauf läuft gerade kein {Mate}.",
 "m_strongest": "am stärksten", "m_strong": "stark", "m_mid": "ausgewogen", "m_fast": "schnell", "m_small": "klein und schnell",
@@ -2540,7 +2619,7 @@ de: {
 "step_answer": "Schreibt die Antwort.", "step_run": "Führt einen Befehl aus.", "step_commit": "Hält den Stand fest.", "step_find": "Sucht in den eigenen Dateien.",
 "step_web": "Schaut im Internet nach.", "step_skill": "Liest eine Anleitung.", "step_tool": "Nutzt ein Werkzeug.", "step_n": "Bisher {n}-mal.",
 "d_free": "Das freie Modell macht Pause, etwa bis {time}.",
-"btn_other": "Andere", "btn_signin": "Anmelden", "btn_token": "Langzeit-Token", "btn_test": "Testen", "test_answer": "Testantwort",
+"btn_signin": "Anmelden", "btn_token": "Langzeit-Token", "btn_test": "Testen", "test_answer": "Testantwort",
 "model": "Modell", "model_auto": "Automatisch (freies Modell)",
 "free_note": "Das freie Modell läuft beim Dienst von OpenCode. Was du einem {Mate} schreibst, geht dorthin. OpenCode sagt: Es wird nicht gespeichert und nicht zum Training genutzt. Das Angebot ist für begrenzte Zeit kostenlos.",
 "free_note_other": "Das freie Modell läuft beim Dienst von OpenCode. Was du einem {Mate} schreibst, geht dorthin. Lies bitte die Bedingungen von OpenCode für dieses Modell (opencode.ai/docs/zen).",
@@ -2717,7 +2796,7 @@ de: {
 "q34": "Wie bekomme ich eine neue Version?",
 "a34": "Öffne die Einstellungen. Unter „Version“ siehst du, ob es eine neue gibt, und mit einem Klick hast du sie. Deine {Mates}, ihr Wissen und deine Anmeldungen bleiben. Einmal am Tag fragt die Box bei GitHub, ob es eine neue Version gibt.",
 "q33": "Kann ich einem {Mate} ein Bild zeigen?",
-"a33": "Ja. Drück auf das Bildzeichen neben dem Feld, füg es ein oder zieh es ins Gespräch, bis zu vier auf einmal. Große macht die Seite kleiner, und wo ein Foto aufgenommen wurde, lässt sie weg. Das Bild geht an den KI-Dienst deines {Mates}. Er kann es auch zuschneiden, drehen, aufhellen oder beschriften und zeigt dir das Ergebnis im Gespräch. Fotos oder Gemälde macht er nicht.",
+"a33": "Ja. Drück auf das Bildzeichen neben dem Feld, füg es ein oder zieh es ins Gespräch, bis zu vier auf einmal. Große macht die Seite kleiner, und wo ein Foto aufgenommen wurde, lässt sie weg. Das Bild geht an den KI-Dienst deines {Mates}. Er kann es auch zuschneiden, drehen, aufhellen oder beschriften und zeigt dir das Ergebnis im Gespräch. Auf Grok kann er auch Bilder malen.",
 "q32": "Wie fange ich mit einem {Mate} neu an?",
 "a32": "Drücke über dem Gespräch auf „Neues Gespräch“. Die Nachrichten werden gelöscht, und der {Mate} beginnt frisch. Seine Notizen bleiben, außer du löschst sie mit. Was er gemacht hat, bleibt, wie es jetzt ist. Frühere Fassungen davon sind weg. In den Aufzeichnungen der KI-Programme auf deinem Computer kann eine Kopie der Nachrichten bleiben.",
 "q11": "Was, wenn ich einen {Mate} nicht mehr brauche?",
@@ -2762,8 +2841,8 @@ de: {
 "hs_e_h": "Im Internet nachsehen", "hs_e_1": "Für eine Frage, die mehr als eine Seite braucht, schreib:",
 "hs_e_ex": "Recherchiere: Welche Balkonpflanzen überstehen Frost? Nenn mir die Quellen.",
 "hs_e_2": "Der {Mate} liest mindestens drei Quellen, nennt jede mit ihrem Datum und sagt, wo sie sich widersprechen. So antwortet er aus dem, was er gelesen hat, mit Quelle, und nicht aus dem Gedächtnis.",
-"hs_e_3": "Sieht ein {Mate} im Internet nach, gehen die Suchwörter an einen Suchdienst. Das ist bei allen drei Programmen so. Bei Claude Code und Vibe läuft die Suche über die eigene Suche des Programms. Bei OpenCode geht sie an einen von fünf Suchdiensten: Exa, Firecrawl, Parallel, Tavily oder TinyFish.",
-"hs_e_4": "Bei OpenCode kannst du die Suche ausschalten: unter Einstellungen, bei OpenCode. Für Claude Code und Vibe hat die Box keinen solchen Schalter. Eine Suche kann ab und zu scheitern. Dann sagt der {Mate} das und liest die Seiten, deren Adresse du ihm gibst.",
+"hs_e_3": "Sieht ein {Mate} im Internet nach, gehen die Suchwörter an einen Suchdienst. Das ist bei allen Programmen so. Bei Claude Code, Vibe, Grok und Antigravity läuft die Suche über die eigene Suche des Programms. Bei OpenCode geht sie an einen von fünf Suchdiensten: Exa, Firecrawl, Parallel, Tavily oder TinyFish.",
+"hs_e_4": "Bei OpenCode kannst du die Suche ausschalten: unter Einstellungen, bei OpenCode. Für die anderen Programme hat die Box keinen solchen Schalter. Eine Suche kann ab und zu scheitern. Dann sagt der {Mate} das und liest die Seiten, deren Adresse du ihm gibst.",
 "hs_f_h": "Was jeder {Mate} von Anfang an kann",
 "hs_f_p": "Diese Skills bringt die Box mit. Jeder {Mate} hat sie, und ein Update der Box hält sie aktuell.",
 "ws_line": "Websuche für {Mates} auf OpenCode: {state}", "ws_on": "An", "ws_off": "Aus", "ws_turn_on": "Einschalten", "ws_turn_off": "Ausschalten",
@@ -2949,7 +3028,7 @@ de: {
 "fm_add": "Jemanden dazuholen",
 "fm_add_p": "Name, PIN, fertig",
 "fm_add_go": "Dazuholen",
-"fm_add_child": "Ein Kind beginnt mit engem Rahmen: ohne Suche im Internet, nur der eigene Bereich, kurze Antworten, 40 Nachrichten am Tag, 30 Minuten zum Spielen. Du änderst das gleich danach. Was es schreibt, geht an den Dienst hinter dem Modell. Manche lernen daraus; das steht beim Modell.",
+"fm_add_child": "Ein Kind beginnt mit engem Rahmen: ohne Suche im Internet, nur der eigene Bereich, kurze Antworten, 40 Nachrichten am Tag, 30 Minuten zum Spielen. Du änderst das gleich danach. Was es schreibt, geht an den Dienst hinter dem Modell. Manche lernen daraus; das steht in den Einstellungen bei den KI-Diensten.",
 "fm_add_adult": "Ein Erwachsener beginnt mit weitem Rahmen: mit Suche im Internet, alles sichtbar, ohne Grenze am Tag. Du änderst das gleich danach.",
 "fm_done": "{name} wohnt jetzt hier.",
 "fm_done_p": "{name} öffnet dieselbe Adresse auf dem eigenen Gerät, tippt auf die Tür und gibt die PIN ein. Wie andere Geräte hierher kommen, steht unter",
@@ -2970,6 +3049,7 @@ de: {
 "fm_models_gone": "Gerade nicht angeboten",
 "fm_net": "Im Internet nachsehen",
 "fm_net_p": "Die {Mates} antworten aus dem, was das Modell weiß.",
+"fm_net_fam": "Ein {Mate} der Familie, der ins Internet darf, sucht dort auch für {name}.",
 "fm_sees": "{name} sieht",
 "fm_sees_own_d": "nur den eigenen Bau",
 "fm_sees_all_d": "den ganzen Bau",
@@ -3122,6 +3202,53 @@ de: {
 "fm_sk_mine": "unter eigenen {Mates}",
 "fm_pin_ask": "PIN vergessen? {boss} gibt dir eine neue.",
 "fm_pin_new": "{boss} gibt dir eine neue.",
+"op_lets": "Wer ihm schreiben darf",
+"op_ask_me": "fragt mich jedes Mal",
+"op_ask_of": "fragt {name} jedes Mal",
+"op_write": "darf schreiben",
+"op_ask_p": "Alle in der Familie können fragen. {name} fängt erst an, wenn du Ja sagst.",
+"op_ask_p_of": "Alle in der Familie können fragen. {name} fängt erst an, wenn {who} Ja sagt.",
+"op_write_p": "Alle in der Familie können {name} schreiben.",
+"op_rights": "Jeder hat dort sein eigenes Gespräch. Für die anderen darf {name} nicht mehr als ihre eigenen {Mates}.",
+"op_links": "Deine Verbindungen (Mail, Kalender, Dateien) bleiben zu.",
+"op_tells": "{name} kann den anderen erzählen, was er über dich weiß und für dich gemacht hat.",
+"op_tells_of": "{name} kann den anderen erzählen, was er über {who} weiß und für {who} gemacht hat.",
+"op_better": "Für etwas, das für die Kinder ist, passt ein {Mate} der Familie besser.",
+"op_more": "Genauer einstellen",
+"op_as_all": "wie alle",
+"op_not": "darf nicht schreiben",
+"op_whole": "Wer schreibt, liest",
+"op_whole_own": "nur sein eigenes Gespräch",
+"op_whole_me": "auch meines",
+"op_whole_of": "auch das von {name}",
+"op_note_write": "Gehört {name}. Du darfst ihm schreiben.",
+"op_note_ask": "Gehört {name}. {name} sagt zu jeder Nachricht Ja oder Nein.",
+"op_note_fam": "Gehört der ganzen Familie. {name} sagt zu jeder Nachricht Ja oder Nein.",
+"op_waits": "Diese Nachricht wartet auf das Ja von {name}.",
+"op_waits_me": "Diese Nachricht wartet auf dein Ja.",
+"op_said_no": "{name} hat Nein gesagt.",
+"op_said_no_me": "Du hast Nein gesagt.",
+"op_card": "Deine Nachricht wartet auf {name}.",
+"op_asks": "{who} möchte {name} schreiben:",
+"op_always": "Ab jetzt immer",
+"op_always_aria": "Ja, und {who} muss nicht mehr fragen",
+"op_many": "Es warten schon mehrere Nachrichten von dir. Warte auf das Ja.",
+"op_long": "Diese Nachricht ist zu lang.",
+"op_guests": "Gespräche mit {names}",
+"op_two": "{who} und {name}",
+"op_of_talk": "{of} Gespräch mit {name}",
+"op_empty": "Hier steht noch nichts.",
+"op_owner": "Wem er gehört",
+"op_give": "Der ganzen Familie geben",
+"op_give_p": "Dann schreiben ihm alle, und alle lesen mit.",
+"op_give_h": "{name} der ganzen Familie geben?",
+"op_give_gone": "Vorher werden dein Gespräch mit {name}, seine Notizen und die Gespräche der anderen dort gelöscht. Das lässt sich nicht rückgängig machen.",
+"op_give_kept": "Was {name} gemacht und gelernt hat, kommt mit. Das sehen dann alle.",
+"op_give_taken": "Die Familie hat schon einen {Mate} mit diesem Namen.",
+"op_new_fam": "Für die ganze Familie? Sag es einfach dazu.",
+"op_new_fam_btn": "Ein neuer {Mate} für alle",
+"op_new_fam_start": "Ich möchte einen {Mate} für die ganze Familie, der",
+"op_help": "Dort öffnest du einen eigenen {Mate} auch für die anderen: Sie fragen dich jedes Mal, oder sie dürfen schreiben. Jeder hat dann sein eigenes Gespräch mit ihm.",
 "fm_help_h": "Zusammen mit der Familie",
 "fm_help_p": "Hier fangt ihr zusammen mit KI an. Einer von euch wählt aus, was geht, und sieht, was geschieht.",
 "fm_help_a_h": "Wo jeder wohnt",
@@ -3194,11 +3321,15 @@ fr: {
 "c_wit_plain_work": "Travaille d'arrache-pied.", "c_wit_plain_rest": "Se tourne les pouces.", "c_wit_plain_pause": "Pique un petit somme.", "c_wit_plain_problem": "Quelque chose coince.",
 "c_wit_door_need": "Vous fait signe.", "c_wit_kitchen_need": "Agite sa cuillère.", "c_wit_study_need": "Lève sagement le doigt.", "c_wit_garden_need": "Fait signe depuis le potager.", "c_wit_plain_need": "Se racle la gorge.",
 "h_services": "Services IA",
+"svc_data": "Ce que vous écrivez est envoyé au service sur lequel tourne le {Mate}. Claude, Mistral, Grok et Google peuvent s'en servir pour améliorer leurs modèles, tant que c'est activé dans votre compte chez eux. Vous pouvez l'y désactiver. Pour OpenCode, c'est indiqué à côté du modèle.",
 "svc_p": "Un service IA écrit les réponses de vos {Mates}. La boîte démarre avec un modèle gratuit. Il suffit pour essayer : après un certain usage, il fait une pause. Pour tous les jours, il vous faut un abonnement ou une clé API. Mistral et Claude ont des abonnements peu chers, et vous vous y connectez ici.",
 "b_installing": "Préparation ...", "b_testing": "Test en cours ...", "b_works": "Fonctionne", "b_failed": "Échec du test", "b_conn": "Connecté", "b_notconn": "Non connecté", "b_untested": "Pas encore testé",
 "help_claude": "Connectez-vous avec votre abonnement Claude (Pro ou Max). Ou saisissez une clé API Anthropic.",
 "help_vibe": "Connectez-vous avec votre compte Mistral (abonnement Le Chat). Ou saisissez une clé API Mistral.",
-"help_opencode": "Fonctionne tout de suite avec un modèle gratuit. Ou connectez ChatGPT, GitHub Copilot, OpenRouter ou une clé API.",
+"help_grok": "Connectez-vous avec votre abonnement Grok (SuperGrok ou X Premium).",
+"help_antigravity": "Connectez-vous avec votre compte Google. C'est le programme de Google pour Gemini. À partir de 18 ans.",
+"help_opencode": "Fonctionne tout de suite avec un modèle gratuit. Un compte OpenCode ouvre les modèles payants. Ou saisissez une clé API.",
+"oc_before": "Encore connecté : {name}. Cela reste ainsi jusqu'à ce que vous le déconnectiez. Ici, vous ne pouvez plus vous connecter qu'avec un compte OpenCode.",
 "btn_signin_again": "Se reconnecter",
 "model_own": "Automatique", "runs_here": "Y fonctionnent : {names}", "runs_none": "Aucun {Mate} ne fonctionne dessus pour le moment.",
 "m_strongest": "le plus puissant", "m_strong": "puissant", "m_mid": "équilibré", "m_fast": "rapide", "m_small": "petit et rapide",
@@ -3218,7 +3349,7 @@ fr: {
 "step_run": "Exécute une commande.", "step_commit": "Enregistre où en sont les choses.", "step_find": "Cherche dans ses fichiers.", "step_web": "Cherche sur Internet.",
 "step_skill": "Lit une consigne.", "step_tool": "Utilise un outil.", "step_n": "{n} fois jusqu'ici.",
 "d_free": "Le modèle gratuit fait une pause, jusqu'à {time} environ.",
-"btn_other": "Autre", "btn_signin": "Se connecter", "btn_token": "Jeton longue durée", "btn_test": "Tester", "test_answer": "Réponse du test",
+"btn_signin": "Se connecter", "btn_token": "Jeton longue durée", "btn_test": "Tester", "test_answer": "Réponse du test",
 "model": "Modèle", "model_auto": "Automatique (modèle gratuit)",
 "free_note": "Le modèle gratuit fonctionne chez le service d'OpenCode. Ce que vous écrivez à un {Mate} y est envoyé. OpenCode dit ne pas le conserver ni l'utiliser pour l'entraînement. L'offre est gratuite pour une durée limitée.",
 "free_note_other": "Le modèle gratuit fonctionne chez le service d'OpenCode. Ce que vous écrivez à un {Mate} y est envoyé. Lisez les conditions d'OpenCode pour ce modèle (opencode.ai/docs/zen).",
@@ -3395,7 +3526,7 @@ fr: {
 "q34": "Comment obtenir une nouvelle version ?",
 "a34": "Ouvrez les Réglages. Sous « Version », vous voyez s'il y en a une nouvelle, et en un clic vous l'avez. Vos {Mates}, ce qu'ils savent et vos connexions restent. Une fois par jour, la boîte demande à GitHub s'il y a une nouvelle version.",
 "q33": "Puis-je montrer une image à un {Mate} ?",
-"a33": "Oui. Appuyez sur le signe d'image à côté du champ, collez-la ou glissez-la dans la conversation, jusqu'à quatre à la fois. La page réduit les grandes et n'indique pas où une photo a été prise. L'image va au service d'IA de votre {Mate}. Il peut aussi la recadrer, la tourner, l'éclaircir ou écrire dessus, et vous montre le résultat dans la conversation. Il ne fait ni photos ni peintures.",
+"a33": "Oui. Appuyez sur le signe d'image à côté du champ, collez-la ou glissez-la dans la conversation, jusqu'à quatre à la fois. La page réduit les grandes et n'indique pas où une photo a été prise. L'image va au service d'IA de votre {Mate}. Il peut aussi la recadrer, la tourner, l'éclaircir ou écrire dessus, et vous montre le résultat dans la conversation. Avec Grok, il sait aussi peindre des images.",
 "q32": "Comment repartir de zéro avec un {Mate} ?",
 "a32": "Appuyez sur « Nouvelle conversation » au-dessus de la conversation. Les messages sont supprimés, et le {Mate} repart à neuf. Ses notes restent, sauf si vous les supprimez aussi. Ce qu'il a fait reste tel qu'il est maintenant. Les versions précédentes disparaissent. Les programmes d'IA sur votre ordinateur peuvent garder une copie des messages dans leurs archives.",
 "q11": "Et si je n'ai plus besoin d'un {Mate} ?",
@@ -3444,8 +3575,8 @@ fr: {
 "hs_e_h": "Chercher sur Internet", "hs_e_1": "Pour une question qui demande plus d'une page, écrivez :",
 "hs_e_ex": "Fais une recherche : quelles plantes de balcon résistent au gel ? Cite tes sources.",
 "hs_e_2": "Le {Mate} lit au moins trois sources, cite chacune avec sa date et dit où elles se contredisent. Il répond ainsi à partir de ce qu'il a lu, avec la source, et non de mémoire.",
-"hs_e_3": "Quand un {Mate} cherche sur Internet, les mots recherchés partent vers un service de recherche. C'est le cas avec les trois programmes. Sur Claude Code et Vibe, la recherche passe par celle du programme lui-même. Sur OpenCode, elle va à l'un de cinq services de recherche : Exa, Firecrawl, Parallel, Tavily ou TinyFish.",
-"hs_e_4": "Pour OpenCode, vous pouvez désactiver la recherche : dans Réglages, à OpenCode. La boîte n'a pas de tel réglage pour Claude Code et Vibe. Une recherche peut échouer de temps en temps. Le {Mate} vous le dit alors, et lit les pages dont vous lui donnez l'adresse.",
+"hs_e_3": "Quand un {Mate} cherche sur Internet, les mots recherchés partent vers un service de recherche. C'est le cas avec tous les programmes. Sur Claude Code, Vibe, Grok et Antigravity, la recherche passe par celle du programme lui-même. Sur OpenCode, elle va à l'un de cinq services de recherche : Exa, Firecrawl, Parallel, Tavily ou TinyFish.",
+"hs_e_4": "Pour OpenCode, vous pouvez désactiver la recherche : dans Réglages, à OpenCode. La boîte n'a pas de tel réglage pour les autres programmes. Une recherche peut échouer de temps en temps. Le {Mate} vous le dit alors, et lit les pages dont vous lui donnez l'adresse.",
 "hs_f_h": "Ce que chaque {Mate} sait faire dès le départ",
 "hs_f_p": "Ces compétences viennent avec la boîte. Chaque {Mate} les a, et une mise à jour de la boîte les tient à jour.",
 "ws_line": "Recherche web pour les {Mates} sur OpenCode : {state}", "ws_on": "Activée", "ws_off": "Désactivée", "ws_turn_on": "Activer",
@@ -3633,7 +3764,7 @@ fr: {
 "fm_add": "Ajouter quelqu'un",
 "fm_add_p": "Prénom, code PIN, c'est tout",
 "fm_add_go": "Ajouter",
-"fm_add_child": "Un enfant commence avec un cadre étroit : sans recherche sur internet, seulement son propre espace, des réponses courtes, 40 messages par jour, 30 minutes de jeu. Vous le changez juste après. Ce qu'il écrit va au service derrière le modèle. Certains en apprennent ; c'est indiqué à côté du modèle.",
+"fm_add_child": "Un enfant commence avec un cadre étroit : sans recherche sur internet, seulement son propre espace, des réponses courtes, 40 messages par jour, 30 minutes de jeu. Vous le changez juste après. Ce qu'il écrit va au service derrière le modèle. Certains en apprennent ; c'est indiqué dans les réglages, aux services IA.",
 "fm_add_adult": "Un adulte commence avec un cadre large : avec recherche sur internet, tout est visible, sans limite par jour. Vous le changez juste après.",
 "fm_done": "{name} vit ici maintenant.",
 "fm_done_p": "{name} ouvre la même adresse sur son appareil, touche sa porte et saisit le code PIN. Pour relier d'autres appareils, voyez",
@@ -3654,6 +3785,7 @@ fr: {
 "fm_models_gone": "Pas proposés en ce moment",
 "fm_net": "Chercher sur internet",
 "fm_net_p": "Les {Mates} répondent avec ce que le modèle sait.",
+"fm_net_fam": "Un {Mate} de la famille qui a accès à internet y cherche aussi pour {name}.",
 "fm_sees": "{name} voit",
 "fm_sees_own_d": "seulement son terrier",
 "fm_sees_all_d": "tout le terrier",
@@ -3806,6 +3938,53 @@ fr: {
 "fm_sk_mine": "entre les {Mates} d'une personne",
 "fm_pin_ask": "Code PIN oublié ? {boss} vous en donne un nouveau.",
 "fm_pin_new": "{boss} vous en donne un nouveau.",
+"op_lets": "Qui peut lui écrire",
+"op_ask_me": "me demande à chaque fois",
+"op_ask_of": "demande à {name} à chaque fois",
+"op_write": "peut écrire",
+"op_ask_p": "Toute la famille peut demander. {name} ne commence que quand vous dites oui.",
+"op_ask_p_of": "Toute la famille peut demander. {name} ne commence que quand {who} dit oui.",
+"op_write_p": "Toute la famille peut écrire à {name}.",
+"op_rights": "Chacun y a sa propre conversation. Pour les autres, {name} n'a pas plus de droits que leurs propres {Mates}.",
+"op_links": "Vos connexions (courrier, agenda, fichiers) restent fermées.",
+"op_tells": "{name} peut raconter aux autres ce qu'il sait de vous et ce qu'il a fait pour vous.",
+"op_tells_of": "{name} peut raconter aux autres ce qu'il sait de {who} et ce qu'il a fait pour {who}.",
+"op_better": "Pour quelque chose qui est fait pour les enfants, un {Mate} de la famille convient mieux.",
+"op_more": "Plus de choix",
+"op_as_all": "comme tous",
+"op_not": "ne peut pas écrire",
+"op_whole": "Qui écrit lit",
+"op_whole_own": "seulement sa conversation",
+"op_whole_me": "aussi la mienne",
+"op_whole_of": "aussi celle de {name}",
+"op_note_write": "Appartient à {name}. Vous pouvez lui écrire.",
+"op_note_ask": "Appartient à {name}. {name} dit oui ou non à chaque message.",
+"op_note_fam": "Appartient à toute la famille. {name} dit oui ou non à chaque message.",
+"op_waits": "Ce message attend le oui de {name}.",
+"op_waits_me": "Ce message attend votre oui.",
+"op_said_no": "{name} a dit non.",
+"op_said_no_me": "Vous avez dit non.",
+"op_card": "Votre message attend {name}.",
+"op_asks": "{who} aimerait écrire à {name} :",
+"op_always": "Désormais toujours",
+"op_always_aria": "Oui, et {who} n'a plus besoin de demander",
+"op_many": "Plusieurs de vos messages attendent déjà. Attendez le oui.",
+"op_long": "Ce message est trop long.",
+"op_guests": "Conversations avec {names}",
+"op_two": "{who} et {name}",
+"op_of_talk": "La conversation {of} avec {name}",
+"op_empty": "Rien ici pour le moment.",
+"op_owner": "À qui il est",
+"op_give": "Le donner à toute la famille",
+"op_give_p": "Alors tout le monde lui écrit, et tout le monde lit.",
+"op_give_h": "Donner {name} à toute la famille ?",
+"op_give_gone": "Avant, votre conversation avec {name} est supprimée, avec ses notes et les conversations des autres. Impossible de revenir en arrière.",
+"op_give_kept": "Ce que {name} a fait et appris vient avec lui. Tout le monde peut alors le voir.",
+"op_give_taken": "La famille a déjà un {Mate} de ce nom.",
+"op_new_fam": "Pour toute la famille ? Dites-le simplement.",
+"op_new_fam_btn": "Un nouveau {Mate} pour tous",
+"op_new_fam_start": "Je voudrais un {Mate} pour toute la famille qui",
+"op_help": "Là, vous ouvrez aussi un {Mate} à vous aux autres : ils vous demandent à chaque fois, ou ils peuvent écrire. Chacun a alors sa propre conversation avec lui.",
 "fm_help_h": "En famille",
 "fm_help_p": "Ici, vous découvrez l'IA ensemble. L'un de vous choisit ce qui est possible et voit ce qui se passe.",
 "fm_help_a_h": "Où chacun vit",
@@ -3878,11 +4057,15 @@ es: {
 "c_wit_plain_work": "Manos a la obra.", "c_wit_plain_rest": "Tan pancho, esperando.", "c_wit_plain_pause": "Se ha tomado un respiro.", "c_wit_plain_problem": "Aquí algo se atasca.",
 "c_wit_door_need": "Te hace señas.", "c_wit_kitchen_need": "Te llama con el cucharón.", "c_wit_study_need": "Levanta la mano.", "c_wit_garden_need": "Saluda desde el huerto.", "c_wit_plain_need": "Carraspea con educación.",
 "h_services": "Servicios de IA",
+"svc_data": "Lo que escribes va al servicio en el que funciona el {Mate}. Claude, Mistral, Grok y Google pueden usarlo para mejorar sus modelos mientras esté activado en tu cuenta de allí. Allí puedes desactivarlo. En OpenCode lo indica cada modelo.",
 "svc_p": "Un servicio de IA escribe las respuestas de tus {Mates}. La caja empieza con un modelo gratuito. Basta para probar: tras cierto uso hace una pausa. Para el día a día necesitas una suscripción o una clave API. Mistral y Claude tienen suscripciones baratas, y te conectas a ellas aquí.",
 "b_installing": "Preparando ...", "b_testing": "Probando ...", "b_works": "Funciona", "b_failed": "La prueba falló", "b_conn": "Conectado", "b_notconn": "Sin conectar", "b_untested": "Sin probar",
 "help_claude": "Inicia sesión con tu suscripción de Claude (Pro o Max). O introduce una clave API de Anthropic.",
 "help_vibe": "Inicia sesión con tu cuenta de Mistral (plan Le Chat). O introduce una clave API de Mistral.",
-"help_opencode": "Funciona enseguida con un modelo gratuito. O conecta ChatGPT, GitHub Copilot, OpenRouter o una clave API.",
+"help_grok": "Inicia sesión con tu suscripción de Grok (SuperGrok o X Premium).",
+"help_antigravity": "Inicia sesión con tu cuenta de Google. Es el programa de Google para Gemini. A partir de 18 años.",
+"help_opencode": "Funciona enseguida con un modelo gratuito. Una cuenta de OpenCode abre los de pago. O introduce una clave API.",
+"oc_before": "Aún conectado: {name}. Sigue así hasta que lo desconectes. Aquí ya solo puedes iniciar sesión con una cuenta de OpenCode.",
 "btn_signin_again": "Iniciar sesión de nuevo",
 "model_own": "Automático", "runs_here": "Funcionan con él: {names}", "runs_none": "Ahora ningún {Mate} funciona con él.",
 "m_strongest": "el más potente", "m_strong": "potente", "m_mid": "equilibrado", "m_fast": "rápido", "m_small": "pequeño y rápido",
@@ -3902,7 +4085,7 @@ es: {
 "step_answer": "Escribe la respuesta.", "step_run": "Ejecuta un comando.", "step_commit": "Guarda cómo están las cosas.", "step_find": "Busca en sus archivos.",
 "step_web": "Busca en internet.", "step_skill": "Lee unas instrucciones.", "step_tool": "Usa una herramienta.", "step_n": "{n} veces hasta ahora.",
 "d_free": "El modelo gratuito hace una pausa, hasta las {time} aproximadamente.",
-"btn_other": "Otro", "btn_signin": "Iniciar sesión", "btn_token": "Token de larga duración", "btn_test": "Probar", "test_answer": "Respuesta de prueba",
+"btn_signin": "Iniciar sesión", "btn_token": "Token de larga duración", "btn_test": "Probar", "test_answer": "Respuesta de prueba",
 "model": "Modelo", "model_auto": "Automático (modelo gratuito)",
 "free_note": "El modelo gratuito funciona en el servicio de OpenCode. Lo que escribes a un {Mate} va allí. OpenCode dice que no lo guarda ni lo usa para entrenar. La oferta es gratuita por tiempo limitado.",
 "free_note_other": "El modelo gratuito funciona en el servicio de OpenCode. Lo que escribes a un {Mate} va allí. Lee las condiciones de OpenCode para este modelo (opencode.ai/docs/zen).",
@@ -4079,7 +4262,7 @@ es: {
 "q34": "¿Cómo consigo una versión nueva?",
 "a34": "Abre los Ajustes. En «Versión» ves si hay una nueva, y con un clic la tienes. Tus {Mates}, lo que saben y tus inicios de sesión se quedan. Una vez al día la caja pregunta a GitHub si hay una versión nueva.",
 "q33": "¿Puedo enseñarle una imagen a un {Mate}?",
-"a33": "Sí. Pulsa el signo de imagen junto al campo, pégala o arrástrala a la conversación, hasta cuatro a la vez. La página reduce las grandes y no dice dónde se hizo una foto. La imagen va al servicio de IA de tu {Mate}. También puede recortarla, girarla, aclararla o escribir encima, y te enseña el resultado en la conversación. No hace fotos ni pinturas.",
+"a33": "Sí. Pulsa el signo de imagen junto al campo, pégala o arrástrala a la conversación, hasta cuatro a la vez. La página reduce las grandes y no dice dónde se hizo una foto. La imagen va al servicio de IA de tu {Mate}. También puede recortarla, girarla, aclararla o escribir encima, y te enseña el resultado en la conversación. Con Grok también puede pintar imágenes.",
 "q32": "¿Cómo empiezo de nuevo con un {Mate}?",
 "a32": "Pulsa «Nueva conversación» encima de la conversación. Los mensajes se borran y el {Mate} empieza de cero. Sus notas se quedan, a no ser que las borres también. Lo que ha hecho se queda como está ahora. Las versiones anteriores desaparecen. Los programas de IA de tu ordenador pueden guardar una copia de los mensajes en sus registros.",
 "q11": "¿Y si ya no necesito a un {Mate}?",
@@ -4126,8 +4309,8 @@ es: {
 "hs_e_h": "Buscar en internet", "hs_e_1": "Para una pregunta que pide más de una página, escribe:",
 "hs_e_ex": "Investiga: ¿qué plantas de balcón aguantan las heladas? Dime las fuentes.",
 "hs_e_2": "El {Mate} lee al menos tres fuentes, cita cada una con su fecha y dice en qué se contradicen. Así responde con lo que ha leído, con la fuente, y no de memoria.",
-"hs_e_3": "Cuando un {Mate} busca algo en internet, las palabras de la búsqueda van a un servicio de búsqueda. Es así en los tres programas. En Claude Code y Vibe la búsqueda va por el buscador del propio programa. En OpenCode va a uno de cinco servicios de búsqueda: Exa, Firecrawl, Parallel, Tavily o TinyFish.",
-"hs_e_4": "En OpenCode puedes desactivar la búsqueda: en Ajustes, en OpenCode. Para Claude Code y Vibe la caja no tiene ese interruptor. Alguna vez una búsqueda puede fallar. Entonces el {Mate} te lo dice y lee las páginas cuya dirección le das.",
+"hs_e_3": "Cuando un {Mate} busca algo en internet, las palabras de la búsqueda van a un servicio de búsqueda. Es así en todos los programas. En Claude Code, Vibe, Grok y Antigravity la búsqueda va por el buscador del propio programa. En OpenCode va a uno de cinco servicios de búsqueda: Exa, Firecrawl, Parallel, Tavily o TinyFish.",
+"hs_e_4": "En OpenCode puedes desactivar la búsqueda: en Ajustes, en OpenCode. Para los otros programas la caja no tiene ese interruptor. Alguna vez una búsqueda puede fallar. Entonces el {Mate} te lo dice y lee las páginas cuya dirección le das.",
 "hs_f_h": "Lo que cada {Mate} sabe hacer desde el principio",
 "hs_f_p": "Estas habilidades vienen con la caja. Cada {Mate} las tiene, y una actualización de la caja las mantiene al día.",
 "ws_line": "Búsqueda web para los {Mates} en OpenCode: {state}", "ws_on": "Activada", "ws_off": "Desactivada", "ws_turn_on": "Activar",
@@ -4311,7 +4494,7 @@ es: {
 "fm_add": "Añadir a alguien",
 "fm_add_p": "Nombre, PIN y listo",
 "fm_add_go": "Añadir",
-"fm_add_child": "Un niño empieza con un marco estrecho: sin buscar en internet, solo su propio espacio, respuestas cortas, 40 mensajes al día, 30 minutos de juego. Lo cambias justo después. Lo que escribe va al servicio que hay detrás del modelo. Algunos aprenden de ello; se indica junto al modelo.",
+"fm_add_child": "Un niño empieza con un marco estrecho: sin buscar en internet, solo su propio espacio, respuestas cortas, 40 mensajes al día, 30 minutos de juego. Lo cambias justo después. Lo que escribe va al servicio que hay detrás del modelo. Algunos aprenden de ello; se indica en los ajustes, en los servicios de IA.",
 "fm_add_adult": "Un adulto empieza con un marco amplio: con búsqueda en internet, todo a la vista, sin límite al día. Lo cambias justo después.",
 "fm_done": "{name} ya vive aquí.",
 "fm_done_p": "{name} abre la misma dirección en su dispositivo, toca su puerta y escribe el PIN. Cómo llegan otros dispositivos está en",
@@ -4332,6 +4515,7 @@ es: {
 "fm_models_gone": "Ahora no disponibles",
 "fm_net": "Buscar en internet",
 "fm_net_p": "Los {Mates} contestan con lo que sabe el modelo.",
+"fm_net_fam": "Un {Mate} de la familia que puede usar internet busca allí también para {name}.",
 "fm_sees": "{name} ve",
 "fm_sees_own_d": "solo su madriguera",
 "fm_sees_all_d": "toda la madriguera",
@@ -4484,6 +4668,53 @@ es: {
 "fm_sk_mine": "entre los {Mates} de una persona",
 "fm_pin_ask": "¿Has olvidado el PIN? {boss} te da uno nuevo.",
 "fm_pin_new": "{boss} te da uno nuevo.",
+"op_lets": "Quién puede escribirle",
+"op_ask_me": "me pregunta cada vez",
+"op_ask_of": "pregunta a {name} cada vez",
+"op_write": "puede escribir",
+"op_ask_p": "Toda la familia puede preguntar. {name} no empieza hasta que dices que sí.",
+"op_ask_p_of": "Toda la familia puede preguntar. {name} no empieza hasta que {who} dice que sí.",
+"op_write_p": "Toda la familia puede escribir a {name}.",
+"op_rights": "Cada uno tiene allí su propia conversación. Para los demás, {name} no puede hacer más que sus propios {Mates}.",
+"op_links": "Tus conexiones (correo, calendario, archivos) quedan cerradas.",
+"op_tells": "{name} puede contar a los demás lo que sabe de ti y lo que ha hecho para ti.",
+"op_tells_of": "{name} puede contar a los demás lo que sabe de {who} y lo que ha hecho para {who}.",
+"op_better": "Para algo que es para los niños, va mejor un {Mate} de la familia.",
+"op_more": "Más opciones",
+"op_as_all": "como todos",
+"op_not": "no puede escribir",
+"op_whole": "Quien escribe lee",
+"op_whole_own": "solo su conversación",
+"op_whole_me": "también la mía",
+"op_whole_of": "también la de {name}",
+"op_note_write": "Es de {name}. Puedes escribirle.",
+"op_note_ask": "Es de {name}. {name} dice sí o no a cada mensaje.",
+"op_note_fam": "Es de toda la familia. {name} dice sí o no a cada mensaje.",
+"op_waits": "Este mensaje espera el sí de {name}.",
+"op_waits_me": "Este mensaje espera tu sí.",
+"op_said_no": "{name} ha dicho que no.",
+"op_said_no_me": "Has dicho que no.",
+"op_card": "Tu mensaje espera a {name}.",
+"op_asks": "{who} quiere escribir a {name}:",
+"op_always": "A partir de ahora siempre",
+"op_always_aria": "Sí, y {who} ya no tiene que preguntar",
+"op_many": "Ya esperan varios mensajes tuyos. Espera el sí.",
+"op_long": "Este mensaje es demasiado largo.",
+"op_guests": "Conversaciones con {names}",
+"op_two": "{who} y {name}",
+"op_of_talk": "La conversación {of} con {name}",
+"op_empty": "Aquí todavía no hay nada.",
+"op_owner": "De quién es",
+"op_give": "Dárselo a toda la familia",
+"op_give_p": "Entonces todos le escriben y todos leen.",
+"op_give_h": "¿Dar {name} a toda la familia?",
+"op_give_gone": "Antes se borran tu conversación con {name}, sus notas y las conversaciones de los demás allí. No se puede deshacer.",
+"op_give_kept": "Lo que {name} ha hecho y aprendido viene con él. Entonces lo ven todos.",
+"op_give_taken": "La familia ya tiene un {Mate} con ese nombre.",
+"op_new_fam": "¿Para toda la familia? Solo dilo.",
+"op_new_fam_btn": "Un {Mate} nuevo para todos",
+"op_new_fam_start": "Quiero un {Mate} para toda la familia que",
+"op_help": "Allí también abres un {Mate} tuyo a los demás: te preguntan cada vez, o pueden escribir. Cada uno tiene entonces su propia conversación con él.",
 "fm_help_h": "Con la familia",
 "fm_help_p": "Aquí empezáis con la IA juntos. Uno de vosotros elige qué se puede hacer y ve lo que pasa.",
 "fm_help_a_h": "Dónde vive cada uno",
@@ -4556,11 +4787,15 @@ it: {
 "c_wit_plain_work": "Testa bassa e pedalare.", "c_wit_plain_rest": "Si gira i pollici.", "c_wit_plain_pause": "Torna subito. Forse.", "c_wit_plain_problem": "Qui casca l'asino.",
 "c_wit_door_need": "Ti fa cenno dalla porta.", "c_wit_kitchen_need": "Ti chiama col mestolo.", "c_wit_study_need": "Alza la mano, educatissimo.", "c_wit_garden_need": "Si sbraccia dall'orto.", "c_wit_plain_need": "Si schiarisce la voce.",
 "h_services": "Servizi IA",
+"svc_data": "Quello che scrivi va al servizio su cui gira il {Mate}. Claude, Mistral, Grok e Google possono usarlo per migliorare i loro modelli, finché è attivo nel tuo account presso di loro. Puoi disattivarlo lì. Per OpenCode è scritto accanto al modello.",
 "svc_p": "Un servizio IA scrive le risposte dei tuoi {Mates}. La scatola parte con un modello gratuito. Per provare basta: dopo un po' di lavoro si prende una pausa. Per tutti i giorni ti serve un abbonamento o una chiave API. Mistral e Claude hanno abbonamenti che costano poco, e accedi da qui.",
 "b_installing": "In preparazione ...", "b_testing": "Prova in corso ...", "b_works": "Funziona", "b_failed": "Prova non riuscita", "b_conn": "Collegato", "b_notconn": "Non collegato", "b_untested": "Non ancora provato",
 "help_claude": "Accedi con il tuo abbonamento a Claude (Pro o Max). Oppure inserisci una chiave API di Anthropic.",
 "help_vibe": "Accedi con il tuo account Mistral (abbonamento Le Chat). Oppure inserisci una chiave API di Mistral.",
-"help_opencode": "Funziona subito con un modello gratuito. Oppure collega ChatGPT, GitHub Copilot, OpenRouter o una chiave API.",
+"help_grok": "Accedi con il tuo abbonamento a Grok (SuperGrok o X Premium).",
+"help_antigravity": "Accedi con il tuo account Google. È il programma di Google per Gemini. Dai 18 anni.",
+"help_opencode": "Funziona subito con un modello gratuito. Un account OpenCode apre quelli a pagamento. Oppure inserisci una chiave API.",
+"oc_before": "Ancora collegato: {name}. Resta così finché non lo scolleghi. Qui ormai puoi accedere solo con un account OpenCode.",
 "btn_signin_again": "Accedi di nuovo",
 "model_own": "Automatico", "runs_here": "Usato da: {names}", "runs_none": "Per ora non lo usa nessun {Mate}.",
 "m_strongest": "il più potente", "m_strong": "potente", "m_mid": "equilibrato", "m_fast": "veloce", "m_small": "piccolo e veloce",
@@ -4580,7 +4815,7 @@ it: {
 "step_answer": "Scrive la risposta.", "step_run": "Esegue un comando.", "step_commit": "Annota a che punto è.", "step_find": "Cerca tra i suoi file.",
 "step_web": "Cerca su internet.", "step_skill": "Legge le istruzioni.", "step_tool": "Usa uno strumento.", "step_n": "Finora {n} volte.",
 "d_free": "Il modello gratuito è in pausa, fino alle {time} circa.",
-"btn_other": "Altri", "btn_signin": "Accedi", "btn_token": "Token di lunga durata", "btn_test": "Prova", "test_answer": "Risposta di prova",
+"btn_signin": "Accedi", "btn_token": "Token di lunga durata", "btn_test": "Prova", "test_answer": "Risposta di prova",
 "model": "Modello", "model_auto": "Automatico (modello gratuito)",
 "free_note": "Il modello gratuito gira sul servizio di OpenCode. Quello che scrivi a un {Mate} arriva lì. OpenCode dice che non lo conserva e non lo usa per l'addestramento. L'offerta è gratuita per un periodo limitato.",
 "free_note_other": "Il modello gratuito gira sul servizio di OpenCode. Quello che scrivi a un {Mate} arriva lì. Leggi le condizioni di OpenCode per questo modello (opencode.ai/docs/zen).",
@@ -4757,7 +4992,7 @@ it: {
 "q34": "Come ottengo una nuova versione?",
 "a34": "Apri le Impostazioni. Sotto «Versione» vedi se ce n'è una nuova, e con un clic ce l'hai. I tuoi {Mates}, quello che sanno e i tuoi accessi restano. Una volta al giorno la scatola chiede a GitHub se c'è una nuova versione.",
 "q33": "Posso mostrare un'immagine a un {Mate}?",
-"a33": "Sì. Premi il segno dell'immagine accanto al campo, incollala o trascinala nella conversazione, fino a quattro alla volta. La pagina rimpicciolisce quelle grandi e non dice dove è stata scattata una foto. L'immagine va al servizio di IA del tuo {Mate}. Può anche ritagliarla, girarla, schiarirla o scriverci sopra, e ti mostra il risultato nella conversazione. Non fa foto né dipinti.",
+"a33": "Sì. Premi il segno dell'immagine accanto al campo, incollala o trascinala nella conversazione, fino a quattro alla volta. La pagina rimpicciolisce quelle grandi e non dice dove è stata scattata una foto. L'immagine va al servizio di IA del tuo {Mate}. Può anche ritagliarla, girarla, schiarirla o scriverci sopra, e ti mostra il risultato nella conversazione. Con Grok sa anche dipingere immagini.",
 "q32": "Come ricomincio da capo con un {Mate}?",
 "a32": "Premi «Nuova conversazione» sopra la conversazione. I messaggi vengono eliminati e il {Mate} riparte da zero. I suoi appunti restano, a meno che tu non elimini anche quelli. Quello che ha fatto resta com'è adesso. Le versioni precedenti spariscono. I programmi di IA sul tuo computer possono conservare una copia dei messaggi nei loro registri.",
 "q11": "E se un {Mate} non mi serve più?",
@@ -4802,8 +5037,8 @@ it: {
 "hs_e_h": "Cercare su internet", "hs_e_1": "Per una domanda che richiede più di una pagina, scrivi:",
 "hs_e_ex": "Fai una ricerca: quali piante da balcone resistono al gelo? Citami le fonti.",
 "hs_e_2": "Il {Mate} legge almeno tre fonti, cita ognuna con la sua data e dice dove si contraddicono. Così risponde con quello che ha letto, con la fonte, e non a memoria.",
-"hs_e_3": "Quando un {Mate} cerca su internet, le parole cercate vanno a un servizio di ricerca. Succede con tutti e tre i programmi. Con Claude Code e Vibe la ricerca la fa il programma stesso. Con OpenCode va a uno di cinque servizi di ricerca: Exa, Firecrawl, Parallel, Tavily o TinyFish.",
-"hs_e_4": "Per OpenCode puoi spegnere la ricerca: in Impostazioni, alla voce OpenCode. Per Claude Code e Vibe la scatola non ha un interruttore così. Ogni tanto una ricerca può non riuscire. Allora il {Mate} te lo dice, e legge le pagine di cui gli dai l'indirizzo.",
+"hs_e_3": "Quando un {Mate} cerca su internet, le parole cercate vanno a un servizio di ricerca. Succede con tutti i programmi. Con Claude Code, Vibe, Grok e Antigravity la ricerca la fa il programma stesso. Con OpenCode va a uno di cinque servizi di ricerca: Exa, Firecrawl, Parallel, Tavily o TinyFish.",
+"hs_e_4": "Per OpenCode puoi spegnere la ricerca: in Impostazioni, alla voce OpenCode. Per gli altri programmi la scatola non ha un interruttore così. Ogni tanto una ricerca può non riuscire. Allora il {Mate} te lo dice, e legge le pagine di cui gli dai l'indirizzo.",
 "hs_f_h": "Che cosa sa fare ogni {Mate} dall'inizio",
 "hs_f_p": "Queste abilità arrivano con la scatola. Ogni {Mate} le ha, e si aggiornano insieme alla scatola.",
 "ws_line": "Ricerca web per i {Mates} su OpenCode: {state}", "ws_on": "Accesa", "ws_off": "Spenta", "ws_turn_on": "Accendi", "ws_turn_off": "Spegni",
@@ -4989,7 +5224,7 @@ it: {
 "fm_add": "Aggiungi una persona",
 "fm_add_p": "Nome, PIN, fatto",
 "fm_add_go": "Aggiungi",
-"fm_add_child": "Un bambino comincia con limiti stretti: niente ricerche su internet, solo il suo spazio, risposte brevi, 40 messaggi al giorno, 30 minuti di gioco. Subito dopo puoi cambiarli. Quello che scrive va al servizio dietro il modello. Alcuni imparano da quello che si scrive: è indicato accanto al modello.",
+"fm_add_child": "Un bambino comincia con limiti stretti: niente ricerche su internet, solo il suo spazio, risposte brevi, 40 messaggi al giorno, 30 minuti di gioco. Subito dopo puoi cambiarli. Quello che scrive va al servizio dietro il modello. Alcuni imparano da quello che si scrive: è indicato nelle impostazioni, ai servizi IA.",
 "fm_add_adult": "Un adulto comincia con limiti larghi: ricerche su internet, vede tutte le stanze, messaggi al giorno senza limite. Subito dopo puoi cambiarli.",
 "fm_done": "Ora {name} vive qui.",
 "fm_done_p": "{name} apre lo stesso indirizzo sul suo dispositivo, tocca la porta e inserisce il PIN. Come arrivare qui da altri dispositivi, lo vedi in",
@@ -5010,6 +5245,7 @@ it: {
 "fm_models_gone": "Per ora non disponibili",
 "fm_net": "Cercare su internet",
 "fm_net_p": "I {Mates} rispondono con quello che sa il modello.",
+"fm_net_fam": "Un {Mate} della famiglia che può usare internet cerca lì anche per {name}.",
 "fm_sees": "{name} vede",
 "fm_sees_own_d": "solo la sua tana",
 "fm_sees_all_d": "tutta la tana",
@@ -5162,6 +5398,53 @@ it: {
 "fm_sk_mine": "tra i propri {Mates}",
 "fm_pin_ask": "Hai dimenticato il PIN? {boss} te ne dà uno nuovo.",
 "fm_pin_new": "{boss} te ne dà uno nuovo.",
+"op_lets": "Chi può scrivergli",
+"op_ask_me": "me lo chiede ogni volta",
+"op_ask_of": "lo chiede ogni volta a {name}",
+"op_write": "può scrivere",
+"op_ask_p": "Tutta la famiglia può chiedere. {name} comincia solo quando dici di sì.",
+"op_ask_p_of": "Tutta la famiglia può chiedere. {name} comincia solo quando {who} dice di sì.",
+"op_write_p": "Tutta la famiglia può scrivere a {name}.",
+"op_rights": "Ognuno ha lì la propria conversazione. Per gli altri {name} non può fare più dei loro {Mates}.",
+"op_links": "I tuoi collegamenti (posta, calendario, file) restano chiusi.",
+"op_tells": "{name} può raccontare agli altri quello che sa di te e che ha fatto per te.",
+"op_tells_of": "{name} può raccontare agli altri quello che sa di {who} e che ha fatto per {who}.",
+"op_better": "Per una cosa pensata per i bambini va meglio un {Mate} della famiglia.",
+"op_more": "Altre scelte",
+"op_as_all": "come tutti",
+"op_not": "non può scrivere",
+"op_whole": "Chi scrive legge",
+"op_whole_own": "solo la sua conversazione",
+"op_whole_me": "anche la mia",
+"op_whole_of": "anche quella di {name}",
+"op_note_write": "È di {name}. Puoi scrivergli.",
+"op_note_ask": "È di {name}. {name} dice sì o no a ogni messaggio.",
+"op_note_fam": "È di tutta la famiglia. {name} dice sì o no a ogni messaggio.",
+"op_waits": "Questo messaggio aspetta il sì di {name}.",
+"op_waits_me": "Questo messaggio aspetta il tuo sì.",
+"op_said_no": "{name} ha detto di no.",
+"op_said_no_me": "Hai detto di no.",
+"op_card": "Il tuo messaggio aspetta {name}.",
+"op_asks": "{who} vorrebbe scrivere a {name}:",
+"op_always": "D'ora in poi sempre",
+"op_always_aria": "Sì, e {who} non deve più chiedere",
+"op_many": "Aspettano già diversi tuoi messaggi. Aspetta il sì.",
+"op_long": "Questo messaggio è troppo lungo.",
+"op_guests": "Conversazioni con {names}",
+"op_two": "{who} e {name}",
+"op_of_talk": "La conversazione {of} con {name}",
+"op_empty": "Qui non c'è ancora niente.",
+"op_owner": "Di chi è",
+"op_give": "Dallo a tutta la famiglia",
+"op_give_p": "Allora tutti gli scrivono, e tutti leggono.",
+"op_give_h": "Dare {name} a tutta la famiglia?",
+"op_give_gone": "Prima vengono eliminate la tua conversazione con {name}, le sue note e le conversazioni degli altri. Non si può tornare indietro.",
+"op_give_kept": "Quello che {name} ha fatto e imparato viene con lui. Allora lo vedono tutti.",
+"op_give_taken": "La famiglia ha già un {Mate} con questo nome.",
+"op_new_fam": "Per tutta la famiglia? Basta dirlo.",
+"op_new_fam_btn": "Un nuovo {Mate} per tutti",
+"op_new_fam_start": "Vorrei un {Mate} per tutta la famiglia che",
+"op_help": "Lì apri un tuo {Mate} anche agli altri: te lo chiedono ogni volta, oppure possono scrivere. Ognuno ha allora la propria conversazione con lui.",
 "fm_help_h": "Insieme alla famiglia",
 "fm_help_p": "Qui cominciate insieme con l'IA. Uno di voi sceglie che cosa si può fare, e vede che cosa succede.",
 "fm_help_a_h": "Dove vive ognuno",
@@ -5308,7 +5591,8 @@ const clock = iso => iso ? new Date(iso).toLocaleTimeString(LANG || "en", {hour:
 function detailOf(a, st) {
   if (passOf(a)) return t("d_pass", {svc: svcTitle(passOf(a))});
   if (a.state === "day" || a.state === "frame") return t(a.state === "day" ? "fm_day" : "fm_noframe");
-  if (st === "need" && foreign(a.name)) return t("fm_d_need", {name: personAt(placeOf(a.name)).name});
+  if (a.asked && st === "rest") return t("op_card", {name: says(a.name)});
+  if (st === "need" && others_(a.name)) return t("fm_d_need", {name: personAt(placeOf(a.name)).name});
   if (st === "limit") return t("d_limit");
   if (st === "wait") return t("d_free", {time: clock(a.until) || freeWait()});
   if (st === "work") return t("d_work");
@@ -5496,7 +5780,7 @@ function service() {  // the AI service the box can answer with, if any
 }
 function renderStart() {
   const hs = S.agents.map(vm), L = LOOKS[LOOK];
-  const work = hs.filter(h => h.state === "work").length, prob = hs.filter(h => h.state === "problem"), c = S.costs, asking = hs.filter(h => h.ask && !foreign(h.id));
+  const work = hs.filter(h => h.state === "work").length, prob = hs.filter(h => h.state === "problem"), c = S.costs, asking = hs.filter(h => h.ask && !others_(h.id));
   setHTML($("#chips"),
     (asking.length ? `<a class="chip need ask" ${asking[0].go}>${icon("need")}<span>${asking.length === 1 ? t("chip_ask_1", {n: "<b>1</b>"}) : t("chip_ask_n", {n: `<b>${asking.length}</b>`})}</span></a>` : "") +
     (prob.length ? `<a class="chip need problem" ${prob[0].go}>${icon("problem")}<span>${prob.length === 1 ? t("chip_problem_1", {n: "<b>1</b>"}) : t("chip_problem_n", {n: `<b>${prob.length}</b>`})}</span></a>` : "") +
@@ -5511,8 +5795,8 @@ function renderStart() {
   setHTML($("#hlist"), hs.map((h, i) => { const a = S.agents[i], m = metaOf(a); return `${famHead(i)}<li class="card hcard is-${h.state}">
     <a class="hcard-main" ${h.go}>${portrait(h)}<span><span class="hname">${esc(h.name)}</span>${byname(h)}<span class="hjob">${esc(h.job)}</span></span>
     <span class="hstat">${stateHTML(h)}<span class="detail">${esc(h.detail)}</span></span>${h.ask ? `<span class="hask">${askWords(h)}</span>` : ""}${m ? `<span class="hmeta">${m}</span>` : ""}</a>
-    <div class="hcard-foot"><span class="hrun">${runsOn(a)}<span class="hmodel">${modelLine(a)}</span></span>${toggleBtn(a, "small")}</div></li>`.replace(/<span class="hrun">[^]*<\/button>/, x => runsIt(a.name) ? x : `<span class="ours">${t("fm_common_note")}</span>`); }).join("") +
-    (hs.length ? famNew(`<li style="display:contents"><a class="newcard" ${goAttrs(first())}><span class="plus">${IC.plus}</span><span><b>${t("new_h")}</b><span>${t("new_p")}</span></span></a></li>`)
+    <div class="hcard-foot"><span class="hrun">${runsOn(a)}<span class="hmodel">${modelLine(a)}</span></span>${toggleBtn(a, "small")}</div></li>`.replace(/<span class="hrun">[^]*<\/button>/, x => runsIt(a.name) ? x : `<span class="ours">${noteOf(a)}</span>`); }).join("") +
+    (hs.length ? famNew(`<li style="display:contents"><a class="newcard" ${goAttrs(first())}><span class="plus">${IC.plus}</span><span><b>${t("new_h")}</b><span>${t("new_p")}${fam() && S.me.admin ? " " + t("op_new_fam") : ""}</span></span></a></li>`)
                : `<li style="grid-column:1/-1" class="muted">${t("no_mates")}</li>`) +
     // what all Mates know about the person: how many notes, and the way to the view that shows them
     (fam() && !S.know ? "" : `<li style="display:contents"><a class="newcard kcard" href="?view=wissen" data-go="wissen"><span class="plus">${IC.note}</span><span><b>${fam() ? t("fm_know_h") : t("know_h")}</b><span>${
@@ -5920,9 +6204,9 @@ async function deleteMate() {
 // question before: what goes, what stays, and whether the notes go too. A child is not asked that, the admin sees to the notes; it is
 // told that the admin can still read what stood there (below).
 let newBusy = false;
-function paintNew(n) { const b = $("#hv-new"); if (b) b.hidden = !(runsIt(n) && LIVE.n === n && (LIVE.talk.length || LIVE.sent.length || oldOf(n).length)); }
+function paintNew(n) { const b = $("#hv-new"); if (b) b.hidden = !((runsIt(n) || inRoom(n)) && LIVE.n === n && (LIVE.talk.length || LIVE.sent.length || oldOf(n).length)); }
 function askNew(e) {
-  const n = cur; if (!n || newBusy || $(".dlg") || !runsIt(n)) return;
+  const n = cur; if (!n || newBusy || $(".dlg") || !runsIt(n) && !inRoom(n)) return;
   const name = esc(disp(n)), a = liveOf(n), d = document.createElement("div");
   d.id = "newdlg"; d.className = "dlg"; d.dataset.n = n;
   d.innerHTML = `<div class="card dlg-box" role="alertdialog" aria-modal="true" aria-labelledby="newdlg-h" aria-describedby="newdlg-p"><h2 id="newdlg-h">${t("nt_h", {name})}</h2>
@@ -5997,7 +6281,7 @@ function renderHelper(reload) {
         <div class="card files" id="files"></div>
         <div class="card skills" id="skills" hidden></div></div>
       <div class="card chat"><div class="chat-head"><span id="hv-face" style="display:contents"></span><h2>${t("chat_h", {name: esc(h.name)})}</h2><span class="chat-state" id="hv-state"></span><button class="btn small aloud" type="button" id="hv-aloud" data-act="aloud" aria-label="${esc(t("fm_aloud"))}" hidden></button><button class="btn small newtalk" type="button" id="hv-new" data-act="asknew" title="${esc(t("nt_btn"))}" hidden>${IC.newtalk}<span>${t("nt_btn")}</span></button><div id="hv-read"></div></div>
-        <div class="oldtalks" id="hv-old" hidden></div><div class="msgs" id="msgs" aria-live="polite"></div>
+        <div class="oldtalks" id="hv-guests" hidden></div><div class="oldtalks" id="hv-old" hidden></div><div class="msgs" id="msgs" aria-live="polite"></div>
         <form class="composer" id="composer"><div class="tray" id="tray" hidden></div><input type="file" id="pick" accept="image/*" multiple hidden aria-label="${esc(t("pic_add"))}">
           <button class="btn addpic" type="button" data-act="pick" aria-label="${esc(t("pic_add"))}" title="${esc(t("pic_add"))}">${IC.pic}</button><textarea id="say" rows="1" aria-label="${esc(t("say_ph", {name: h.name}))}" placeholder="${esc(t("say_ph", {name: h.name}))}"></textarea>
           <button class="btn mic" type="button" id="mic" data-act="mic" aria-pressed="false" aria-label="${esc(t("mic_start"))}" title="${esc(t("mic_start"))}"${micCan() ? "" : " hidden"}>${IC.mic}</button>
@@ -6015,7 +6299,7 @@ function renderHelper(reload) {
     <div class="statebox is-${h.state}">${stateHTML(h)}${h.detail ? `<span class="detail">${esc(h.detail)}</span>` : ""}${m ? `<span class="hmeta">${m}</span>` : ""}</div>
     ${h.ask ? `<button class="hask" type="button" data-act="toask">${askWords(h)}<span class="hask-go">${t("ask_go")}</span></button>` : ""}
     ${runsIt(a.name) ? `<div class="hactions">${toggleBtn(a, "")}<button class="btn" type="button" data-act="files">${IC.folder}${t("btn_files")}</button>${famTools(a)}</div>
-    <div class="service">${IC.chip}<span>${runsOn(a)}${mateModel(a)}</span></div>` : `<p class="job">${t("fm_common_note")}</p>`}`);
+    <div class="service">${IC.chip}<span>${runsOn(a)}${mateModel(a)}</span></div>` : `<p class="job">${noteOf(a)}</p>`}`);
   // the way out for this Mate, folded on its card: not for the Mate the box always keeps, whose card says so
   const aw = $("#hv-away");
   if (aw) {
@@ -6398,15 +6682,15 @@ const liveOf = n => Object.assign({}, S.agents.find(x => x.name === n) || {}, (L
 // Between Mates (ticket 19): what another Mate asked this one and this one's answer to it, what this Mate asked others
 // (sent: the box finds it in their folders) and what came back. All of that is a note on the side, with a dashed edge.
 // What it asked stands where it happened: between a message and its answer while it was at work on that message.
-// old: the id of one that stood here before (readOld). Nothing in it goes on: no work, no question that waits, no button.
+// old: the id of one that stood here before (readOld), or READ. Nothing in it goes on: no work, no question that waits, no button.
 let SRC = [];
 function msgsHTML(n, talk, sent, old) {
   const a = liveOf(n), name = esc(disp(n)), SRC_ = old ? [] : (SRC = []);
   const byMate = (cls, text) => `<div class="${cls} md" data-src="${SRC_.push(text) - 1}">${md(text)}</div>`;
   if (!old && SENT && SENT.n === n) talk = talk.concat([{id: "sent", q: SENT.text, pics: SENT.pics, a: null, sent: true}]);
   sent = (sent || []).slice().sort((x, y) => (x.at || 0) - (y.at || 0));
-  if (!talk.length && !sent.length) return `<p class="empty">${!fam() ? t("chat_hello_0") : placeOf(n) === S.me.place || a.common ? esc(t("chat_hello", {name: S.me.name})) : t("chat_empty")}</p>`;   // whoever looks into another's conversation is not greeted
-  const st = stateOf(a), open = talk.filter(m => m.a == null && !m.held), newest = open[open.length - 1];
+  if (!talk.length && !sent.length) return `<p class="empty">${!fam() ? t("chat_hello_0") : placeOf(n) === S.me.place || a.common || a.how ? esc(t("chat_hello", {name: S.me.name})) + (inRoom(n) || a.how === "ask" ? `<br>${noteOf(a)}` : "") : t("chat_empty")}</p>`;   // whoever looks into another's conversation is not greeted
+  const st = stateOf(a), open = talk.filter(m => m.a == null && !m.held && !m.asked), newest = open[open.length - 1];
   const asked = !old && !SENT && a.question ? a.question.id : null;   // once the person has written, nothing is marked as asked any more
   // The newest open message is the one the person looks at. While the helper works on it (say() takes a helper that
   // nothing holds back for working from the moment a message is sent), it gets the sign of work and a place for
@@ -6424,14 +6708,31 @@ function msgsHTML(n, talk, sent, old) {
   const own = sent.map(x => [spot(x), x]), slips = i => own.filter(o => o[0] === i).map(([, x]) => `<div class="msg slip"><span class="who">${IC.vine}${name} → ${esc(whose(x.to))}</span><div class="txt">${
     clip("s " + x.id, byMate("in", String(x.q || "").trim()))}</div>${clipMore("s " + x.id)}${x.answered ? "" : `<span class="slip-st">${t("gv_slip_wait")}</span>`}</div>`).join("");
   return slips(-1) + talk.map((m, i) => `<div class="msg ${m.from ? "peer" : famOther(m, n) ? `kin" style="--who:${famHue(m, n)}` : "me"}"><span class="who">${m.from ? `${m.from === "box" ? "" : IC.vine}${esc(whose(m.from))} → ${name}${m.re ? " (" + t("answer") + ")" : ""}` : famWriter(m, n)}</span>${said(m)}</div>` + slips(i) +
-    (m.a != null ? answer(m) : old ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("old_open")}</div></div>` : m.held ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("fm_held")}</div></div>` : `<div class="msg them wait${m === newest && st === "work" ? " is-work" : ""}"><span class="who">${name}</span>${waits(m)}</div>`) + slips(i + .5)).join("");
+    (m.a != null ? answer(m) : m.asked ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${esc(askedWord(m, n))}</div></div>` : old ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("old_open")}</div></div>` : m.held ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("fm_held")}</div></div>` : `<div class="msg them wait${m === newest && st === "work" ? " is-work" : ""}"><span class="who">${name}</span>${waits(m)}</div>`) + slips(i + .5)).join("");
 }
 // Pictures of a conversation (ticket 38): those that came with a message (pics) and those an answer names (shows). The box
 // serves each at an address of its own; one that was just sent shows the small copy this page made of it.
 const picURL = (n, x) => `/api/agents/${pathOf(n)}/picture?path=${encodeURIComponent(x.path)}&v=${x.mark}`;
-const picsHTML = (n, list, old) => !list || !list.length ? "" : `<div class="pics">${list.map((x, i) => { const alt = esc(t("pic_n", {n: i + 1})), at = old ? `/api/agents/${pathOf(n)}/earlier?id=${encodeURIComponent(old)}&picture=${encodeURIComponent(x.path)}` : "";
-  return old ? x.path ? `<a class="pic" href="${esc(at)}" target="_blank" rel="noopener" title="${esc(t("pic_open"))}"><img src="${esc(at)}" alt="${alt}" loading="lazy"></a>` : `<span class="lost">${t("old_pic")}</span>` : x.path ?
-  `<button type="button" class="pic" data-act="picopen" data-pic="${esc(picURL(n, x))}" data-name="${esc(x.path.split("/").pop())}" title="${esc(t("pic_open"))}"><img src="${esc(picURL(n, x))}" alt="${alt}" loading="lazy"></button>` : `<span class="pic"><img src="${x.thumb}" alt="${alt}"></span>`; }).join("")}</div>`;
+// PIC_SIZE: the measures of those the browser has loaded, by address, so that a conversation drawn anew keeps their form. Before it
+// has loaded, a picture has the form of a photo; then it takes its own, and who stands at the newest message stays there.
+const PIC_SIZE = new Map();
+function picForm(size) {   // very high and very wide ones are cut; a small one is not blown up
+  const [w, h] = size || [480, 320], r = Math.min(3, Math.max(.5, w / h));
+  return `--r:${+r.toFixed(3)};--w:${Math.round(Math.max(64, Math.min(420, 340 * r, w)))}px`;
+}
+document.addEventListener("load", ev => {
+  const img = ev.target, pic = img.closest && img.closest(".pics .pic"); if (!pic || !img.naturalWidth || !img.naturalHeight) return;
+  const size = [img.naturalWidth, img.naturalHeight], el = img.closest(".msgs"), near = el && nearEnd(el) && (el.id === "msgs" || el.scrollTop > 0);
+  if (!img.src.startsWith("data:")) PIC_SIZE.set(img.getAttribute("src"), size);
+  picSet(pic, size); if (near) toNewest(el, true);
+}, true);
+function picSet(pic, size) { pic.classList.add("on"); pic.style.cssText = picForm(size); }
+function picFit(el) { for (const img of el.querySelectorAll(".pics .pic img")) { const size = PIC_SIZE.get(img.getAttribute("src")); if (size) picSet(img.closest(".pic"), size); } }
+const READ = " ";   // in place of an earlier one's id: a conversation of now, to read and no more (readGuest)
+const picsHTML = (n, list, old) => !list || !list.length ? "" : `<div class="pics${list.length > 1 ? " many" : ""}">${list.map((x, i) => { const alt = esc(t("pic_n", {n: i + 1})), at = old === READ ? picURL(n, x) : old ? `/api/agents/${pathOf(n)}/earlier?id=${encodeURIComponent(old)}&picture=${encodeURIComponent(x.path)}` : x.path ? picURL(n, x) : "";
+  const form = `class="pic" style="${picForm(x.size)}"`;   // the same each time, or the conversation would be drawn anew; picFit adds what is known
+  return old ? x.path ? `<a ${form} href="${esc(at)}" target="_blank" rel="noopener" title="${esc(t("pic_open"))}"><img src="${esc(at)}" alt="${alt}" loading="lazy"></a>` : `<span class="lost">${t("old_pic")}</span>` : x.path ?
+  `<button type="button" ${form} data-act="picopen" data-pic="${esc(at)}" data-name="${esc(x.path.split("/").pop())}" title="${esc(t("pic_open"))}"><img src="${esc(at)}" alt="${alt}" loading="lazy"></button>` : `<span ${form}><img src="${x.thumb}" alt="${alt}"></span>`; }).join("")}</div>`;
 // Where a picture stands below, its text needs neither what Markdown writes for a picture nor a line that is only its path.
 const plainPics = (text, shows) => shows && shows.length ? text.replace(/!\[([^\]\n]{0,200})\]\([^)\n]{1,400}\)/g, "$1").split("\n").filter(l => !shows.some(x => l.replace(/^[\s`*_<(-]+|[\s`*_>).]+$/g, "") === (x.named || x.path))).join("\n").replace(/\n{3,}/g, "\n\n").trim() : text;
 function picOpen(e) {
@@ -6455,7 +6756,7 @@ function paintTalk(n, bottom) {
   const el = $("#msgs"); if (n !== cur || !el) return;
   const near = nearEnd(el), name = esc(disp(n)), a = liveOf(n);
   const changed = setHTML(el, msgsHTML(n, LIVE.n === n ? LIVE.talk : [], LIVE.n === n ? LIVE.sent : []));
-  if (changed) fitClips(el);
+  if (changed) { picFit(el); fitClips(el); }
   const place = el.querySelector("[data-run]"), now = !SENT && stateOf(a) === "work" && a.busy && a.now;
   if (place) {   // the run's steps and seconds once a run is going; before that, that the message is sent and is taken up
     const filled = setHTML(place, now ? runHTML(now, name) : `<p class="runhead">${sentLine(n, name)}</p>`);
@@ -6467,7 +6768,7 @@ function paintTalk(n, bottom) {
     }
     if (filled && (bottom || near)) el.scrollTop = el.scrollHeight;
   }
-  paintBusy(); paintNew(n); paintOld(n); aloudPaint(); if (PICS.list.length) paintPics();   // its model may be another one now
+  paintBusy(); paintNew(n); paintOld(n); paintGuests(n); aloudPaint(); if (PICS.list.length) paintPics();   // its model may be another one now
   if (bottom || (changed && near)) toNewest(el, bottom);
   return changed;
 }
@@ -6632,7 +6933,7 @@ async function shrink(file) {
       const x = c.getContext("2d"); if (white) { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); } x.drawImage(img, 0, 0, c.width, c.height); return c; };
     let data = /png|gif|webp|svg/.test(file.type) ? draw(PIC_EDGE).toDataURL("image/png") : "";   // a drawing or a screen stays sharp, if it is not too heavy
     if (!data || big(data)) for (const q of [.86, .72, .5, .3]) { data = draw(PIC_EDGE, true).toDataURL("image/jpeg", q); if (!big(data)) break; }
-    return {id: ++picId, data: data.slice(data.indexOf(",") + 1), thumb: draw(400, true).toDataURL("image/jpeg", .7)};
+    return {id: ++picId, data: data.slice(data.indexOf(",") + 1), thumb: draw(400, true).toDataURL("image/jpeg", .7), size: [w, h]};
   } finally { URL.revokeObjectURL(url); }
 }
 function addPics(files) {
@@ -6678,11 +6979,11 @@ async function say(n) {
   const i = $("#say"), text = (i ? i.value : "").trim(), pics = PICS.n === n ? PICS.list : []; if (!text && !pics.length || !n || cur !== n) return;
   if (!MIC && $("#saynote")?.classList.contains("bad")) micNote("");   // what went wrong before is over
   aloudStop(); i.value = ""; micTyped(); fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
-  const sent = SENT = {n, text, pics: pics.length ? pics : undefined, id: ""}, takes = x => x && !["pause", "limit", "wait"].includes(stateOf(x)) && !(S.update && S.update.running);
+  const sent = SENT = {n, text, pics: pics.length ? pics : undefined, id: ""}, takes = x => x && !["pause", "limit", "wait"].includes(stateOf(x)) && !asksFirst(n) && !(S.update && S.update.running);
   [S.agents.find(x => x.name === n), LIVE.n === n ? LIVE.mate : null].forEach(x => { if (!x) return; x.question = null; if (takes(x)) { x.state = "work"; x.hold = null; } });
   paintTalk(n, true); renderHelper(false); renderStart();
   let r = null; try { r = await api(`/api/agents/${pathOf(n)}/message`, pics.length ? {text, pictures: pics.map(p => p.data)} : {text}); } catch (e) {}
-  if (!r || r.error || !r.id) { if (SENT === sent) SENT = null; if (!r || r.error) { i.value = text + (i.value ? " " + i.value : ""); micTyped(); fitSay(); if (pics.length && PICS.n === n) { PICS = {n, list: pics.concat(PICS.list).slice(0, PIC_MOST), err: r && r.error === "day" ? "" : t("pic_err")}; paintPics(); } if (r && r.error === "day") micNote(t("fm_too_many"), true); } }
+  if (!r || r.error || !r.id) { if (SENT === sent) SENT = null; if (!r || r.error) { i.value = text + (i.value ? " " + i.value : ""); micTyped(); fitSay(); if (pics.length && PICS.n === n) { PICS = {n, list: pics.concat(PICS.list).slice(0, PIC_MOST), err: r && ["day", "asked", "large"].includes(r.error) ? "" : t("pic_err")}; paintPics(); } const why = {day: "fm_too_many", asked: "op_many", large: "op_long"}[r && r.error]; if (why) micNote(t(why), true); } }
   else sent.id = r.id;   // the bubble goes when the box lists this message (loadTalk)
   await loadTalk(true); refresh();
 }
@@ -6923,10 +7224,10 @@ function badge(h) {
 const MODEL_WORDS = [["fable", "m_strongest"], ["opus", "m_strong"], ["large", "m_strong"], ["sonnet", "m_mid"], ["medium", "m_mid"], ["nano", "m_small"], ["haiku", "m_small"], ["flash", "m_fast"]];
 function modelLabel(id, svc) {
   const data = svc === "opencode" && S && S.opencode && S.opencode.data && S.opencode.data[id];  // what a free model does with what is written
-  const said = svc === "claude" && S && S.models && S.models.claude && (S.models.claude.names || {})[id];  // the name Claude Code itself gives the model
+  const said = svc && S && S.models && S.models[svc] && (S.models[svc].names || {})[id];  // the name the service itself gives the model
   // a Claude model the list does not name (what a run reported): "claude-opus-5-5" reads "Opus 5.5"
   const plain = x => { const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{6,})?$/.exec(x); return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) + " " + m[2] + (m[3] ? "." + m[3] : "") : x.charAt(0).toUpperCase() + x.slice(1); };
-  const name = svc === "claude" ? said || String(id).split(", ").map(plain).join(", ") : String(id).replace("opencode/", "");
+  const name = said ? said : svc === "claude" ? String(id).split(", ").map(plain).join(", ") : String(id).replace("opencode/", "");
   const w = data ? [0, "m_" + data] : MODEL_WORDS.find(([k]) => (id + " " + name).toLowerCase().includes(k));
   return name + (w ? " · " + t(w[1]) : "");
 }
@@ -6943,9 +7244,9 @@ function renderHarnesses() {
     if (!c) { c = document.createElement("li"); c.id = "h-" + id; el.appendChild(c);
       const login = (label, opt, main) => `<button class="btn small${main ? " primary" : ""}" type="button" data-login="${id}"${opt ? ` data-opt='${JSON.stringify(opt)}'` : ""}>${label}</button>`;
       c.innerHTML = `<span class="n">${esc(h.title)} <span class="b"></span></span><span class="d">${esc(t("help_" + id))}</span>
-        <div class="row">${id === "opencode" ? login("ChatGPT", {provider: "chatgpt"}, true) + login("GitHub Copilot", {provider: "copilot"}, true) + login(t("btn_other")) : login(t("btn_signin"), null, true)}
+        <div class="row">${login(t("btn_signin"), null, id !== "opencode")}
         ${id === "claude" ? login(t("btn_token"), {mode: "token"}) : ""}
-        </div><div class="oc"></div>${id === "opencode" ? '<div class="wsb"></div>' : ""}<div class="row"><button class="btn small" type="button" data-test="${id}">${t("btn_test")}</button><p class="t"></p></div>
+        </div>${id === "opencode" ? '<div class="before"></div>' : ""}<div class="oc"></div>${id === "opencode" ? '<div class="wsb"></div>' : ""}<div class="row"><button class="btn small" type="button" data-test="${id}">${t("btn_test")}</button><p class="t"></p></div>
         <p class="who"></p><p class="own"></p><p class="err" role="alert"></p><div class="lp"></div>`; }
     if (id === "opencode" && S.opencode) {
       const o = S.opencode, now = o.fixed ? o.auto : o.chosen;
@@ -6956,6 +7257,7 @@ function renderHarnesses() {
         ${!o.chosen && o.auto ? `<p>${o.preferred ? t("free_note") : (o.data || {})[o.auto] ? t("free_note_" + o.data[o.auto], {model: o.auto.replace("opencode/", "")}) : t("free_note_other")}</p>` : ""}
         ${o.chosen_small ? `<p>${t("model_small_chosen", {n: Math.round((S.min_window || 200000) / 1000)})}</p>` : o.small ? `<p>${t("model_min_note", {n: Math.round((S.min_window || 200000) / 1000)})}</p>` : ""}`);
       setHTML(c.querySelector(".wsb"), wsHTML());
+      setHTML(c.querySelector(".before"), (o.before || []).map(x => `<div class="row"><p>${esc(t("oc_before", {name: x.name}))}</p><button class="btn small" type="button" data-part="${esc(x.id)}">${t("ts_disconnect")}</button></div>`).join(""));   // connected in an earlier version
     } else if (S.models && S.models[id]) {
       const m = S.models[id], list = m.list || [];
       setHTML(c.querySelector(".oc"), !list.length ? "" : `<div class="row"><label for="model-${id}">${t("model")}</label> <select id="model-${id}" class="sel-s" data-model="${id}" ${m.fixed ? "disabled" : ""}>
@@ -6969,7 +7271,7 @@ function renderHarnesses() {
     c.querySelector(".own").textContent = [follow ? t(follow === 1 ? "svc_follow_1" : "svc_follow_n", {n: follow}) : "",
       own.length ? t("svc_own", {names: own.map(a => `${whose(a.name)} (${modelLabel(a.mine.model, id).split(" · ")[0]})`).join(", ")}) : ""].filter(Boolean).join(" ");
     const sign = c.querySelector("button[data-login]:not([data-opt])");
-    if (sign && id !== "opencode") { const again = h.signed_in === true; sign.textContent = again ? t("btn_signin_again") : t("btn_signin"); sign.classList.toggle("primary", !again); }
+    if (sign) { const again = h.signed_in === true; sign.textContent = again ? t("btn_signin_again") : t("btn_signin"); sign.classList.toggle("primary", !again && id !== "opencode"); }   // OpenCode works without one
     setHTML(c.querySelector(".b"), id === "opencode" && freeBadge(h) || badge(h));
     c.querySelectorAll("button[data-login],button[data-test]").forEach(b => { b.disabled = !h.installed; });
     const tt = h.test;
@@ -7014,6 +7316,7 @@ async function sendCode(id) { const i = lpOf(id).querySelector(".code"); await a
 function key(id, k) { return api(`/api/login/${id}/input`, {key: k}).then(() => setTimeout(pollLogin, 600)); }
 async function closeLogin(id) { await api(`/api/login/${id}/stop`, {}); openLogin = null; clearInterval(termTimer); lpOf(id).innerHTML = ""; refresh(); }
 async function setModel(svc, m) { await api("/api/settings", {[(svc || "opencode") + "_model"]: m}); refresh(); }
+async function partOf(id) { await api("/api/login/opencode/part", {id}); refresh(); }   // what was connected through OpenCode in an earlier version
 async function testH(id) { await api(`/api/test/${id}`, {}); refresh(); }
 
 // ---------- settings: keys, costs, starting fresh, updates, language ----------
@@ -7333,6 +7636,7 @@ document.addEventListener("click", ev => {
   else if ((e = q("[data-halt]"))) halt(e);
   else if ((e = q("[data-toggle]"))) toggle(e.dataset.toggle, e.dataset.on === "1");
   else if ((e = q("[data-file]"))) loadFiles(e.dataset.file);
+  else if ((e = q("[data-part]"))) { e.disabled = true; partOf(e.dataset.part); }
   else if ((e = q("[data-login]"))) startLogin(e.dataset.login, e.dataset.opt ? JSON.parse(e.dataset.opt) : undefined);
   else if ((e = q("[data-test]"))) testH(e.dataset.test);
   else if ((e = q("[data-code]"))) sendCode(e.dataset.code);
@@ -7395,7 +7699,7 @@ Object.assign(IC, {
 });
 
 // ---------- names, places, colours ----------
-function base(n) { n = String(n || ""); return n.slice(n.lastIndexOf("/") + 1); }
+function base(n) { n = String(n || ""); return n.slice(n.lastIndexOf("/") + 1).split("~")[0]; }
 function pathOf(n) { return String(n).split("/").map(encodeURIComponent).join("/"); }
 function fam() { return !!(S && S.me); }
 function boss() { return !fam() || !!S.me.admin; }
@@ -7405,6 +7709,10 @@ function personAt(place) { return S.persons.find(p => p.place === place) || {who
 function famPlace() { const p = S.persons.find(x => x.kind === "family"), a = p ? null : S.agents.find(x => x.common); return p ? p.place : a ? placeOf(a.name) : ""; }
 function common(n) { return fam() && placeOf(n) !== "" && placeOf(n) === famPlace(); }                    // the family's own Mate: everybody writes to it
 function foreign(n) { return fam() && placeOf(n) !== "" && placeOf(n) !== S.me.place && !common(n); }   // somebody else's
+const inRoom = n => String(n || "").includes("~");                                                          // a Mate of somebody else that is open to whoever looks (ticket 46): "@Tom/garten~p3", the room of p3 there
+const others_ = n => foreign(n) && !inRoom(n);                                                         // somebody else's conversation
+const says = n => common(n) ? chief() : personAt(placeOf(n)).name;                                     // who says yes or no to a message there
+function noteOf(a) { return a.how && !common(a.name) ? esc(t(a.how === "ask" ? "op_note_ask" : "op_note_write", {name: a.of || personAt(placeOf(a.name)).name})) : a.how === "ask" ? esc(t("op_note_fam", {name: chief()})) : t("fm_common_note"); }   // whose Mate it is, on its card
 function whose(n) { return disp(n) + (foreign(n) ? " (" + personAt(placeOf(n)).name + ")" : ""); }
 function runsIt(n) { return !fam() || S.me.admin || placeOf(n) === S.me.place; }   // may this person set anything for this Mate?
 function chief() { return S.me.admin ? S.me.name : (S.reads || [])[0] || ""; }     // who looks after the box
@@ -7443,7 +7751,7 @@ function famState(s) {
     const M = s.models || {}, H = {}, list = h => ((M[h] || {}).list || []).filter(Boolean);
     for (const [h, m] of Object.entries(M)) if ((m.list || []).length) H[h] = {title: m.title, installed: true, signed_in: null, test: null};
     s = Object.assign({harnesses: H, costs: {today_usd: 0, cap_usd: 0, counted: [], per_agent: {}}, keys: {}, network: {}, update: {}, websearch: {}, free: {}, archive: ["_archive"]}, s,
-      {opencode: {models: list("opencode"), auto: "", chosen: "", data: {}}, models: {claude: {list: list("claude"), names: (M.claude || {}).names || {}, chosen: "", auto: ""}, vibe: {list: list("vibe"), chosen: "", auto: ""}}});
+      {opencode: {models: list("opencode"), auto: "", chosen: "", data: {}}, models: Object.fromEntries(Object.keys(M).filter(h => h !== "opencode").map(h => [h, {list: list(h), names: M[h].names || {}, chosen: "", auto: ""}]))});
   }
   const p0 = (s.persons.find(p => p.kind === "family") || {}).place, rank = a => { const p = placeOf(a.name); return p === s.me.place ? 0 : a.common || p === p0 ? 1 : 2 + s.persons.findIndex(x => x.place === p); };
   s.agents = s.agents.map((a, i) => [rank(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
@@ -7649,7 +7957,7 @@ async function signOut() { try { await api("/api/signout", {}); } catch (e) {} m
 // to the hall in the floor plan) two Mates write to each other. The others' Mates are closed doors: a name, an animal, whether
 // it works. b.rooms: {h (as a look gets a helper), door: all | mine | none | shut (nobody says how far), shut, hidden, label, hue}.
 function famBlocks() {
-  const list = new Map(), known = new Set(S.agents.filter(a => !foreign(a.name)).flatMap(a => talksOf(a))), order = {all: 0, mine: 1, none: 2, shut: 3};
+  const list = new Map(), known = new Set(S.agents.filter(a => !others_(a.name) && !inRoom(a.name)).flatMap(a => talksOf(a))), order = {all: 0, mine: 1, none: 2, shut: 3};
   const put = place => { if (!list.has(place)) list.set(place, {place, name: personAt(place).name, hue: hueOf(place), rooms: [], extras: []}); return list.get(place); };
   S.persons.forEach(p => put(p.place));
   S.agents.forEach(a => { const b = put(placeOf(a.name)), d = doorOf(a); b.rooms.push({h: drawn(vm(a)), door: d, hidden: a.seen === false && d !== "all", hue: b.hue}); });
@@ -7689,7 +7997,7 @@ function famScene() {
     const el = $(q), p = draw(B, o); if (setHTML(el, p.html)) el.style.aspectRatio = p.ratio;
     el.classList.toggle("tight", !!p.tight); el.classList.toggle("row", !!p.row); if (p.row) el.style.setProperty("--w", p.row);
     const [w, h] = p.ratio.split("/").map(Number); el.style.maxWidth = !together() ? "" : q === "#scene-wide" ? Math.max(560, Math.round(window.innerHeight * .46 * w / h)) + "px"   // the conversation under it stays in sight
-      : Math.round(Math.min(480, Math.max(260, (window.innerHeight - el.getBoundingClientRect().top - window.scrollY - 16) * w / h))) + "px";   // beside the conversation: all of it in sight, where that does not make it tiny
+      : Math.round(Math.min(480, Math.max(B.length > 2 ? 350 : 260, (window.innerHeight - el.getBoundingClientRect().top - window.scrollY - 16) * w / h))) + "px";   // beside the conversation: all of it in sight, where that does not make it tiny
     el.setAttribute("aria-label", t("fm_scene"));
     el._way = (i, j) => { const a = S.agents[i], b = S.agents[j]; return p.way(a ? a.name : "", b ? b.name : ""); };
   });
@@ -7749,8 +8057,8 @@ function famNew(html) {   // the card "one more Mate?": as the frame says
 }
 const knowLine = () => fam() && (S.know || {}).count == null ? t("fm_know_card") : "";
 document.addEventListener("click", ev => {   // the way to a wish: the conversation with the own concierge, with the sentence begun
-  if (!ev.target.closest("[data-wish]")) return;
-  setTimeout(() => { const e = $("#say"); if (!e) return; if (!e.value) e.value = t("fm_wish_start") + " "; e.focus(); e.setSelectionRange(e.value.length, e.value.length); fitSay(); }, 60);
+  const w = ev.target.closest("[data-wish]"), fam_ = w && w.dataset.wish === "all"; if (!w) return;   // "all": the admin wants one for the whole family
+  setTimeout(() => { const e = $("#say"); if (!e) return; if (!e.value) e.value = t(fam_ ? "op_new_fam_start" : "fm_wish_start") + " "; e.focus(); e.setSelectionRange(e.value.length, e.value.length); fitSay(); }, 60);
 });
 
 // ---------- wishes for a new Mate ----------
@@ -7762,7 +8070,22 @@ function wishRows() {
     return `<div class="wish" data-wishid="${esc(w.id)}">${ava(p)}<span class="g"><b>${t("fm_wish_asks", {who: esc(p.name), name: esc(disp(w.name))})}</b> ${w.job ? t("fm_quote", {q: esc(w.job)}) : ""}${wishErr.id === w.id ? `<span class="err" role="alert">${esc(wishErr.text)}</span>` : ""}${wishBusy === w.id ? `<span class="muted" role="status">${t("fm_wish_making")}</span>` : ""}</span>
       <button class="btn primary" type="button" data-act="wishyes" data-id="${esc(w.id)}"${wishBusy ? " disabled" : ""}>${t("fm_wish_yes")}</button><button class="btn" type="button" data-act="wishno" data-id="${esc(w.id)}"${wishBusy ? " disabled" : ""}>${t("fm_no")}</button></div>`; }).join("");
 }
-function renderWishes() { setHTML($("#fam-wish"), wishRows()); if (view === "familie") setHTML($("#fv-wish"), wishRows()); }
+// What somebody wants to write to a Mate that asks first (ticket 46): whose Mate it is sees who, the words and the pictures, and says yes,
+// no, or yes from now on. The words are shown as they were typed, all of them.
+let askedBusy = "", askedErr = "";
+function askedRows() {
+  return (S.asked || []).map(x => { const p = S.persons.find(q => q.who === x.who) || {name: "?", place: "@?"}, off = askedBusy ? " disabled" : "", id = `data-id="${esc(x.id)}"${off}`;
+    return `<div class="wish asked" data-askedid="${esc(x.id)}">${ava(p)}<div class="g"><b>${esc(t("op_asks", {who: p.name, name: disp(x.mate)}))}</b>${x.q.trim() ? `<div class="says" tabindex="0">${esc(x.q.trim())}</div>` : ""}${picsHTML(x.name, x.pics)}${askedErr === x.id ? `<span class="err" role="alert">${t("know_err")}</span>` : ""}</div>
+      <div class="ways"><button class="btn primary" type="button" data-act="askedyes" ${id}>${t("fm_yes")}</button><button class="btn" type="button" data-act="askedno" ${id}>${t("fm_no")}</button><button class="btn" type="button" data-act="askedalways" ${id} aria-label="${esc(t("op_always_aria", {who: p.name}))}">${t("op_always")}</button></div></div>`; }).join("");
+}
+async function answerAsked(e, yes, always) {
+  const id = e.dataset.id; if (askedBusy) return;
+  askedBusy = id; askedErr = ""; renderWishes();
+  let r = null; try { r = await api("/api/asked", always ? {id, yes, always} : {id, yes}); } catch (x) {}
+  askedBusy = ""; if (!r || !r.ok) askedErr = id;
+  await refresh(); renderWishes(); if (view === "helfer") loadTalk(false);
+}
+function renderWishes() { setHTML($("#fam-wish"), askedRows() + wishRows()); if (view === "familie") setHTML($("#fv-wish"), wishRows()); }
 async function answerWish(e, yes) {
   const id = e.dataset.id; if (wishBusy) return;
   wishBusy = id; wishErr = {id: "", text: ""}; renderWishes();
@@ -7850,11 +8173,11 @@ function renderFamilie(force) {
       <div class="row"><button class="btn primary" type="submit">${t("fm_add_go")}</button><button class="btn" type="button" data-act="famcancel">${t("know_cancel")}</button></div></form>`;
   else {
     const N = esc(p.name), child = p.kind === "child", own = p.admin, house = p.kind === "family", day = p.messages, mate = S.agents.find(x => placeOf(x.name) === p.place);
-    body = `<div class="card rahmen"><div class="rh">${ava(p, true)}<h2>${N}</h2><div class="row">${house ? "" : `<button class="btn small" type="button" data-act="fampin">${t("fm_newpin")}</button>`}${mate && !own ? `<a class="btn small" ${goAttrs(mate.name)}>${t("fm_look")}</a>` : ""}</div></div>
+    body = `<div class="card rahmen"><div class="rh">${ava(p, true)}<h2>${N}</h2><div class="row">${house ? "" : `<button class="btn small" type="button" data-act="fampin">${t("fm_newpin")}</button>`}${mate && !own ? `<a class="btn small" ${goAttrs(mate.name)}>${t("fm_look")}</a>` : ""}${house ? `<a class="btn small" ${goAttrs(first())} data-wish="all">${t("op_new_fam_btn")}</a>` : ""}</div></div>
       <p class="err" role="alert" id="fv-err">${esc(FV.err)}</p><p class="fsay" role="status" id="fv-say">${esc(FV.say)}</p>
       ${FV.done && FV.done.who === p.who ? `<div class="fest good"><b>${esc(t("fm_done", {name: p.name}))}</b> ${t("fm_done_p", {name: N})} <a href="?view=netzwerk" data-go="netzwerk">${t("nav_network")}</a></div>` : ""}
       ${rz(t("fm_models"), modelRow(p), " up")}
-      ${rz(t("fm_net"), segOf("internet", p.internet, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_net")) + (p.internet ? "" : `<small>${t("fm_net_p")}</small>`))}
+      ${rz(t("fm_net"), segOf("internet", p.internet, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_net")) + (p.internet ? "" : `<small>${t("fm_net_p")}${!house && all.some(x => x.kind === "family" && x.internet) ? " " + t("fm_net_fam", {name: N}) : ""}</small>`))}
       ${house || own ? "" : rz(esc(t("fm_sees", {name: p.name})), segOf("sees", p.sees, LOOK === "c" ? [["own", t("fm_sees_own_c")], ["all", t("fm_sees_all_c")]] : [["own", t("fm_sees_own_d")], ["all", t("fm_sees_all_d")]], t("fm_sees", {name: p.name})) + `<small>${esc(t("fm_sees_p", {name: p.name}))}</small>`)}
       ${rz(esc(t("fm_doors", {of: ofName(p.name)})), segOf("doors", p.doors, [["none", t("fm_doors_none")], ["mine", t("fm_doors_mine", {of: ofName(p.name)})], ["all", t("fm_doors_all")]], t("fm_doors", {of: ofName(p.name)})) + `<small>${own || house ? t("fm_doors_p_own") : esc(t("fm_doors_p", {name: p.name}))}</small>`)}
       ${house || own ? "" : rz(t("fm_new"), segOf("new", typeof p.new === "number" ? "n" : p.new, [["no", t("fm_no")], ["ask", t("fm_new_ask", {name: p.name})], ["n", t("fm_new_n", {n: typeof p.new === "number" ? p.new : 3})]], t("fm_new")) + (typeof p.new === "number" ? `<div class="step"><button class="btn" type="button" data-fstep="new" data-d="-1" aria-label="${esc(t("fm_less"))}"${p.new <= 1 ? " disabled" : ""}>−</button><span aria-live="polite">${nMates(p.new)}</span><button class="btn" type="button" data-fstep="new" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>` : ""))}
@@ -7952,15 +8275,15 @@ function renderDoor() {
     <p class="fsay" role="status">${esc(doorSays.say)}</p>
     <div class="nowtalk"><span><b>${t("fm_talks_now")}</b>${talks.length ? talks.map(chip).join("") : `<span class="muted">${t("fm_talks_none")}</span>`}</span>${shutAt.length ? `<span><b>${t("fm_talks_shut")}</b>${shutAt.join("")}</span>` : ""}</div>
     ${now === "all" ? `<p class="passon">${t("fm_passon", {name: N})}</p>` : ""}
-    <div class="card rahmen flat"><div class="rz"><b>${t("fm_seen", {name: N})}</b><div>${seg("seen", a.seen !== false, [[true, t("fm_yes")], [false, t("fm_no")]], t("fm_seen", {name}), now === "all")}<small>${now === "all" ? t("fm_seen_all", {name: N}) : a.seen === false ? t(S.me.admin ? "fm_seen_no" : "fm_seen_no_g", {name: N, boss: esc(chief())}) : t("fm_seen_yes")}</small></div></div>
+    <div class="card rahmen flat">${letsRows(a, mine, who, seg)}<div class="rz"><b>${t("fm_seen", {name: N})}</b><div>${seg("seen", a.seen !== false, [[true, t("fm_yes")], [false, t("fm_no")]], t("fm_seen", {name}), now === "all")}<small>${now === "all" ? t("fm_seen_all", {name: N}) : a.seen === false ? t(S.me.admin ? "fm_seen_no" : "fm_seen_no_g", {name: N, boss: esc(chief())}) : t("fm_seen_yes")}</small></div></div>
       <div class="rz"><b>${t("fm_pages")}</b><div>${seg("pages", a.pages || "me", [["me", mine ? t("fm_pages_me") : t("fm_pages_of", {name: who.name})], ["family", t("fm_pages_fam")]], t("fm_pages"))}<small>${t("fm_pages_p")}</small></div></div>
-      <div class="rz"><b>${t("fm_frame")}</b><div class="muted">${S.me.admin ? `<a href="?view=familie" data-go="familie">${t("fm_nav")}</a>. ` : esc(t("fm_frame_by", {boss: chief()})) + " "}${t("fm_frame_net", {v: f.internet ? t("fm_yes") : t("fm_no")})} ${t("fm_frame_models", {v: names.length ? esc(names.join(", ")) : t("fm_models_all")})}</div></div></div>`);
+      <div class="rz"><b>${t("fm_frame")}</b><div class="muted">${S.me.admin ? `<a href="?view=familie" data-go="familie">${t("fm_nav")}</a>. ` : esc(t("fm_frame_by", {boss: chief()})) + " "}${t("fm_frame_net", {v: f.internet ? t("fm_yes") : t("fm_no")})} ${t("fm_frame_models", {v: names.length ? esc(names.join(", ")) : t("fm_models_all")})}</div></div>${giveRow(a)}</div>`);
 }
 async function doorSet(body) {
   const n = cur, focus = document.activeElement && document.activeElement.dataset, was = focus && (focus.doorTo ? `[data-door-to="${focus.doorTo}"]` : focus.mset ? `[data-mset="${focus.mset}"][data-v="${focus.v}"]` : ""); if (doorBusy) return;
   doorBusy = true; let r = null; try { r = await api(`/api/agents/${pathOf(n)}/settings`, body); } catch (e) {} doorBusy = false;
   doorSays = {err: r && r.ok ? "" : r && r.error === "frame" ? t("fm_door_most", {boss: chief()}) : r && r.error === "seen" ? t("fm_seen_all", {name: disp(n)}) : t("know_err"), say: r && r.ok ? t("saved") : ""};
-  const a = S && S.agents.find(x => x.name === n); if (a && r && r.ok) ["door", "seen", "pages"].forEach(k => { if (k in r) a[k] = r[k]; });
+  const a = S && S.agents.find(x => x.name === n); if (a && r && r.ok) ["door", "seen", "pages", "lets", "whole"].forEach(k => { if (k in r) a[k] = r[k]; });
   renderDoor(); if (was) { const b = $("#v-tuer " + was); if (b && !b.disabled) b.focus({preventScroll: true}); }
   await refresh(); setTimeout(() => { doorSays.say = ""; renderDoor(); }, 2500);
 }
@@ -7972,6 +8295,7 @@ const byWho = () => Array.isArray(S.wishes);   // the box tells who writes (part
 function readLine(n) {
   if (!fam()) return "";
   const who = personAt(placeOf(n)).name;
+  if (inRoom(n)) return `<p class="liest">${IC.eye}<span>${esc(t("fm_reads", {name: andList([...new Set([who, ...(S.reads || [])])])}))}</span></p>`;   // whose Mate it is, and the admin
   return common(n) ? `<p class="liest">${IC.eye}<span>${t("fm_reads_all")}</span></p>` :
     foreign(n) ? `<p class="liest own">${IC.eye}<span>${esc(t("fm_in_of", {of: ofName(who)}))} ${esc(t("fm_in_by", {name: who}))}</span></p>` :
     !S.me.admin && (S.reads || []).length ? `<p class="liest">${IC.eye}<span>${esc(t("fm_reads", {name: andList(S.reads)}))}</span></p>` : "";
@@ -7982,13 +8306,15 @@ function famWriter(m, n) {   // the words above a message of a person: "you", or
   if (m.by) return m.by === S.me.name ? t("you") : esc(m.by);
   return foreign(n) ? esc(personAt(placeOf(n)).name) : common(n) && byWho() ? t("fm_someone") : t("you");   // before part 2b nobody but the admin writes to the family's own
 }
-const famOther = (m, n) => fam() && !m.from && !m.sent && (m.by ? m.by !== S.me.name : foreign(n) || common(n) && byWho());   // written by somebody else than who looks
+const famOther = (m, n) => fam() && !m.from && !m.sent && (m.by ? m.by !== S.me.name : others_(n) || common(n) && byWho());   // written by somebody else than who looks
+const asksFirst = n => { const a = S.agents.find(x => x.name === n); return !!a && a.how === "ask"; };     // a yes to each message
+const askedWord = (m, n) => { const who = says(n), me_ = who === S.me.name; return t(m.asked === "no" ? me_ ? "op_said_no_me" : "op_said_no" : me_ ? "op_waits_me" : "op_waits", {name: who}); };   // under a message that had to be asked for
 function famHue(m, n) { const p = m.by ? S.persons.find(x => x.name === m.by) : foreign(n) ? personAt(placeOf(n)) : null; return p ? hueOf(p.place) : HUES[0]; }
 const famSaid = m => m.wish ? t(m.yes ? "fm_wish_said_yes" : "fm_wish_said_no", {boss: esc(chief()), name: esc(disp(m.wish))}) : "";   // the admin's answer to a wish: the box tells it the Mate, the page says it in its own words
-function askFor(n) { return foreign(n) ? t("fm_ask_of", {name: personAt(placeOf(n)).name}) : t("ask_label"); }   // "question for you", or for whom
+function askFor(n) { return others_(n) ? t("fm_ask_of", {name: personAt(placeOf(n)).name}) : t("ask_label"); }   // "question for you", or for whom
 const askWord = n => esc(askFor(n));
 function sentLine(n, name) {   // while a message waits: "yours is sent" only where the newest that waits is one's own
-  const m = LIVE.n === n && !SENT ? LIVE.talk.filter(x => x.a == null && !x.held).pop() : null; return m && famOther(m, n) ? t("works_on", {name}) : t("sent_wait", {name});
+  const m = LIVE.n === n && !SENT ? LIVE.talk.filter(x => x.a == null && !x.held && !x.asked).pop() : null; return m && famOther(m, n) ? t("works_on", {name}) : t("sent_wait", {name});
 }
 function insteadLine(a) { const i = a.instead; return i ? `<span class="model small-model">${esc(t("fm_instead", {svc: (S.harnesses[i.harness] || {}).title || i.harness, m: i.model ? modelLabel(i.model, i.harness).split(" · ")[0] : t("model_own")}))}</span>` : ""; }
 function famTools(a) {   // on a Mate's card in its own view: the way to its door
@@ -8059,6 +8385,68 @@ async function fkAdd() {
   if (await fkSend(body)) $("#fk-new").value = "";
 }
 
+// ---------- a Mate opened to others (ticket 46) ----------
+// Above the conversation one line: for whose Mate it is, and the admin, the conversations of the others with it; for somebody it
+// is open to the one of its person, where that person lets it be read. Opened, each stands in a box of its own, to read and no more.
+let guestsOpen = false;
+function guestList(n) {   // [the address of the conversation, what it is called]
+  const a = S.agents.find(x => x.name === n) || {}; if (!fam()) return [];
+  if (inRoom(n)) return a.whole ? [[n.split("~")[0], t("op_of_talk", {of: ofName(a.of), name: disp(n)})]] : [];
+  return (a.guests || []).map(w => [n + "~" + w, t("op_two", {who: (S.persons.find(p => p.who === w) || {name: "?"}).name, name: disp(n)})]);
+}
+function paintGuests(n) {
+  const el = $("#hv-guests"), list = guestList(n), row = ([at, word]) => `<button type="button" data-act="readguest" data-id="${esc(at)}" data-word="${esc(word)}">${esc(word)}</button>`; if (!el) return; el.hidden = !list.length;
+  const who = (S.agents.find(x => x.name === n) || {}).guests || [];
+  if (setHTML(el, !list.length ? "" : inRoom(n) ? `<div class="oldin one">${row(list[0])}</div>` : `<details id="guest-fold"><summary>${esc(t("op_guests", {names: andList(who.map(w => (S.persons.find(p => p.who === w) || {name: "?"}).name))}))}</summary><div class="oldin"><ul>${list.map(x => `<li>${row(x)}</li>`).join("")}</ul></div></details>`) && $("#guest-fold")) $("#guest-fold").open = guestsOpen;
+}
+document.addEventListener("toggle", ev => { if (ev.target.id === "guest-fold") guestsOpen = ev.target.open; }, true);
+async function readGuest(e) {
+  const n = cur, at = e.dataset.id; if ($(".dlg")) return;
+  let r = null; try { r = await api(`/api/agents/${pathOf(at)}/talk`); } catch (err) {}
+  if (cur !== n || view !== "helfer" || $(".dlg")) return;
+  const d = document.createElement("div"); d.id = "guestdlg"; d.className = "dlg";
+  d.innerHTML = `<div class="card dlg-box old" role="dialog" aria-modal="true" aria-labelledby="guestdlg-h"><h2 id="guestdlg-h">${esc(e.dataset.word)}</h2>
+    ${!r || !r.talk ? `<p class="err" role="alert">${t("files_err")}</p>` : `<div class="msgs" tabindex="0">${r.talk.length ? msgsHTML(at, r.talk, r.sent, READ) : `<p class="empty">${t("op_empty")}</p>`}</div>`}
+    <div class="row"><button class="btn primary" type="button" data-act="langclose">${t("close")}</button></div></div>`;
+  dlgFrom = e; document.body.appendChild(d); behind(true); fitClips(d); const m = d.querySelector(".msgs"); if (m) m.scrollTop = m.scrollHeight; d.querySelector('[data-act="langclose"]').focus({preventScroll: true});
+}
+// In the view of a Mate's door: who of the family may write to it. One choice for all; what holds for single persons, and whether they read
+// the whole conversation, stands folded below it. For the admin's own Mates also the way to the whole family.
+let letsOpen = false;
+function letsRows(a, mine, who, seg) {
+  const N = esc(disp(a.name)), all_ = common(a.name), lets = a.lets || {}, way = lets.all || (all_ ? "write" : "no"), persons_ = S.persons.filter(p => p.kind !== "family" && p.who !== who.who && !(S.me.admin ? p.who === S.me.who : (S.reads || []).includes(p.name)));
+  if (!a.lets || !persons_.length) return "";
+  const meAsked = mine || all_, word = {no: mine ? t("fm_pages_me") : t("fm_pages_of", {name: who.name}), ask: meAsked ? t("op_ask_me") : t("op_ask_of", {name: who.name}), write: t("op_write")}, ways = all_ ? ["ask", "write"] : ["no", "ask", "write"];
+  const open_ = way !== "no" || Object.values(lets).some(v => v !== "no"), odd = persons_.some(p => lets[p.who]) || a.whole;
+  const says_ = way === "ask" ? [t(meAsked ? "op_ask_p" : "op_ask_p_of", {name: N, who: esc(who.name)})] : way === "write" && !all_ ? [t("op_write_p", {name: N})] : [];
+  const pick = p => `<div class="lets1"><label for="lets-${p.who}">${esc(p.name)}</label><select class="sel-s" id="lets-${p.who}" data-letsof="${p.who}">${["", ...ways].map(v => `<option value="${v}"${(lets[p.who] || "") === v ? " selected" : ""}>${esc(v ? v === "no" ? t("op_not") : word[v] : t("op_as_all"))}</option>`).join("")}</select></div>`;
+  return `<div class="rz up"><b>${t("op_lets")}</b><div>${seg("lets", way, ways.map(v => [v, word[v]]), t("op_lets"))}${says_.map(x => `<small>${x}</small>`).join("")}
+      ${open_ && !all_ ? `<p class="tells">${mine ? t("op_tells", {name: N}) : t("op_tells_of", {name: N, who: esc(who.name)})}${kid() ? "" : " " + t("op_better")}</p>` : ""}
+      <details class="away lets" id="lets-fold"${letsOpen || odd ? " open" : ""}><summary>${t("op_more")}</summary><div class="away-in">${persons_.map(pick).join("")}
+      ${all_ || !open_ ? "" : `<div class="lets1 wide"><b>${t("op_whole")}</b>${seg("whole", !!a.whole, [[false, t("op_whole_own")], [true, mine ? t("op_whole_me") : t("op_whole_of", {name: who.name})]], t("op_whole"))}</div><p>${t("op_rights", {name: N})}${mine && S.me.admin ? " " + t("op_links") : ""}</p>`}</div></details></div></div>`;
+}
+const giveRow = a => !S.me.admin || placeOf(a.name) !== S.me.place || base(a.name) === S.keeper ? "" : `<div class="rz"><b>${t("op_owner")}</b><div><button class="btn small" type="button" data-act="askgive">${t("op_give")}</button><small>${t("op_give_p")}</small></div></div>`;
+document.addEventListener("toggle", ev => { if (ev.target.id === "lets-fold") letsOpen = ev.target.open; }, true);
+document.addEventListener("change", ev => { const w = ev.target.dataset && ev.target.dataset.letsof; if (w) { ev.target.blur(); letsOpen = true; doorSet({lets: {[w]: ev.target.value || null}}); } });
+let giving = false;
+function askGive(e) {
+  const n = cur, name = esc(disp(n)); if ($(".dlg") || giving) return;
+  const d = document.createElement("div"); d.id = "givedlg"; d.className = "dlg"; d.dataset.n = n;
+  d.innerHTML = `<div class="card dlg-box" role="alertdialog" aria-modal="true" aria-labelledby="givedlg-h" aria-describedby="givedlg-p"><h2 id="givedlg-h">${t("op_give_h", {name})}</h2><p class="gone" id="givedlg-p">${t("op_give_gone", {name})}</p><p class="kept">${t("op_give_kept", {name})}</p>
+    <p class="err" role="alert" id="givedlg-err"></p><p class="muted" role="status" id="givedlg-say"></p>
+    <div class="row"><button class="btn primary" type="button" data-act="givego">${t("op_give")}</button><button class="btn" type="button" data-act="delcancel">${t("know_cancel")}</button></div></div>`;
+  dlgFrom = e; document.body.appendChild(d); behind(true); d.querySelector('[data-act="delcancel"]').focus();
+}
+async function giveMate() {
+  const d = $("#givedlg"); if (!d || giving) return;
+  const n = d.dataset.n, lock = on => $$("#givedlg button").forEach(b => { b.disabled = on; });
+  giving = true; $("#givedlg-err").textContent = ""; $("#givedlg-say").textContent = t("nt_doing"); lock(true);
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/give`, {}); } catch (e) {}
+  giving = false; await refresh();
+  if (r && r.ok) { if ($("#givedlg")) { dlgFrom = null; dropDialog(); } go("helfer", r.name, true); return; }
+  if ($("#givedlg")) { $("#givedlg-say").textContent = ""; $("#givedlg-err").textContent = t(r && r.error === "taken" ? "op_give_taken" : "nt_err"); lock(false); }
+}
+
 // ---------- the settings of a person who is not the admin, and the way in ----------
 function renderFamSettings() {
   const way = $("#fam-way"), me_ = $("#fam-me"); if (!way) return;
@@ -8072,7 +8460,7 @@ function famHelp() {   // the help's part on the family: only in one
   const P = x => `<p>${x}</p>`, part = (h, ...b) => `<div class="hs"><h3>${h}</h3>${b.join("")}</div>`, b = esc(chief());
   return `<div class="card panel wide" id="help-family"><h2>${t("fm_help_h")}</h2><p>${t("fm_help_p")}</p><div class="hsgrid">` +
     part(t("fm_help_a_h"), P(LOOK === "c" ? t("fm_help_a_c") : t("fm_help_a_d"))) + part(t("fm_help_b_h"), P(S.me.admin ? t("fm_help_b_a", {n: S.me.keeps}) : t("fm_help_b", {boss: b, n: S.me.keeps}))) +
-    part(t("fm_help_c_h"), P(t("fm_help_c"))) + part(t("fm_help_d_h"), P(t("fm_help_d")), P(t("fm_help_d2"))) +
+    part(t("fm_help_c_h"), P(t("fm_help_c")), P(t("op_help"))) + part(t("fm_help_d_h"), P(t("fm_help_d")), P(t("fm_help_d2"))) +
     (S.me.admin ? part(t("fm_help_e_h"), P(t("fm_help_e")), P(t("fm_help_e2") + `<br><code class="cmd">docker exec -it den-box den-family</code>`)) + part(t("good_h"), P(t("fm_setup_why")), P(t("fm_words_1")), P(t("fm_words_2"))) : part(t("fm_help_e_h"), P(t("fm_pin_new", {boss: b})))) + "</div></div>";
 }
 function renderFam() {   // everything of a family that the page's own look at the state draws again
@@ -8087,6 +8475,7 @@ Object.assign(ACTS, {
   playgo: () => playGo(), fammore: famMore,
   memenu: () => meMenu(!meOpen), signout: signOut, pindel: () => pinKey(""), pingo: pinGo, pinother: () => pickDoor(""), pinshow: pinShow,
   towish: () => { const e = $("#fam-wish"); if (e) e.scrollIntoView({block: "center", behavior: still() ? "auto" : "smooth"}); const b = $("#fam-wish button"); if (b) b.focus({preventScroll: true}); }, wishyes: e => answerWish(e, true), wishno: e => answerWish(e, false),
+  askedyes: e => answerAsked(e, true), askedno: e => answerAsked(e, false), askedalways: e => answerAsked(e, true, true), readguest: readGuest, askgive: askGive, givego: giveMate,
   famadd: () => famAddForm(""), famback: e => famAddForm(e.dataset.name), famcancel: () => { Object.assign(FV, {add: false, err: "", open: false}); renderFamilie(true); }, famlist: () => { FV.open = false; FV.add = false; renderFamilie(true); const b = $("#v-familie .person"); if (b) b.focus({preventScroll: true}); },
   fampin: askPin, famout: askOut, famname: () => famSet({name: $("#fv-rename").value.trim()}), fmall: () => { FV.all = true; renderFamilie(true); },
   famwords: async () => { const v = $("#fv-words").value; FV.draft = v; if (await famSet({words: v})) FV.draft = null; },
@@ -8103,7 +8492,7 @@ document.addEventListener("click", ev => {
   else if ((e = q("[data-fstep]"))) famStep(e);
   else if ((e = q("[data-fmodel]"))) famModel(e.dataset.fmodel);
   else if ((e = q("[data-door-to]"))) { if (e.getAttribute("aria-pressed") !== "true") doorSet({door: e.dataset.doorTo}); }
-  else if ((e = q("[data-mset]"))) { const v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") doorSet({[e.dataset.mset]: e.dataset.mset === "seen" ? v === "true" : v}); }
+  else if ((e = q("[data-mset]"))) { const v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") doorSet(e.dataset.mset === "lets" ? {lets: {all: v}} : {[e.dataset.mset]: e.dataset.mset === "seen" || e.dataset.mset === "whole" ? v === "true" : v}); }
   else if ((e = q("[data-fkopen]"))) fkOpen(e.dataset.fkopen);
   else if ((e = q("[data-fkto]"))) fkTo(e.dataset.fkto);
   else if ((e = q("[data-fklevel]"))) { FK.level = e.dataset.fklevel; fkRender(true); }

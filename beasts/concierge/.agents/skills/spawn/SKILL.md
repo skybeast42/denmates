@@ -14,13 +14,16 @@ description: Set up a new Mate in this box from the template. Use when the perso
      Garden or Party). When the person named one, take that. The box keeps it in small letters and the page shows
      it with a capital one: write it like that in your answer too, and say nothing about it.
    - its job, in two or three sentences, from the person's words and from what the box knows about them;
-   - its program: the one you run on (`claude`, `vibe` or `opencode`). When the person named another, take that.
+   - its program: the one you run on (`claude`, `vibe`, `grok`, `antigravity` or `opencode`). When the person named another, take that.
    Ask only when you cannot tell what the Mate is to do for the person: one question, in everyday words
    (`AGENTS.md`, "When you need the person's answer"), and stop until they answer.
 3. Run: `den-spawn <name> <program> "<job>"`. It copies the template to `/den/beasts/<name>/`, writes the role and
    makes the first commit. If it says the name is taken, choose another one. If it says the name is that of a
    Mate the person retired, tell the person what it says, and make no second one under another name unless
    they ask for that.
+   Is it to be for the whole family, so that everybody writes to it and reads what is said there? Then put the word
+   `family` behind the job: `den-spawn <name> <program> "<job>" family`. Only the person who looks after the box can
+   have that done. If the command says no, tell the person what it says.
 4. Add a row to your `DECISIONS.md`: the new Mate, its job, its program.
 5. Answer the person in a few short sentences: the Mate's name, what it does for them, that it is on the page now,
    and one thing they could write to it first, as a sentence they can type.

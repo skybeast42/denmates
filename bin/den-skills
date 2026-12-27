@@ -88,7 +88,7 @@ COPY_FILES, COPY_BYTES = 300, 5_000_000   # a skill or field that is shared or t
 # the two holds.
 OC_CONFIG = (".config", "opencode", "opencode.json")
 OC_KEY, OC_VALUE = ("websearch", "provider"), "random"
-OWN_SEARCH = ("claude", "vibe")   # the programs that search the web with a tool of their own, without a setting of the box
+OWN_SEARCH = ("claude", "vibe", "grok", "antigravity")   # the programs that search the web with a tool of their own, without a setting of the box
 
 INTRO_TEXT = {
     "en": ("Denmates: skills and knowledge that all your Mates share.\n"
@@ -360,6 +360,8 @@ def levels(d, root=None):
     root = Path(root or BEASTS)
     if not hasattr(d, "inside"):
         return [("all Mates of the box share", "..", root)]
+    if d.parent.parent.name == "_rooms":     # its room for somebody it was opened to: there it has what everybody's Mates share, and nothing of its person's
+        return [("all Mates of the family share", "../../..", root)]
     return [("the Mates of your person share", "..", root / d.parent.name), ("all Mates of the family share", "../..", root)]
 
 

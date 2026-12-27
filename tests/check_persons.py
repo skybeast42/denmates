@@ -376,7 +376,7 @@ P = den.persons()
 ok([(p["name"], p["place"], p["kind"], p["admin"]) for p in P.values()] == [("Familie", "@Familie", "family", False), ("Paul", "@Paul", "adult", True), ("Mia", "@Mia", "child", False)], "the family, the admin and the new person", P)
 ok((P["p2"]["internet"], P["p2"]["sees"], P["p2"]["doors"], P["p2"]["new"], P["p2"]["messages"], P["p2"]["words"]) == (False, "own", "mine", "ask", 30, "Keine Gruselgeschichten.") and P["p1"]["internet"] is True
    and P["p1"]["sees"] == "all", "a child begins with a narrow frame, but for what was sent with it", P["p2"])
-ok(den.mates()["@Familie/nutrition"]["pages"] == "family" and den.mates()["@Paul/schule"] == {"door": "all", "seen": True, "pages": "me"}, "the family's pages open to the family, the admin's Mates' to the admin", den.mates())
+ok(den.mates()["@Familie/nutrition"]["pages"] == "family" and den.mates()["@Paul/schule"] == {"door": "all", "seen": True, "pages": "me", "lets": {}, "whole": False}, "the family's pages open to the family, the admin's Mates' to the admin", den.mates())
 ok(not den.session_file("schule").exists() and not den.session_file("@Paul/schule").exists(), "each begins its next conversation from its files")
 files = {p: p.read_bytes() for p in scratch.rglob("*") if p.is_file()}
 PINS = re.compile(rf"(?<![0-9a-f])({'|'.join(PIN.values())})(?![0-9a-f])".encode())     # not the digits that a fingerprint happens to have
@@ -507,21 +507,23 @@ M = "/api/agents/@Mia/schule/"
 SAMPLE = {   # who may use it, as the contract has it -> the row -> what is asked: (path, body); {n}: a number that is new each time
     "all": {"GET /": ("/", None), "GET /index.html": ("/index.html", None), "GET /icon.svg": ("/icon.svg", None), "GET /favicon.ico": ("/favicon.ico", None), "GET /fonts/*": (FONT, None),
             "GET /api/who": ("/api/who", None), "POST /api/signin": ("/api/signin", {"who": "p4", "pin": PIN["p4"]}), "POST /api/signout": ("/api/signout", {})},
-    "person": {"GET /api/state": ("/api/state", None), "GET /api/grapevine": ("/api/grapevine", None), "POST /api/me": ("/api/me", {"look": "d"}), "GET /api/know": ("/api/know", None),
+    "person": {"GET /api/state": ("/api/state", None), "POST /api/asked": ("/api/asked", {"id": "@Mia/schule~p3/20260101T000000Z-0001", "yes": True}), "GET /api/grapevine": ("/api/grapevine", None), "POST /api/me": ("/api/me", {"look": "d"}), "GET /api/know": ("/api/know", None),
                "POST /api/know": ("/api/know", {"add": "We have a dog {n}."}), "GET /api/shared": ("/api/shared", None), "POST /api/shared": ("/api/shared", {"kind": "skill", "name": "x", "remove": True, "level": "mine"}),
                "GET /api/play": ("/api/play?page=/m/@Mia/schule/plan/", None), "POST /api/play": ("/api/play", {"page": "/m/@Mia/schule/plan/", "secs": 0})},
-    "talk": {"GET /api/agents/*/talk": (M + "talk", None), "GET /api/agents/*/picture": (M + "picture?path=work/plan/a.png", None), "POST /api/agents/*/message": (M + "message", {"text": "hello"}), "POST /api/agents/*/halt": (M + "halt", {})},
+    "read": {"GET /api/agents/*/talk": (M + "talk", None), "GET /api/agents/*/picture": (M + "picture?path=work/plan/a.png", None)},
+    "write": {"POST /api/agents/*/message": (M + "message", {"text": "hello"}), "POST /api/agents/*/halt": (M + "halt", {})},
     "mate": {"GET /api/agents/*/files": (M + "files", None), "GET /api/agents/*/skills": (M + "skills", None), "POST /api/agents/*/harness": (M + "harness", {"harness": "vibe"}), "POST /api/agents/*/model": (M + "model", {"model": "mistral-5-0-flash"}), "POST /api/agents/*/settings": (M + "settings", {"door": "none"}),
-             "POST /api/agents/*/start": (M + "start", {}), "POST /api/agents/*/stop": (M + "stop", {}), "POST /api/agents/*/anew": (M + "anew", {"notes": False}), "POST /api/agents/*/retire": (M + "retire", {}), "POST /api/agents/*/restore": (M + "restore", {}),
+             "POST /api/agents/*/start": (M + "start", {}), "POST /api/agents/*/stop": (M + "stop", {}), "POST /api/agents/*/retire": (M + "retire", {}), "POST /api/agents/*/restore": (M + "restore", {}),
              "POST /api/agents/*/delete": ("/api/agents/@Mia/{n}/delete", {"name": "@Mia/{n}", "where": "here"})},
+    "anew": {"POST /api/agents/*/anew": (M + "anew", {"notes": False})},
     "pages": {"GET /m/*": ("/m/@Mia/schule/plan/", None), "GET /api/agents/*/pages": (M + "pages", None)},
-    "admin": {"GET /design/*": ("/design/a.html", None), "GET /api/agents/*/earlier": (M + "earlier?id=20260101T000000Z-0000-1", None), "POST /api/agents/*/kind": (M + "kind", {"file": "plan/index.html", "kind": None}), "GET /api/family": ("/api/family", None), "POST /api/family/*": ("/api/family/p4/change", {"messages": 5}), "GET /api/report": ("/api/report", None),
+    "admin": {"GET /design/*": ("/design/a.html", None), "GET /api/agents/*/earlier": (M + "earlier?id=20260101T000000Z-0000-1", None), "POST /api/agents/*/kind": (M + "kind", {"file": "plan/index.html", "kind": None}), "POST /api/agents/*/give": (M + "give", {}), "GET /api/family": ("/api/family", None), "POST /api/family/*": ("/api/family/p4/change", {"messages": 5}), "GET /api/report": ("/api/report", None),
               "GET /api/login/*": ("/api/login/claude", None), "POST /api/login/*": ("/api/login/claude", {}), "POST /api/network/*": ("/api/network/tailscale/off", {}), "POST /api/keys": ("/api/keys", {"MISTRAL_API_KEY": "x"}),
               "POST /api/update": ("/api/update", {}), "POST /api/box/look": ("/api/box/look", {}), "POST /api/box/renew": ("/api/box/renew", {}), "POST /api/settings": ("/api/settings", {"daily_cap_usd": 5}), "POST /api/test/*": ("/api/test/claude", {})}}
 ok({k: set(v) for k, v in SAMPLE.items()} == {k: set(v) for k, v in den.MAY.items()}, "the table says of each address what the contract says", [(k, set(den.MAY.get(k, ())) ^ set(v)) for k, v in SAMPLE.items() if set(den.MAY.get(k, ())) != set(v)])
 who_asks = {"the admin": paul, "the person it belongs to": mia, "another person": tom, "nobody": nobody, "a wrong word": wrong_word}
-good = {"all": set(who_asks), "person": {"the admin", "the person it belongs to", "another person"}, "mate": {"the admin", "the person it belongs to"}, "talk": {"the admin", "the person it belongs to"}, "pages": {"the admin", "the person it belongs to"}, "admin": {"the admin"}}
-served = {"POST /api/box/renew": 409, "POST /api/shared": 409, "GET /m/*": 302, "GET /api/agents/*/earlier": 404}   # 409, 404: there is nothing of that name, says who may ask
+good = {"all": set(who_asks), "person": {"the admin", "the person it belongs to", "another person"}, "mate": {"the admin", "the person it belongs to"}, "read": {"the admin", "the person it belongs to"}, "write": {"the admin", "the person it belongs to"}, "anew": {"the admin", "the person it belongs to"}, "pages": {"the admin", "the person it belongs to"}, "admin": {"the admin"}}
+served = {"POST /api/box/renew": 409, "POST /api/shared": 409, "GET /m/*": 302, "GET /api/agents/*/earlier": 404, "POST /api/asked": 404, "POST /api/agents/*/give": 404}   # 409, 404: there is nothing of that name, says who may ask; and only one of the admin's own becomes the family's
 wrongly, wrote, n = [], [], 0
 for right, row in rows:
     path, body = SAMPLE[right].get(row) or ("/", None)
@@ -672,7 +674,7 @@ post("/api/family/p3/change", {"words": "WORDS-ABOUT-TOM", "sees": "all"}, paul)
 (beasts / "_shared/skills/reihe/.den_shared").write_text("finanzen 2026-01-02\n")
 s, v = get("/api/state", tom)[1], get("/api/grapevine", tom)[1]
 text = json.dumps([s, v])
-ok(set(s) == {"me", "reads", "persons", "others", "settings", "version", "keeper", "skills", "know", "wishes", "agents", "retired", "grapevine", "min_window", "models"} and set(s["settings"]) == {"language", "look"},
+ok(set(s) == {"me", "reads", "persons", "others", "settings", "version", "keeper", "skills", "know", "wishes", "asked", "agents", "retired", "grapevine", "min_window", "models"} and set(s["settings"]) == {"language", "look"},
    "it holds these parts and no others: no keys, costs, network, updates, sign-ins", sorted(s))
 ok([(a["name"], a["common"]) for a in s["agents"]] == [("@Tom/concierge", False), ("@Tom/heimlich", False), ("@Tom/reisen", False), ("@Familie/nutrition", True)] and s["agents"][2]["question"]["text"] == "ASK-OF-TOM"
    and "VINE-OF-TOM" in json.dumps(v), "its own Mates, with their questions and what they write to each other; and the family's, marked as everybody's")
@@ -799,7 +801,7 @@ post("/api/family/p2/change", {"sees": "own"}, paul)
 print("\n9. the frame and what a person sets for its Mates")
 D = "/api/agents/@Mia/schule/settings"
 r = [post(D, b, mia)[:2] for b in ({"door": "all"}, {"door": "mine"}, {"door": "none", "seen": False, "pages": "family"}, {"door": "x"}, {"seen": 1}, {"pages": "all"})]
-ok(r[0] == (403, {"error": "frame", "which": "doors"}) and r[1][0] == 200 and r[2] == (200, {"ok": True, "door": "none", "seen": False, "pages": "family"}) and {x[0] for x in r[3:]} == {400}, "a door opens as far as the frame and no further", r)
+ok(r[0] == (403, {"error": "frame", "which": "doors"}) and r[1][0] == 200 and r[2] == (200, {"ok": True, "door": "none", "seen": False, "pages": "family", "lets": {}, "whole": False}) and {x[0] for x in r[3:]} == {400}, "a door opens as far as the frame and no further", r)
 post("/api/family/p2/change", {"doors": "all"}, paul)
 r = post(D, {"door": "all"}, mia), post(D, {"seen": False}, mia), post(D, {"door": "all", "seen": False}, mia)
 ok(r[0][1]["seen"] is True and [x[:2] for x in r[1:]] == [(409, {"error": "seen"})] * 2, "a Mate that talks to every other one is seen", [x[:2] for x in r])
@@ -809,7 +811,7 @@ post("/api/family/p2/change", {"doors": "mine", "models": ["claude:sonnet", "vib
 r = [post(f"/api/agents/@Mia/schule/{w}", b, mia)[:2] for w, b in (("harness", {"harness": "opencode"}), ("harness", {"harness": "claude"}), ("model", {"model": "opus"}), ("model", {"model": ""}), ("model", {"model": "sonnet"}))]
 ok([x[0] for x in r] == [403, 200, 403, 403, 200] and r[0][1] == {"error": "frame", "which": "models"}, "a person chooses among the models its frame names", r)
 m = get("/api/state", mia)[1]["models"]
-ok({h: x["list"] for h, x in m.items()} == {"claude": ["sonnet"], "vibe": [""], "opencode": []} and m["claude"]["names"]["sonnet"] == "Sonnet 5.6", "and its page is told which", m)
+ok({h: x["list"] for h, x in m.items() if x["list"]} == {"claude": ["sonnet"], "vibe": [""]} and m["claude"]["names"]["sonnet"] == "Sonnet 5.6", "and its page is told which", m)
 r = post("/api/family/p2/change", {"models": [], "internet": True, "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5, "signin": "own", "kind": "adult"}, paul)
 ok({k: r[1]["persons"]["p2"][k] for k in den.FRAME} == {"models": [], "internet": True, "signin": "own", "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5} and r[1]["persons"]["p2"]["kind"] == "adult", "the admin sets every part of a frame, and it is given back")
 before = den.FAMILY.read_bytes()

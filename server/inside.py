@@ -37,7 +37,8 @@ class Inside(PurePosixPath):
         folder or its person's: a write that comes when a Mate has just been put away leaves nothing behind."""
         if self.parts[:1] != ("/",) or ".." in self.parts:
             raise FileNotFoundError(errno.ENOENT, "not a path from the top", str(self))
-        own = MATES + "".join(self.parts[MATES:MATES + 1]).startswith("@")      # /den/beasts/schule, /den/beasts/@Tom/schule
+        first = "".join(self.parts[MATES:MATES + 1])
+        own = MATES + (2 if first == "_rooms" else first.startswith("@"))      # /den/beasts/schule, /den/beasts/@Tom/schule, /den/beasts/_rooms/p1p3/schule
         fd = os.open("/", STEP)
         try:
             for i, part in enumerate(self.parts[1:-1], 1):
@@ -151,9 +152,9 @@ class Inside(PurePosixPath):
     # The group of DENMATES may read and change what is laid here: it is the group of the person's folder, and the keeper
     # gives the file itself to the person when the next run begins (hand_over).
 
-    def write_bytes(self, data, mode=0o664):
+    def write_bytes(self, data, mode=0o664, sync=True):
         """Whole or not at all, into a new file that then takes the place: so neither a link nor a file that has another
-        name elsewhere is written through. A folder that stands in the place is put aside."""
+        name elsewhere is written through. A folder that stands in the place is put aside. `sync`: wait until the disk has it."""
         new = f".den-{os.urandom(6).hex()}.tmp"
         with self._up(make=True) as up:
             fd = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=up)
@@ -161,7 +162,8 @@ class Inside(PurePosixPath):
                 with os.fdopen(fd, "wb") as f:
                     f.write(data)
                     f.flush()
-                    os.fsync(fd)
+                    if sync:
+                        os.fsync(fd)
                     with contextlib.suppress(OSError):     # a disk of Windows may not take it
                         os.fchmod(fd, mode | 0o660)
                 try:
