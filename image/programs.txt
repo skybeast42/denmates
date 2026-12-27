@@ -1,0 +1,5 @@
+# The version of each AI program that this version of Denmates was tried with. The first start installs these, and a box takes
+# a newer one only when it passes a trial (server/programs.py). To renew before a release: python3 server/programs.py newest
+claude 2.1.358
+vibe 3.2.9
+opencode 2.6.7

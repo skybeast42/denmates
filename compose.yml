@@ -20,7 +20,7 @@ services:
     # needs it to set that rule. The server, the Mates and their programs run without it.
     cap_add: [NET_ADMIN]
     ports:
-      - "127.0.0.1:${DEN_PORT:-7300}:7300"   # this computer only; see README for the home network
+      - "${DEN_ADDRESS:-127.0.0.1}:${DEN_PORT:-7300}:7300"   # this computer only. For the home network: README.md, "In your home network"
     environment:
       DEN_DEFAULT_HARNESS: ${DEN_DEFAULT_HARNESS:-opencode}   # works at once on a free model, no sign-in
       DEN_OPENCODE_MODEL: ${DEN_OPENCODE_MODEL:-}             # empty = the box picks a free model

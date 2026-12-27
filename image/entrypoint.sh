@@ -35,7 +35,9 @@ git config --global user.name >/dev/null 2>&1 || git config --global user.name "
 git config --global user.email >/dev/null 2>&1 || git config --global user.email "agent@den.local"
 git config --global init.defaultBranch main
 git config --global --add safe.directory '*'
-"$DEN_APP/image/install-harnesses.sh" > /tmp/den-install.log 2>&1 &
+# the three AI programs change their version only through the box, which tries a newer one first (server/programs.py)
+export DISABLE_AUTOUPDATER=1 OPENCODE_DISABLE_AUTOUPDATE=1 VIBE_ENABLE_UPDATE_CHECKS=false
+python3 "$DEN_APP/server/programs.py" first > /tmp/den-install.log 2>&1 &
 # the-first-mates: begin (tests/check_retire.py runs the lines down to "end" in a scratch folder)
 h="${DEN_DEFAULT_HARNESS:-claude}"
 if [ ! -e "$DEN_BEASTS/_family/persons.json" ]; then   # in a family the Mates lie in their persons' folders: the start makes none beside them

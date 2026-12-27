@@ -26,7 +26,8 @@ it comes back with the files of the box as the box is then, however many updates
 
 In a family the Mates lie in their persons' folders, @Tom/schule. What lies there the person's Mates may have laid, so the
 box goes through no link there (server/inside.py), and it runs no git there: a repository's own settings can name programs
-that git then starts. What the box changed the Mate commits with its next run.
+that git then starts. What the box changed the Mate commits with its next run. The same holds for the Mates of one person
+whose runs are another user's than the box's own (server/den.py, part, which leaves PARTED for it).
 
 The box's own folders beside the Mates are no Mates, whatever lies in them: the archive, what all Mates know
 about the person (bin/den-know), what all Mates share (bin/den-skills). Their names begin with "_", which no
@@ -46,6 +47,7 @@ FAMILY = os.path.exists(BEASTS / "_family" / "persons.json")
 MATE = r"[a-z][a-z0-9]{1,30}"    # a Mate's name, as den-spawn makes it
 INSIDE_MAX = 1 << 20       # bytes of a file in a person's folder that are read: the box's own files are far smaller
 CONF = Path(os.environ.get("DEN_CONF") or Path(os.environ.get("HOME", "/home/den")) / ".config" / "den")
+PARTED = FAMILY or (CONF / "apart.json").exists()
 TEMPLATE = APP / "template"
 RECORD = ".den_files"      # in each Mate: "<sha256>  <path>" per file of the box
 SHIPPED = APP / "beasts" / "shipped.sha256"
@@ -343,7 +345,7 @@ def update(d, shipped, lang):
 def mates():
     """The folder of every Mate; in a family also those in the persons' folders."""
     if not FAMILY:
-        return sorted(BEASTS.iterdir()) if BEASTS.is_dir() else []
+        return [(inside(BEASTS) if PARTED else BEASTS) / d.name for d in sorted(BEASTS.iterdir())] if BEASTS.is_dir() else []
     found = []
     try:
         listed = set(json.loads((BEASTS / "_family" / "mates.json").read_text()))    # the box's own list (den.py, mates): a folder a run made by itself is no Mate
@@ -404,7 +406,7 @@ def main(args):
     if len(args) == 2 and args[0] == "--born":
         born(Path(args[1]))
         return 0
-    one = (inside if FAMILY else Path)(args[1]) if len(args) == 2 and args[0] == "--one" else None
+    one = (inside if PARTED else Path)(args[1]) if len(args) == 2 and args[0] == "--one" else None
     if args and one is None:
         print(__doc__.strip().split("\n\n")[-1], file=sys.stderr)
         return 2

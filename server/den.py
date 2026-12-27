@@ -15,6 +15,7 @@ from urllib.parse import urlparse, parse_qs, quote, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from inside import Inside   # server/inside.py: the paths below a person's folder, whose Mates lay what they like there
+import programs   # server/programs.py: which version of each AI program runs, and how another one comes in
 
 APP = Path(os.environ.get("DEN_APP", Path(__file__).resolve().parent.parent))
 BEASTS = Path(os.environ.get("DEN_BEASTS", "/den/beasts"))
@@ -427,7 +428,7 @@ def runs_on(d, conf=None):
     offered here, on the Mate's own program if it can be. (program, None) where there is none of it: no run starts then."""
     conf = beast_conf(d) if conf is None else conf
     harness, mine = conf["harness"], mate_model(d, conf["harness"], conf)
-    most = person_of(d)[1]["models"] if isinstance(d, Inside) else []
+    most = person_of(d)[1]["models"] if housed(d) else []
     if not most or f"{harness}:{'' if mine['lost'] else mine['own']}" in most:
         return harness, mine
     for h, _, model in (m.partition(":") for m in sorted(most, key=lambda m: not m.startswith(harness + ":"))):
@@ -771,7 +772,7 @@ def model_window(provider_model, fetch=True):
 
 
 # ---------- a family (ticket 29) ----------
-# A box with one person has no record of persons (persons() is empty), and nothing of this part is used there. In a
+# A box with one person has no record of persons (persons() is empty), and of this part it uses only what stands under "one person". In a
 # family every Mate lies in its person's folder in DENMATES, and every run of it goes through the keeper
 # (server/keeper.py): as that person's own user, kept to that person's folder, with or without the internet.
 
@@ -780,6 +781,7 @@ MATES = FAMILY.with_name("mates.json")         # beside it: the family's Mates b
 KEEPER = "/run/den/keeper.sock"
 MARK = "@"   # a person's folder begins with it: no Mate's name does, also on a disk that does not tell capitals apart
 FAMILY_NAME = {"en": "Family", "de": "Familie", "fr": "Famille", "es": "Familia", "it": "Famiglia"}   # what the family itself and its folder are called
+MATES_MAX = 100      # of a person's Mates so many are looked at, and as many of its retired ones
 DOORS = ("none", "mine", "all")   # whom a Mate talks to, the narrowest first: only its person, its person's Mates, every Mate that does the same
 FRAME = {   # what the admin sets for a person: what it is for a grown-up and for a child as they come, and what it can be
     "models": ([], [], lambda v: isinstance(v, list) and len(v) <= 200 and all(isinstance(m, str) and re.fullmatch(f"({'|'.join(HARNESSES)}):({MODEL_NAME})?", m) for m in v)),
@@ -792,6 +794,8 @@ FRAME = {   # what the admin sets for a person: what it is for a grown-up and fo
     "words": ("", "", lambda v: isinstance(v, str) and len(v) <= 4000),      # what is allowed and what is not, in the admin's words
     "short": (False, True, lambda v: isinstance(v, bool)),      # its Mates answer in a few short, simple sentences (short_words)
     "aloud": (False, True, lambda v: isinstance(v, bool)),      # the page reads new answers of its Mates out, with the browser's voice
+    "play": (0, 30, lambda v: type(v) is int and 0 <= v <= 1440),       # minutes a day for games that Mates made (play_left); 0: no limit
+    "play_each": (0, 3, lambda v: type(v) is int and 0 <= v <= 1440),   # minutes for each game, and anew for each version of it; 0: no limit
 }
 
 
@@ -897,6 +901,52 @@ def person_of(d):
     raise NotKept("this Mate belongs to no person of the family")
 
 
+# One person (ticket 17, row A5). The Mates lie right in DENMATES and are nobody's but the one person's: no names, no PIN, no
+# frame. Their runs go through the keeper all the same, all as one user that is not the box's own. So a run reaches no sign-in, no key
+# but the one it runs on, no setting, no cost, and neither the server nor its page (Page). What it wants of the other Mates and of the box
+# it asks at the Mates' door, as in a family, and gets without a question. The box reads what a Mate lays only by an Inside.
+# Where the keeper finds that another user cannot work in DENMATES, the runs go as the box's own user, and the page says so.
+
+ONE, HERE = "p1", "."     # their user, and the keeper's word for DENMATES itself. In a family p1 is the admin: the home goes along
+ALONE_RECORD = {"name": "", "place": "", "kind": "adult", "admin": True, **{k: v[0] for k, v in FRAME.items()}, "new": MATES_MAX}
+APART = {"why": "off"}    # why their runs are not kept apart: "" they are; "off" not looked yet, "closed", "keeper" (part)
+PARTED = "apart.json"     # there while they are: bin/den-upgrade-beasts then goes into a Mate's folder by an Inside too
+
+
+def apart():
+    """Do the runs of this box's Mates, who all belong to one person, go through the keeper?"""
+    return not APART["why"] and not persons()
+
+
+def part():
+    """Find that out, once at the box's start. A keeper that gives no answer says nothing about this computer (its disk may be full
+    for the moment): where the runs were kept apart before they stay so, and one that cannot be says why."""
+    if persons():
+        return
+    for _ in range(100 if os.path.isdir(os.path.dirname(KEEPER)) else 0):   # it starts beside this program (image/entrypoint.sh)
+        if os.path.exists(KEEPER):
+            break
+        time.sleep(0.1)
+    try:
+        said, conn, _ = keeper({"do": "way"})
+        conn.close()
+        APART["why"] = "" if said.get("enters") else "closed"
+    except NotKept as e:
+        APART["why"] = "" if (CONF / PARTED).exists() else "keeper"
+        log("one person:", e)
+    if APART["why"]:
+        (CONF / PARTED).unlink(missing_ok=True)
+    else:
+        write_file(CONF / PARTED, "{}\n", 0o600)
+    log("one person: the Mates are kept apart from the sign-ins and keys:", APART["why"] or "yes")
+
+
+def runner_of(d):
+    """Whose run a run of this Mate is: as person_of, and in a box with one person ONE; (None, None) where it goes as the box's own user."""
+    who, p = person_of(d)
+    return (ONE, ALONE_RECORD) if not p and apart() and Path(d).parent == BEASTS else (who, p)
+
+
 def keeper(req, fds=(), secs=60):
     """Ask the keeper, and wait `secs` for it at most. Returns its first answer and the connection's further lines (Kept), or says why it did not do it."""
     conn = socket.socket(socket.AF_UNIX)
@@ -985,9 +1035,16 @@ MAKING = threading.RLock()   # one new Mate at a time
 
 
 def make_mate(who, name, harness, job):
-    """A new Mate for this person. den-spawn makes it right in DENMATES, as in a box with one person, and then it moves to its
+    """A new Mate for this person. den-spawn makes it right in DENMATES, and in a family it then moves to its
     person. What was cut off in between is taken away at the next start (settle)."""
-    p = persons()[who]
+    p = persons().get(who)
+    if not p:       # one person: it lies where it belongs, and is its user's with its first run
+        with MAKING:
+            made = subprocess.run([str(APP / "bin" / "den-spawn"), name, harness, job], capture_output=True, text=True, timeout=120, env=run_env(), stdin=subprocess.DEVNULL)
+            if made.returncode:
+                raise NotKept("den-spawn: " + " ".join(made.stderr.split())[:200])
+        log("made:", name)
+        return Inside(BEASTS, name)
     if p["models"] and not any(m.startswith(harness + ":") for m in p["models"]):
         harness = p["models"][0].partition(":")[0]
     top = Inside(BEASTS, p["place"])
@@ -1306,13 +1363,30 @@ def fingerprint(word):
 # renews itself could sign the owner out. The box's own program renews it, near its end, when it is asked something.
 
 SHORT = 120        # seconds a pass has to last at least for a run to begin with it
+EARLY, LATE = 28, 60     # Vibe's pass lasts 15 minutes and a run may take 30. So many seconds before its end the box has the next one made (Longer),
+#                    and by so many the run's copy says that it lasts longer: else Vibe would try to renew it itself just then, and give up
 ASKED = {}         # program -> the end of the pass it was asked with and did not renew
 PASSES = {h: threading.Lock() for h in HARNESSES}
 
 
-def read_pass(harness, links):
+CONNECTION = ".den-connection.json"     # by this name the keeper takes what OpenCode is connected to
+
+
+def connected(service):
+    """What OpenCode is connected to at this service (ChatGPT, Copilot, a key that was typed there), as read_pass gives it. OpenCode's own
+    command says it. What runs out goes without what renews it; a connection that does not run out can only go whole."""
+    r = subprocess.run(["opencode", "auth", "export"], capture_output=True, text=True, timeout=60, env=run_env(), cwd=str(CONF), stdin=subprocess.DEVNULL)
+    x = next((x for x in (json.loads(r.stdout or "[]") if not r.returncode else []) if x["integrationID"] == service and x.get("active")), None)
+    if not x:
+        return {}, {}, float("inf")
+    v = x["value"]
+    ends = (v.get("expires") or 0) / 1000 if v.get("type") == "oauth" else 0
+    return {}, {CONNECTION: json.dumps([dict(x, value=dict(v, refresh="")) if ends else x])}, ends or float("inf")
+
+
+def read_pass(harness, links, service=""):
     """The box's sign-in of a program as a run gets it: (environment, files for the run's home, when it runs out).
-    `links`: with the connections of the account (mail, calendar), which only its owner's Mates have: Claude Code has
+    `service`: what a run on OpenCode reaches by a connection of its own (connected). `links`: with the connections of the account (mail, calendar), which only its owner's Mates have: Claude Code has
     them when the pass lies in its own two files, and not when it comes in the environment."""
     try:
         if harness == "claude":
@@ -1330,18 +1404,20 @@ def read_pass(harness, links):
             j = json.loads((HOME / ".vibe" / "oidc_tokens.json").read_text())
             raw = j["entries"][key]
             o = json.loads(raw) if isinstance(raw, str) else raw
-            o = {k: "none" if "refresh" in k.lower() else v for k, v in o.items()}
+            ends = min(float(o["expires_at"]), float(o.get("id_token_expires_at") or "inf"))
+            o = {k: "none" if "refresh" in k.lower() else float(v) + LATE if k in ("expires_at", "id_token_expires_at") and v else v for k, v in o.items()}
             files = {".vibe/oidc_tokens.json": json.dumps(dict(j, entries={key: json.dumps(o) if isinstance(raw, str) else o}))}
             if (HOME / ".vibe" / "auth_mechanism.json").exists():
                 files[".vibe/auth_mechanism.json"] = (HOME / ".vibe" / "auth_mechanism.json").read_text()
-            return {}, files, min(float(o["expires_at"]), float(o.get("id_token_expires_at") or "inf"))
+            return {}, files, ends
+        if service:
+            return connected(service)
     except FileNotFoundError:
         pass    # nobody has signed in: the program says so itself
     except Exception as e:
         raise NotKept(f"the box's sign-in of {HARNESSES[harness]['title']} could not be read: {type(e).__name__}") from None
-    # OpenCode: its free models need no sign-in, and keys go in the environment. What it is connected to (ChatGPT, Copilot)
-    # cannot be handed over: since version 2 it keeps that in its database beside the conversations, and takes none from
-    # a file or the environment. A person whose Mates are to use such a service needs a sign-in of their own.
+    # OpenCode: its free models need no sign-in, and keys go in the environment. What it is connected to (ChatGPT, Copilot) it keeps
+    # in its database beside the conversations. Only the Mates of a person who lives alone are handed it (person_run).
     return {}, {}, float("inf")
 
 
@@ -1351,19 +1427,63 @@ def stopped_here():
         raise NotKept("stopped")
 
 
-def fresh_pass(harness, links):
+def ask_a_word(harness, model=""):
+    """The box's own program is asked for one word, so that it renews its sign-in where that is near its end."""
+    d = CONF / "testdir"
+    d.mkdir(parents=True, exist_ok=True)
+    mate, RUNNER.mate = getattr(RUNNER, "mate", None), None   # not the Mate's own program: whoever stops the run must not cut a sign-in off while it is renewed
+    try:
+        run_program(harness_cmd(harness, d, d, None, "haiku" if harness == "claude" else model), d, run_env(), 120, None, TEST_PROMPT)
+    finally:
+        RUNNER.mate = mate
+
+
+class Longer:
+    """The time of a run on Vibe whose pass ends before the longest run would. Shortly before that the box has its own pass renewed, and the
+    keeper lays the new one over the old one in the run's home: Vibe looks there when its own is near its end, or refused. Where there is
+    no new one, the run ends with its pass (`cut`), its message stays open, and the next run goes on."""
+
+    def __init__(self, req, limit):
+        self.req, self.ends, self.t0, self.last, self.cut = req, time.time() + limit + 10, time.time(), False, False
+        self.first = max(1, limit + 10 - EARLY)
+
+    def more(self):
+        """The time the run was given is over: how many seconds it gets now, 0 when it is to end."""
+        rest = self.t0 + RUN_TIMEOUT - time.time()
+        if self.last or rest <= 1:
+            self.cut = self.last
+            return 0
+        links = "VIBE_ENABLE_CONNECTORS" not in self.req["env"]
+        try:
+            with PASSES["vibe"]:
+                if read_pass("vibe", links)[2] <= self.ends + 1:
+                    ask_a_word("vibe")
+                _, files, ends = read_pass("vibe", links)
+            if ends > self.ends + 1:
+                keeper({**{k: self.req[k] for k in ("who", "place", "mate", "program")}, "do": "pass", "files": files})[1].close()
+                self.ends = ends
+                return min(rest, max(1, ends - EARLY - time.time()))
+        except (NotKept, OSError, subprocess.SubprocessError) as e:
+            log("the sign-in of a run on Vibe could not be renewed:", e)
+        self.last = True
+        return min(rest, max(1, self.ends - 10 - time.time()))
+
+
+def fresh_pass(harness, links, model=""):
     """The pass for a run, and how many seconds the run may take with it. One that ends before the longest run would is
     renewed first: the box's own program is asked for one word. The programs renew only near a pass's end, Vibe in the
     last 30 seconds, and a new pass may itself be shorter than the longest run. So after asking, the run gets the time that
-    is left; and only where that is hardly any, the box waits until the pass has run out and asks again."""
-    left = lambda: read_pass(harness, links)[2] - time.time()
+    is left; and only where that is hardly any, the box waits until the pass has run out and asks again.
+    `model`: of a run on OpenCode by a connection."""
+    has = lambda: read_pass(harness, links, *([model.partition("/")[0]] if model else []))
+    left = lambda: has()[2] - time.time()
     if not PASSES[harness].acquire(blocking=False):   # another run has it renewed just now
         run_waits(harness)
         while not PASSES[harness].acquire(timeout=1):
             stopped_here()
     try:
         for again in (False, True):
-            ends = read_pass(harness, links)[2]
+            ends = has()[2]
             if left() > RUN_TIMEOUT or (left() > SHORT and (again or ASKED.get(harness) == ends)):
                 break   # after asking, any pass that lasts will do: Vibe's lasts 15 minutes when it is new
             run_waits(harness)
@@ -1371,16 +1491,10 @@ def fresh_pass(harness, links):
             while time.time() < until:
                 time.sleep(min(1, max(0.01, until - time.time())))
                 stopped_here()
-            d = CONF / "testdir"
-            d.mkdir(parents=True, exist_ok=True)
-            mate, RUNNER.mate = getattr(RUNNER, "mate", None), None   # not the Mate's own program: whoever stops the run must not cut a sign-in off while it is renewed
-            try:
-                run_program(harness_cmd(harness, d, d, None, "haiku" if harness == "claude" else ""), d, run_env(), 120, None, TEST_PROMPT)
-            finally:
-                RUNNER.mate = mate
+            ask_a_word(harness, model)
             ASKED[harness] = ends
             stopped_here()
-        env, files, ends = read_pass(harness, links)
+        env, files, ends = has()
     finally:
         PASSES[harness].release()
         run_waits("")
@@ -1445,13 +1559,14 @@ def person_run(who, p, harness, model, session, d, run, extra_env, pictures=()):
     """One run of a person's Mate: (what the keeper is asked, seconds it may take, the gate or None)."""
     own, internet = p["signin"] == "own", p["internet"] is True
     links = internet and (own or p["admin"] is True)   # the connections of an account are its owner's alone
-    asked = {"who": who, "place": p["place"]}
+    asked = {"who": who, "place": p["place"] or HERE}
     said, conn, _ = keeper(dict(asked, do="person"))   # with every run: the keeper and the container's users forget with each update
     conn.close()
     key = {"claude": "ANTHROPIC_API_KEY", "vibe": "MISTRAL_API_KEY"}.get(harness) or \
         ("" if opencode_free(model) else PROVIDER_KEY.get((model or "").split("/", 1)[0], ""))
     key = "" if own else key if read_keys().get(key) else ""
-    given, files, limit = ({}, None, RUN_TIMEOUT) if own else ({key: read_keys()[key]}, {}, RUN_TIMEOUT) if key else fresh_pass(harness, links)
+    by = model or "" if harness == "opencode" and p is ALONE_RECORD and not opencode_free(model) else ""   # it reaches its service by a connection, when there is one
+    given, files, limit = ({}, None, RUN_TIMEOUT) if own else ({key: read_keys()[key]}, {}, RUN_TIMEOUT) if key else fresh_pass(harness, links, by)
     cmd = harness_cmd(harness, Path(said["home"], "tmp", run), d, session, model, pictures)
     env = {k: os.environ[k] for k in ("PATH", "LANG", "TZ", "VIBE_TOKEN_STORE") if k in os.environ}
     env.update(DEN_BEASTS=str(BEASTS), DEN_APP=str(APP), PWD=str(d), DISABLE_AUTOUPDATER="1", OPENCODE_DISABLE_AUTOUPDATE="1", VIBE_ENABLE_UPDATE_CHECKS="false")
@@ -1476,7 +1591,7 @@ def person_run(who, p, harness, model, session, d, run, extra_env, pictures=()):
             env[k] = env[k.lower()] = f"http://127.0.0.1:{gate.server_port}"
         env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1,localhost,::1"
     env.update(DEN_DOOR=open_door(who), DEN_WORD=(word := os.urandom(32).hex()))   # the Mates' door knows this run by it, until the run ends (run_harness)
-    WORDS[word] = {"mate": f"{p['place']}/{d.name}", "who": who, "uid": said["uid"], "hops": int(env.get("DEN_HOPS") or 0), "asked": 0, "sent": 0}
+    WORDS[word] = {"mate": f"{p['place']}/{d.name}".lstrip("/"), "who": who, "uid": said["uid"], "hops": int(env.get("DEN_HOPS") or 0), "asked": 0, "sent": 0}
     return dict(asked, do="run", mate=d.name, program=harness, args=cmd[1:], env=env, files=files, open=internet), limit, gate
 
 
@@ -1523,7 +1638,7 @@ class Kept:
             pass
 
 
-def run_program(cmd, cwd, env, timeout, on_line=None, task=""):
+def run_program(cmd, cwd, env, timeout, on_line=None, task="", more=None):
     """Run a program to its end. `cmd`: its command line, or for the Mate of a family's person what the keeper is asked
     (person_run). Returns (stdout, stderr, exit code); the code is None when the time ran out and
     the box stopped it. `task` is written to the program's standard input, which is then closed. The output is read
@@ -1531,7 +1646,8 @@ def run_program(cmd, cwd, env, timeout, on_line=None, task=""):
     doing. What is returned is the whole output, whatever on_line does with a line: a line it cannot read, or an
     error in it, changes nothing about the run or its result.
     While the run of a Mate goes (tick names the Mate for its thread, RUNNER), its program is noted under the
-    Mate's name (PROCS), so that the box can end it when the person retires or deletes the Mate."""
+    Mate's name (PROCS), so that the box can end it when the person retires or deletes the Mate.
+    `more`: asked when the time is over, it gives further seconds, or 0."""
     stopped_here()
     p = Kept(cmd) if isinstance(cmd, dict) else \
         subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE)
@@ -1563,12 +1679,16 @@ def run_program(cmd, cwd, env, timeout, on_line=None, task=""):
     # the task goes in from a thread of its own: a program that does not read it keeps nobody waiting
     for t in readers + [threading.Thread(target=write_in, daemon=True)]:
         t.start()
-    try:
-        code = p.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    code = None
+    while timeout:
+        try:
+            code = p.wait(timeout=timeout)
+            break
+        except subprocess.TimeoutExpired:
+            timeout = more() if more else 0
+    if not timeout:
         p.kill()
         p.wait()
-        code = None
     for t in readers:
         t.join(15 if code is not None else 3)  # a child of the program may still hold the output open: do not wait for it
     if mate and PROCS.get(mate) is p:
@@ -1670,7 +1790,7 @@ def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None
     rundir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     asked, model, code = model, "", None
-    person, limit, gate, cmd = None, RUN_TIMEOUT, None, None
+    person, limit, gate, cmd, longer = None, RUN_TIMEOUT, None, None, None
 
     def on_line(line):
         for step in program_steps(harness, line, cwd):
@@ -1680,12 +1800,14 @@ def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None
         env["PWD"] = str(cwd)
         env.update(extra_env or {})
         model = (opencode_model() if harness == "opencode" else chosen_model(harness)) if asked is None else asked
-        who, person = person_of(cwd)   # in a family the run goes through the keeper
+        who, person = runner_of(cwd)   # through the keeper, but for the box's own tests, and where one person's Mates cannot be kept apart
         if person:
             cmd, limit, gate = person_run(who, person, harness, model, session, Path(cwd), rundir.name, extra_env, pictures)
         else:
             cmd = harness_cmd(harness, rundir, cwd, session, model, pictures)
-        out, err, code = run_program(cmd, cwd, env, limit, on_line if on_step else None, prompt)
+        if person and harness == "vibe" and limit < RUN_TIMEOUT:
+            longer = Longer(cmd, limit)
+        out, err, code = run_program(cmd, cwd, env, longer.first if longer else limit, on_line if on_step else None, prompt, *([longer.more] if longer else []))
         ok = code == 0
         if code is None:
             err = "timed out"
@@ -1761,6 +1883,8 @@ def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None
                 ev = json.loads(line)
             except Exception:
                 continue
+            if not isinstance(ev, dict):
+                continue
             if ev.get("type") == "error" and INPUT_CANCELLED.search(line):  # a form no run can answer was cancelled: judged below
                 e = ev.get("error") if isinstance(ev.get("error"), dict) else {}
                 data = e.get("data") if isinstance(e.get("data"), dict) else {}
@@ -1806,7 +1930,7 @@ def run_harness(harness, prompt, cwd, agent="test", session=None, extra_env=None
     (rundir / "stderr.txt").write_text(err or "")
     cost = usd - booked if harness == "claude" and session and usd >= booked > 0 else usd
     paid = costs_money(harness, model) and not (person and person["signin"] == "own")   # the box's key is not used then
-    if code is None and limit < RUN_TIMEOUT:   # the pass was at its end, not the run: the message stays open, and the next run has a new one (tick)
+    if code is None and (longer.cut if longer else limit < RUN_TIMEOUT):   # the pass was at its end, not the run: the message stays open, and the next run has a new one (tick)
         problem = {"kind": "pass", "message": "", "wait_secs": None, "free": False}
     add_cost(agent, harness, cost, secs, ok, paid)
     if not ok and not text.strip():
@@ -2087,10 +2211,9 @@ TERMS = {}
 
 # A Mate's address is its name in the server: `schule`, and in a family `@Tom/schule`, its path below DENMATES. Two
 # persons may each have a `schule`. What the box keeps or runs of a Mate goes by it: its run, its conversation, its costs,
-# what it was told, its pages. In a family a Mate's folder is an Inside, not a Path: no link is followed there, no file
+# what it was told, its pages. In a family, and wherever its runs are another user's (apart), a Mate's folder is an Inside, not a Path: no link is followed there, no file
 # is read without a bound (server/inside.py). So what works with a Mate's folder uses the methods both have.
 
-MATES_MAX = 100      # of a person's Mates so many are looked at, and as many of its retired ones
 MESSAGES_MAX = 400   # of a person's Mate the newest messages are looked at
 TALK_MAX = 200_000   # bytes of a message or an answer that are read there
 MESSAGE = re.compile(r"[\w-][\w.-]{0,79}\.md", re.A)   # a message's name, as post_message, den-send and the box make it
@@ -2099,7 +2222,7 @@ MESSAGE = re.compile(r"[\w-][\w.-]{0,79}\.md", re.A)   # a message's name, as po
 def tops():
     """The folders in which Mates lie: DENMATES, and in a family each person's folder in it."""
     all_of = persons()
-    return [Inside(BEASTS), *(Inside(BEASTS, p["place"]) for p in all_of.values())] if all_of else [BEASTS]
+    return [Inside(BEASTS), *(Inside(BEASTS, p["place"]) for p in all_of.values())] if all_of or apart() else [BEASTS]
 
 
 def lies(address):
@@ -2110,9 +2233,14 @@ def lies(address):
     return (top, m[2]) if top else (None, "")
 
 
+def housed(d):
+    """Is this the folder of a family's Mate? It is an Inside, and so is that of a Mate whose one person lives alone (apart)."""
+    return isinstance(d, Inside) and d.parent.name.startswith(MARK)
+
+
 def address(d):
     """The address of the Mate whose folder this is."""
-    return f"{d.parent.name}/{d.name}" if isinstance(d, Inside) and d.parent.name.startswith(MARK) else d.name
+    return f"{d.parent.name}/{d.name}" if housed(d) else d.name
 
 
 def same_person(a, b):
@@ -2130,13 +2258,13 @@ def begins(p, n, errors=None):
         return ""
 
 
-def messages(d):
-    """The messages in a Mate's inbox, the oldest first."""
+def messages(d, most=MESSAGES_MAX):
+    """The messages in a Mate's inbox, the oldest first; in a person's folder the newest `most` of them."""
     inbox = d / "talk" / "inbox"
     if not isinstance(d, Inside):
         return sorted(inbox.glob("*.md"))
     try:
-        return [inbox / m for m in sorted(filter(MESSAGE.fullmatch, inbox.names()))[-MESSAGES_MAX:]]
+        return [inbox / m for m in sorted(filter(MESSAGE.fullmatch, inbox.names()))[-most:]]
     except OSError:
         return []
 
@@ -2379,7 +2507,7 @@ def mate_state(d, harness, loop, busy, opened, last, cap=None, wait=None, paid=N
     Returns the state and what a resting Mate with an open message holds for (None or "update")."""
     failed = bool(last and last.get("ok") is False)
     hold = None
-    if not busy and loop and isinstance(d, Inside):
+    if not busy and loop and housed(d):
         if not runs_on(d)[1]:
             return "frame", hold
         if opened and not payer(address(d), open_messages(d)) or not opened and any(k.rpartition("/")[0] == address(d) for k in kept(HELD)):
@@ -2420,7 +2548,8 @@ def mate_folders(whose=None):
     if persons():
         found = [Inside(BEASTS, *a.split("/")) for a in listed_mates(whose)]
     else:
-        found = sorted(BEASTS.iterdir()) if BEASTS.is_dir() else []
+        top = tops()[0]
+        found = [top / d.name for d in sorted(BEASTS.iterdir())] if BEASTS.is_dir() else []
     return [d for d in found if d.name not in (AWAY.ARCHIVE, KNOW.FOLDER, SKILLS.FOLDER) and (d / "AGENTS.md").exists()]
 
 
@@ -2695,7 +2824,7 @@ def shared_change(body, who="", whose=""):
 # The box touches that one key and nothing else: a file the person or OpenCode wrote keeps everything else. A
 # file that is not JSON is left as it is, and the page says so. bin/den-skills names the file, the key and the
 # value, and tells a Mate which way it stands (`den-skills web`).
-OC_SEARCH = {"problem": "", "stop": False}   # why the file could not be set as the setting says ("": it is); whether OpenCode's service is to be stopped
+OC_SEARCH = {"problem": "", "stop": False}   # why the file could not be set as the setting says ("": it is); whether OpenCode's service is to be stopped (run_update asks for that too)
 # OpenCode keeps one background service per user, which owns the configuration; its docs do not say that it reads
 # a changed settings file. So after the box changed the file while it runs, it stops that service once, with
 # OpenCode's own command, at a moment when no Mate on OpenCode works: the next run starts it anew, as the first
@@ -2747,8 +2876,8 @@ def opencode_search(on, running=False):
 
 
 def opencode_service_fresh(mates):
-    """Stop OpenCode's background service once after the box changed OpenCode's settings file, so that the next
-    run reads the file (see OC_SERVICE_STOP). Only while no Mate on OpenCode works and neither a test nor a
+    """Stop OpenCode's background service once after the box changed OpenCode's settings file or its version, so that the next
+    run reads the file and works with that version (see OC_SERVICE_STOP). Only while no Mate on OpenCode works and neither a test nor a
     sign-in of OpenCode is going: a run that goes is never cut. The loop calls this before it starts runs."""
     if not OC_SEARCH["stop"]:
         return
@@ -2761,7 +2890,7 @@ def opencode_service_fresh(mates):
     OC_SEARCH["stop"] = False
     try:
         r = subprocess.run(OC_SERVICE_STOP, capture_output=True, text=True, timeout=30, env=run_env(), stdin=subprocess.DEVNULL)
-        log("OpenCode's service stopped after its settings file changed:", "done" if r.returncode == 0 else
+        log("OpenCode's service stopped, so that the next run starts it anew:", "done" if r.returncode == 0 else
             f"the command ended with {r.returncode}: " + " ".join((r.stderr or r.stdout).split())[:160])
     except Exception as e:
         log("OpenCode's service could not be stopped:", type(e).__name__)
@@ -3001,7 +3130,7 @@ def tick_prompt(d, opened, fresh, harness="", shared=None):
         return TICK_PROMPT if fresh else CONTINUE_PROMPT + shared
     head = head_of(d, first)
     sender = head.get("from") or ""
-    by = "" if sender or not isinstance(d, Inside) else (letters().get(f"{address(d)}/{first[:-3]}") or {}).get("who") or ""   # somebody else of the family (write_to)
+    by = "" if sender or not housed(d) else (letters().get(f"{address(d)}/{first[:-3]}") or {}).get("who") or ""   # somebody else of the family (write_to)
     mate = f"the Mate {called(address(d), sender)}" if lies(sender)[0] else "another Mate"
     who = (person_named(by) if by else "the person" if not sender else "the box itself" if sender == "box" else
            f"{mate}, as the answer to a question you sent" if head.get("re") else f"{mate}, who asks you something")
@@ -3036,7 +3165,8 @@ def deliver_answers():
         return carry_answers()
     done_file = CONF / "delivered.txt"
     done = set(done_file.read_text().split("\n")) if done_file.exists() else set()   # one line each: a file's name may hold a blank
-    for d in BEASTS.iterdir() if BEASTS.is_dir() else []:
+    top = tops()[0]
+    for d in [top / d.name for d in BEASTS.iterdir()] if BEASTS.is_dir() else []:
         me, outbox = d.name, d / "talk" / "outbox"
         if not (d / "talk" / "inbox").is_dir():
             continue
@@ -3071,13 +3201,14 @@ def loop_thread():
             deliver_answers()
             if persons():
                 lay_held()
+                forget_old()
             mates, folders = agents(), {address(d): d for d in mate_folders()}
             opencode_service_fresh(mates)
             for a in mates:
                 d = folders.get(a["name"])
                 if d and a["state"] == "work" and not a["busy"]:  # the one rule (mate_state): a message is open and nothing holds the Mate back
                     with GATE:   # no run for a Mate the person is putting away right now, or has put away since the list was read
-                        if a["name"] in MOVING or HOLD.is_set() or not (d / "AGENTS.md").exists() or (isinstance(d, Inside) and not (agent_dir(a["name"]) and take(a["name"], d))):
+                        if a["name"] in MOVING or HOLD.is_set() or not (d / "AGENTS.md").exists() or (housed(d) and not (agent_dir(a["name"]) and take(a["name"], d))):
                             continue
                         run_begin(a["name"])
                     threading.Thread(target=tick, args=(a["name"], a["harness"], d), daemon=True).start()
@@ -3140,14 +3271,16 @@ def tick(name, harness, d):
         tail = task_tail(lang)
         sess = load_session(name) or {}
         born = beast_conf(d).get("born") or ""
-        if isinstance(d, Inside):  # what its frame lets it run on now, whatever its beast.toml says
+        if housed(d):  # what its frame lets it run on now, whatever its beast.toml says
             harness, mine = runs_on(d)
             if not mine:
                 raise NotKept("its person's frame names nothing that is offered here")
         else:
             mine = mate_model(d, harness)  # the Mate's own model where it has one, else its service's
         asked = f"{harness}:{mine['model']}"
-        usable = bool(sess.get("id") and sess.get("harness") == harness and sess.get("born", "") == born and (not isinstance(d, Inside) or sess.get("asked") == asked))
+        as_ = ONE if apart() else ""   # the program keeps a conversation in the home of the user it ran as
+        usable = bool(sess.get("id") and sess.get("harness") == harness and sess.get("born", "") == born and (not housed(d) or sess.get("asked") == asked)
+                      and sess.get("as", "") == as_)
         before = open_messages(d)  # what this run is for; a message that comes in while it runs gets a run of its own
         pictures = [p for m in before for p in with_message(letter(d / "talk" / "inbox" / m), d, m[:-3])[1]]
         headers = [head_of(d, m) for m in before]
@@ -3255,7 +3388,7 @@ def tick(name, harness, d):
         # A message of this run that still has no answer file gets the run's last text, or the words for a run that
         # failed. Only a message that was open before the run: one that came in meanwhile was not read by it.
         # Where another person's Mate asked, it gets no word of what else the run did, or of what went wrong.
-        foreign = lambda m, head: bool(isinstance(d, Inside) and head.get("from") not in (None, "box") and not head.get("re") and not same_person(head["from"], name))
+        foreign = lambda m, head: bool(housed(d) and head.get("from") not in (None, "box") and not head.get("re") and not same_person(head["from"], name))
         unanswered = [(foreign(m, head), m) for m, head in zip(before, headers) if m in open_messages(d)]
         for other, m in (sorted(unanswered) if r["ok"] else unanswered)[:1] if r["ok"] or not waiting and not ended else ():
             if r["ok"] and not (other and len(before) > 1):
@@ -3270,7 +3403,7 @@ def tick(name, harness, d):
                 "window": r.get("window"), "runs": runs, "limit": refresh_limit(r.get("window")),
                 "cost_total": total if harness == "claude" else 0, "born": born, "model": r.get("model") or model,
                 "since": sess.get("since") if cont else now().isoformat(timespec="seconds"),
-                **({"asked": asked, "words": words_mark} if isinstance(d, Inside) else {})}))
+                **({"as": as_} if as_ else {}), **({"asked": asked, "words": words_mark} if housed(d) else {})}))
             know_told(name, had, told)  # the Mate has what this run handed it of the file all Mates share
             if listed is not None and SKILLS.seen(name) == had_list:  # and the list of skills, unless it printed that itself meanwhile
                 SKILLS.note_seen(name, listed)
@@ -3316,8 +3449,8 @@ def tick(name, harness, d):
         PAID.pop(name, None)
 
 
-def talk(d):
-    """The Mate's conversation for the page: each message with its answer (None while there is none). An answer
+def talk(d, most=50):
+    """The Mate's conversation for the page, its newest messages: each with its answer (None while there is none). An answer
     that holds a question comes in two parts: `a`, what stands before it, and `ask`, the question's words. The
     mark itself (ASK_MARK) is not passed on. `at` and `done`: when the message was written and when its answer
     was, in seconds, so that the page can put what this Mate asked other Mates (asked_others) between them.
@@ -3325,9 +3458,9 @@ def talk(d):
     page asks for each at /api/agents/<Mate>/picture.
     In a family also `by`: who wrote it, by name, when that was not the person the Mate belongs to; `wish` with `yes`: the admin's answer to
     one for a new Mate, under this name; and `held`: it waits for the next day."""
-    items, name, home = [], address(d), isinstance(d, Inside)
+    items, name, home = [], address(d), housed(d)
     writer = lambda who: {"by": person_named(who)} if who and who != person_of(d)[0] else {}
-    for p in messages(d)[-50:]:
+    for p in messages(d, max(most, MESSAGES_MAX))[-most:]:
         a = d / "talk" / "outbox" / p.name
         head, known = head_of(d, p.name), home and letters().get(f"{name}/{p.stem}") or {}
         by = None if head else known.get("who")
@@ -3394,20 +3527,25 @@ def person_named(who):
 # Who talks to whom, and who gets to know of whom.
 
 def may_talk(a, b):
-    """Do these two Mates write to each other? Both doors decide, each no further open than its person's frame."""
+    """Do these two Mates write to each other? Both doors decide, each no further open than its person's frame. One person's all do."""
+    if not persons():
+        return a != b
     doors = {door_of(a), door_of(b)}
     return a != b and "none" not in doors and (doors == {"all"} or same_person(a, b))
 
 
 def knows_of(a, b):
     """May the Mate `a` be told that there is a Mate `b`? From the records alone, whatever they say."""
+    if not persons():
+        return bool(agent_dir(b))
     p, what, lives = next((p for p in persons().values() if a.startswith(p["place"] + "/")), {}), mates().get(b), b.rpartition("/")[0] in {p["place"] for p in persons().values()}
     return bool(what and lives and door_of(a) != "none" and (common(b) or (what["seen"] if same_person(a, b) else p.get("sees") == "all" and seen_of(b))))
 
 
 def meant(me, name):
     """The address of the Mate that `me` calls by this name: without a person's folder it is one of its own person's."""
-    return name if name.startswith(MARK) else f"{me.rpartition('/')[0]}/{name}"
+    top = me.rpartition("/")[0]
+    return name if name.startswith(MARK) or not top else f"{top}/{name}"
 
 
 def called(me, name):
@@ -3434,7 +3572,7 @@ def letters():
 
 def head_of(d, m):
     """The header lines of a message in this Mate's inbox (message_head). In a family what the list says of it, and not what stands in the file."""
-    if not isinstance(d, Inside):
+    if not housed(d):
         return message_head(d / "talk" / "inbox" / m)
     known = letters().get(f"{address(d)}/{m[:-3]}")
     if known is None and message_head(d / "talk" / "inbox" / m).get("from") == "box":
@@ -3581,21 +3719,37 @@ def short_words(p):
             "says about them. What you are asked to write or make, such as a story or a page, is as long as it needs to be.")
 
 
+def play_words(p):
+    """What the Mates of a person who has a time for playing are told of it: "" where there is none."""
+    if p["kind"] == "family" or not limited(p):
+        return ""
+    name, each, all_ = p["name"], p["play_each"], p["play"]
+    much = " and ".join(([f"{each} minutes for each game, and again for each better version of it"] if each else []) + ([f"{all_} minutes a day for all games together"] if all_ else []))
+    return (f"\n\n{name} has a time for playing, and the box keeps it: {much}. It holds for the pages you mark as a game, not for those to learn with. Say in the head of each page you make what it is: <meta name=\"den-kind\" content=\"game\">, learn or other. "
+            f"learn is where one gets on only by solving or practising something to learn, from beginning to end. A sum first and then a race or a shooting is a game, and in doubt it is a game. "
+            f"Decide it by what the page does. You cannot give minutes, {boss()} can. After a game, ask what its next version should do, and build that.")
+
+
 def frame_words(d, told):
     """What a run of a person's Mate is told of the family, how long its answers are, and what the admin allows and does not
     allow, in the admin's words: (text, a mark of both). `told`: the mark of what its conversation has; None: it begins anew."""
     who, p = person_of(d)
     if not p:
         return "", ""
-    words, text, short = p["words"].strip(), "", short_words(p)
+    words, text, short, play = p["words"].strip(), "", short_words(p), play_words(p)
     mark = fingerprint(words)[:16] if words else ""
-    kept = mark + ("+" + fingerprint(short)[:8] if short else "")
-    fresh, (told, _, told_short) = told is None, (told or "").partition("+")
+    kept = mark + ("+" + fingerprint(short)[:8] if short else "") + ("*" + fingerprint(play)[:8] if play else "")
+    fresh, (told, _, told_play) = told is None, (told or "").partition("*")
+    told, _, told_short = told.partition("+")
     if fresh:
         text = "\n\nThis box belongs to a family. " + ("You work for all of them. The first line of each message says who wrote it (By: ...), put there by the box. Answer that person, keep what "
                                                        "each one wishes under their name, and plan for all of them." if p["kind"] == "family" else
                                                        f"The person you work for is {p['name']}" + (", a child." if p["kind"] == "child" else "."))
-    if short and kept.partition("+")[2] != told_short:
+    if play and fingerprint(play)[:8] != told_play:
+        text += play
+    elif not play and told_play:
+        text += f"\n\nThe time {p['name']} had for playing holds no longer: games have no limit now."
+    if short and fingerprint(short)[:8] != told_short:
         text += short
     elif not short and told_short:
         text += "\n\nYour answers may be as long again as the matter needs."
@@ -3636,13 +3790,18 @@ def answer_wish(given):
 
 # What each command does for a run (`run`: its entry in WORDS). Returns what the command prints, or says why not (Not).
 
+def shut(name):
+    """Does this Mate write to no other? Only a family sets that."""
+    return bool(persons()) and door_of(name) == "none"
+
+
 ALONE = "you write to no other Mate, and no other one to you: it is set so on the box's page. Do the work alone, or tell the person whom you would ask"
 
 
 def at_send(run, to="", text="", *_):
     me, name = run["mate"], meant(run["mate"], to)
     talks, there = may_talk(me, name), knows_of(me, name)
-    if door_of(me) == "none":
+    if shut(me):
         raise Not(f"not sent: {ALONE}.")
     if name == me:
         raise Not("that is you", 2)
@@ -3665,10 +3824,12 @@ def at_send(run, to="", text="", *_):
         d = None if name in MOVING else agent_dir(name)
         if not d:
             top, mate = lies(name)
+            if top and not persons() and AWAY.where(mate, top) == "deleted":
+                raise Not(f"not sent: {to} is not here any more, the person deleted it. Do the work without {to}, or tell the person (den-team lists who is here).", 2)
             raise Not(f"not sent: {to} is retired. The person put it away: it does nothing and reads no message until the person brings it back on the box's page. Do the work "
                       f"without {to}, or tell the person that you need {to} back." if name in MOVING or top and AWAY.where(mate, top) == "retired" else nobody, 2)
         hops = str(run["hops"] + 1)
-        post_message(d, f"From: {called(name, me)}\nHops: {hops}\n\n{text}", **{"from": me, "hops": hops}, **pays)
+        post_message(d, f"From: {called(name, me)}\nHops: {hops}\n\n{text}", **({"from": me, "hops": hops} if persons() else {}), **pays)
         run["sent"] += 1
         if pays:
             count(run["who"], 0)
@@ -3678,7 +3839,9 @@ def at_send(run, to="", text="", *_):
 
 def at_team(run, *_):
     me, rows = run["mate"], []
-    if door_of(me) == "none":
+    if not persons():
+        return "\n".join(f"{name}: {AWAY.job(d)[:300]}" for name, d in living().items() if (d / "ROLE.md").is_file())
+    if shut(me):
         return f"No other Mate is listed: {ALONE}."
     for name in listed_mates():
         d = agent_dir(name) if name == me or may_talk(me, name) and (same_person(me, name) or knows_of(me, name)) else None
@@ -3690,7 +3853,7 @@ def at_team(run, *_):
 
 def at_away(run, name="", *_):
     me, top = run["mate"], Inside(BEASTS, run["mate"].rpartition("/")[0])
-    sees = lambda n: may_talk(me, f"{top.name}/{n}") or knows_of(me, f"{top.name}/{n}")
+    sees = lambda n: not persons() or may_talk(me, f"{top.name}/{n}") or knows_of(me, f"{top.name}/{n}")
     if not name:
         return "\n".join(f"{n}: {AWAY.job(AWAY.archive(top) / n)[:300]}" for n in AWAY.resting(top) if sees(n))
     where = AWAY.where(name, top) if AWAY.valid(name) and sees(name) else "none"
@@ -3700,7 +3863,7 @@ def at_away(run, name="", *_):
 
 
 def at_spawn(run, name="", harness="", job="", *_):
-    who, p = run["who"], persons()[run["who"]]
+    who, p = run["who"], persons().get(run["who"]) or ALONE_RECORD
     top, name, job = Inside(BEASTS, p["place"]), name.lower(), SKILLS.one_line(job, 600)
     back = "It rests in the archive. The person brings it back on the box's page, on the start page under the list of Mates, or deletes it there for good"
     if name == "--shipped":
@@ -3730,12 +3893,12 @@ def at_spawn(run, name="", harness="", job="", *_):
         raise Not(f"not made yet: {boss()} has to say yes first, and sees the wish for {name} on the box's page. You get a message with the answer. Tell the person that, and do not ask again.")
     most = MATES_MAX if p["new"] == "ask" else p["new"]
     with MAKING:      # counted and made as one step: two runs that ask at once make no more
-        if sum(a.startswith(p["place"] + "/") for a in mates()) >= most:
-            raise Not(f"not made: {p['name']} can have {most} Mates, the retired ones among them, and has them. One has to be deleted first, on the box's page. Tell the person so.")
+        if (sum(a.startswith(p["place"] + "/") for a in mates()) if persons() else len(living()) + len(AWAY.resting(top))) >= most:
+            raise Not(f"not made: {p['name'] or 'the person'} can have {most} Mates, the retired ones among them, and has them. One has to be deleted first, on the box's page. Tell the person so.")
         try:
             make_mate(who, name, harness, job)
         except NotKept as e:
-            log("not made:", f"{p['place']}/{name}", e)
+            log("not made:", f"{p['place']}/{name}".lstrip("/"), e)
             raise Not("not made: the box could not make it. Tell the person so.")
     return f"ready: {name} is there, on the box's page."
 
@@ -3749,23 +3912,28 @@ def at_know(run, *words):
         if not out:
             return f'Nothing is known yet. When you learn something that holds for the household, note it: {KNOW_CMD} "<one thing, in one sentence>"'
         return "\n".join([f"What the box knows ({len(every)} entr{'y' if len(every) == 1 else 'ies'}), {who_knows()}. The name in an entry is of the Mate or the person who noted it; without "
-                          "one it is your person's own word.", *out, *([f"The {more} oldest are left out here: {KNOW_CMD} --all prints every entry."] if more else [])])
+                          "one it is your person's own word." if persons() else
+                          f"What the box knows about the person and the family ({len(every)} entr{'y' if len(every) == 1 else 'ies'}), {who_knows()}. An entry without a name is the person's own word.", *out, *([f"The {more} oldest are left out here: {KNOW_CMD} --all prints every entry."] if more else [])])
     if words[0].startswith("--"):
         raise Not(f'usage: {KNOW_CMD} "<one thing, in one sentence>"   (without anything: print what is known)', 2)
-    place, mate = me.split("/")
+    place, _, mate = me.rpartition("/")
     try:
         entry, new, _ = KNOW.add(mate, " ".join(words), BEASTS / place)
     except KNOW.Refused as e:
         raise Not(f"not noted: {e.why}.", 2 if e.code in ("name", "empty") else 3)
-    line, had = f"- {MARKS[1]} " + KNOW.line_of(entry["when"], entry["who"], entry["text"])[2:], KNOW.seen(me)
+    line, had = f"- {MARKS[1] + ' ' if persons() else ''}" + KNOW.line_of(entry["when"], entry["who"], entry["text"])[2:], KNOW.seen(me)
     if had is not None and line not in had:
         KNOW.note_seen(me, had + [line])   # what a Mate noted itself it has: the box does not hand it back as new
-    mine = "the family's own Mates" if common(me) else "the Mates of your person"
+    mine = "all Mates" if not persons() else "the family's own Mates" if common(me) else "the Mates of your person"
+    if not persons():
+        return ("noted for all Mates: " if new else "already known, nothing added: ") + line
     return (f"noted for {mine}: " if new else "already known, nothing added: ") + line + "\nThe others in the family do not get it. Only a person gives it to all Mates, on the box's page."
 
 
 def at_skills(run, *words):
-    me, d, (place, mate), words = run["mate"], agent_dir(run["mate"]), run["mate"].split("/"), list(words)
+    me, d, (place, _, mate), words = run["mate"], agent_dir(run["mate"]), run["mate"].rpartition("/"), list(words)
+    ours_, others_ = ("the Mates of your person", "their Mates have it now, not those of the others in the family, and they take it back on the box's page or by telling a Mate.") if persons() else \
+        ("all Mates", "all Mates have it now, and they take it back on the box's page, on the start page under what all Mates know, or by telling a Mate.")
     word = {"name": "free", "share": "shared", "unshare": "taken back", "from": "taken"}.get(words[0] if words else "", "done")
     try:
         if not words:
@@ -3775,7 +3943,7 @@ def at_skills(run, *words):
             return "\n".join((lines or ["You have no skill of your own yet, and nothing is shared yet."]) + [f"Not a skill yet: {SKILLS.OWN}/{n}/{SKILLS.SKILL_FILE}. It must be at most "
                              f"{SKILLS.SKILL_MAX // 1000} kB, and begin with a line ---, then a line name: and a line description:, then a line ---." for n in broken])
         if words == ["web"]:
-            p, harness = person_of(d)[1], runs_on(d)[0]
+            p, harness = runner_of(d)[1], runs_on(d)[0]
             if p["internet"] is not True:
                 return (f"search: no. The internet is closed for you: {boss()}, who looks after this box, has set it so. Do not use a search tool and open no address. Tell the person this in "
                         "one sentence, and work from what they give you.")
@@ -3788,14 +3956,13 @@ def at_skills(run, *words):
         if words[0] in ("share", "unshare") and len(words) == 3:
             if words[0] == "unshare":
                 SKILLS.unshare(words[1], words[2], BEASTS / place, mate)
-                return f"taken back: the {words[1]} {words[2]} is no longer shared by the Mates of your person. The Mate it came from keeps its own. Tell the person so."
+                return f"taken back: the {words[1]} {words[2]} is no longer shared by {ours_}. The Mate it came from keeps its own. Tell the person so."
             new, _ = SKILLS.share(mate, words[1], words[2], BEASTS / place, APP, None, d)
-            return (f"shared with the Mates of your person: the {words[1]} {words[2]}" + ("" if new else " (laid anew: you had shared it before)") + f". A copy lies in ../{SKILLS.FOLDER}/"
-                    f"{SKILLS.part(words[1])}/{words[2]}/. Each of them is told with the person's next message to it. Tell the person: their Mates have it now, not those of the "
-                    "others in the family, and they take it back on the box's page or by telling a Mate.")
+            return (f"shared with {ours_}: the {words[1]} {words[2]}" + ("" if new else " (laid anew: you had shared it before)") + f". A copy lies in ../{SKILLS.FOLDER}/"
+                    f"{SKILLS.part(words[1])}/{words[2]}/. Each of them is told with the person's next message to it. Tell the person: " + others_)
         if words[0] == "from" and len(words) in (2, 4):
             name, (top, theirs) = meant(me, words[1]), lies(meant(me, words[1]))
-            if door_of(me) == "none":
+            if shut(me):
                 raise Not(f"not taken: {ALONE}.")
             if name == me:
                 raise Not("not taken: that is you: there is nothing to take from yourself.")
@@ -3805,6 +3972,8 @@ def at_skills(run, *words):
             if not same_person(me, name):
                 raise Not(f"not taken: what {words[1]} has learned stays with its person. Ask it with den-send.")
             other = agent_dir(name)
+            if not other and not persons():
+                SKILLS.other(me, name, BEASTS)      # refuses it, and says whether it rests, was deleted or was never there
             if not other:
                 raise Not(f"not taken: {words[1]} is not here now. When the person brings it back on the box's page, you can learn from it. Tell the person." if name in mates() else
                           f"not taken: {words[1]} is not here any more. Tell the person (den-team lists who is here).")
@@ -3947,7 +4116,8 @@ def living(whose=None):
             names = sorted(e.name for e in it if AWAY.valid(e.name) and e.is_dir(follow_symlinks=False))
     except OSError:
         return {}
-    return {n: BEASTS / n for n in names if AWAY.is_mate(BEASTS / n)}
+    top = tops()[0]
+    return {n: top / n for n in names if AWAY.is_mate(top / n)}
 
 
 def mail(path, limit):
@@ -3974,7 +4144,7 @@ def heads(d):
     """The newest messages in a Mate's inbox, the newest first: file name -> header lines ({}: the person's)."""
     inbox, out, me = SKILLS.plain_dir(d, "talk", "inbox"), {}, address(d)
     names = sorted(mail_names(inbox), reverse=True)[:GRAPE_LOOK]
-    if isinstance(d, Inside):   # as the box's own list has them, whatever the files say
+    if housed(d):   # as the box's own list has them, whatever the files say
         return {n: letters().get(f"{me}/{n[:-3]}") or {} for n in names}
     if len(_MAIL) > 20000:
         _MAIL.clear()
@@ -4115,8 +4285,8 @@ def grapevine_now(whose=None):
             except OSError:
                 continue
             for m in new:
-                got = None if isinstance(d, Inside) else mail(p / m, 400)
-                head = head_of(d, m) if isinstance(d, Inside) else head_lines(got[0])[0] if got else {}
+                got = None if housed(d) else mail(p / m, 400)
+                head = head_of(d, m) if housed(d) else head_lines(got[0])[0] if got else {}
                 who, sent, back = from_mate(head, name), msg_time(d, m), head.get("re")
                 if who and sent and (of(name) or of(who)):
                     notes.append({"id": f"{who}/{back}" if back else f"{name}/{m[:-3]}", "kind": "answer" if back else "question",
@@ -4130,7 +4300,7 @@ def asked_others(d, items):
     than the oldest message shown there (items, from talk()) when that list is full. What came back stands in the
     conversation itself: the box carried it into this Mate's inbox."""
     oldest, out = max((items[0]["at"] or 0) if len(items) >= 50 else 0, kept(ANEW).get(address(d), 0)), []
-    for x in exchanges(30, address(d), d.parent.name if isinstance(d, Inside) else None)[0]:
+    for x in exchanges(30, address(d), d.parent.name if housed(d) else None)[0]:
         t = datetime.datetime.fromisoformat(x["at"]).timestamp() if x["at"] else 0
         if x["q"] is not None and t >= oldest:
             out.append({"id": x["id"], "to": x["to"], "at": t, "q": x["q"], "cut": x["q_cut"], "answered": bool(x["answered"]), "hops": x["hops"]})
@@ -4330,6 +4500,8 @@ def forget_mate(name):
     if (CONF / ANEW).exists():
         with small(ANEW) as since:
             since.pop(name, None)
+    if not forget_earlier(name):
+        left.append("the earlier conversations")
     left += forget_runs(name)
     done_file = CONF / "delivered.txt"
     try:
@@ -4344,8 +4516,15 @@ def forget_mate(name):
     # Claude Code keeps each conversation in a folder named after the folder it ran in, every sign that is no
     # letter and no digit turned into "-" (~/.claude/projects/-den-beasts-<name>). The box removes that one folder.
     kept_by_claude = HOME / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(BEASTS / name))
-    if name.startswith(MARK):   # its runs were its person's, and so are its conversations: in that home the box's own user removes nothing
-        left.append("Claude Code's conversations, in the person's home")
+    try:
+        who, p = runner_of(Inside(BEASTS, *name.split("/")))
+        if p:   # its runs were another user's, and so are its conversations: in that home the box's own user removes nothing, the keeper does
+            at = {"who": who, "place": p["place"] or HERE}
+            keeper(dict(at, do="person"))[1].close()
+            keeper(dict(at, do="forget", mate=name.rpartition("/")[2]))[1].close()
+    except NotKept as e:
+        left.append(f"Claude Code's conversations, in the home of the Mate's user ({e})")
+    if name.startswith(MARK):
         for f in (LETTERS, HELD):
             with small(f) as all_:
                 for key in [k for k, x in all_.items() if k.startswith(name + "/") or x.get("from") == name]:
@@ -4467,13 +4646,14 @@ ANEW = "anew.json"      # Mate -> when the person last began a new conversation 
 
 def anew(name, body, who=""):
     """The person begins a new conversation with this Mate: (answer, http code). `notes`: what it noted goes too.
-    A run that is going is ended first. A question of another Mate that has not got its answer yet stays. In a family a
-    child does not empty its own window: the admin, who reads along, would find nothing there."""
-    p = persons().get(who)
-    if p and p["kind"] == "child" and not p["admin"]:
-        return {"error": "admin"}, 403
+    A run that is going is ended first. A question of another Mate that has not got its answer yet stays. In a family
+    what stood in a child's window is kept for the admin when the child empties it (put_aside), and the notes are the admin's to clear."""
+    p = persons().get(who) or {}
+    child = p.get("kind") == "child" and not p["admin"]
     if not isinstance(body, dict) or set(body) != {"notes"} or not isinstance(body["notes"], bool):
         return {"error": "what"}, 400
+    if child and body["notes"]:
+        return {"error": "admin"}, 403
     with GATE:
         d = None if name in MOVING else agent_dir(name)
         if not d:
@@ -4486,12 +4666,13 @@ def anew(name, body, who=""):
             return {"error": f"{name} is at work and its run could not be ended. Try again in a moment.", "code": "running"}, 503
         stays = {m for m in talk_files(d, "inbox") if waits_for_answer(d, name, m)}
         gone = [m for m in talk_files(d, "inbox") if m not in stays]
+        aside = put_aside(name, d, stays) if child else 0   # before anything goes: when it cannot be kept, nothing does
         for box in ("inbox", "outbox"):   # the message before its answer: at no moment an answered one looks open
             for m in talk_files(d, box):
                 if m not in stays:
                     (d / "talk" / box / m).unlink(missing_ok=True)
         clear_pictures(d)
-        if isinstance(d, Inside):
+        if housed(d):
             keys = {f"{name}/{m[:-3]}" for m in gone}
             with small(LETTERS) as all_:   # what another Mate wrote stays in the list: the view of what the Mates write to each other goes by it
                 for k in [k for k in keys if k in all_ and not all_[k].get("from")]:
@@ -4511,7 +4692,9 @@ def anew(name, body, who=""):
             since[name] = time.time()
         with STEPS:
             RUNS.pop(name, None)
-        log("a new conversation with", name, *(["(its notes cleared)"] if body["notes"] else []))
+        if p.get("admin") and not forget_earlier(name):
+            log("a new conversation with", name + ": earlier ones were not all removed")
+        log("a new conversation with", name, *(["(its notes cleared)"] if body["notes"] else []), *([f"(kept for the admin: {aside} messages)"] if aside else []))
         return {"ok": True}, 200
     except OSError as e:
         log("a new conversation with", name, "failed:", e.strerror)
@@ -4536,7 +4719,7 @@ def waits_for_answer(d, name, m):
     head = head_of(d, m)
     if head.get("from") in (None, "box") or head.get("re"):
         return False
-    if isinstance(d, Inside):
+    if housed(d):
         return not (letters().get(f"{name}/{m[:-3]}") or {}).get("done")
     done = CONF / "delivered.txt"
     return f"{name}/{m[:-3]}" not in (done.read_text().split("\n") if done.exists() else [])
@@ -4600,7 +4783,7 @@ def mate_change(name, what, body, who=""):
                 return write_to(name, d, who, text, pictures)
             id_ = message_id()
             return {"ok": True, "id": post_message(d, lay_pictures(d, id_, text, pictures), id_)}, 200
-        if isinstance(d, Inside) and what in ("settings", "harness", "model"):
+        if housed(d) and what in ("settings", "harness", "model"):
             frame = person_of(d)[1]
             if what == "settings":
                 return mate_settings(name, body, frame)
@@ -4631,7 +4814,110 @@ def mate_settings(name, body, frame):
     if new.get("seen") is False and new.get("door", door_of(name)) == "all":
         return {"error": "seen"}, 409   # a Mate that talks to every other one cannot be hidden from them
     set_mate(name, dict({"seen": True} if new.get("door") == "all" else {}, **new))
-    return {"ok": True, **mates()[name]}, 200
+    return {"ok": True, **{k: v for k, v in mates()[name].items() if k != "kinds"}}, 200
+
+
+# ---------- what stood in a child's window (ticket 39, his word of 2026-12-27) ----------
+# A child may begin a new conversation too, and the admin can go on reading what stood there: the box lays it aside before the
+# window is emptied, words and pictures, in its own folder and not in the Mate's. No run has a right there, and the page gives it
+# to the admin alone (MAY). A folder for each: earlier/<Mate>/<when it was emptied, some letters, how many messages>, in it
+# talk.json and the pictures. It takes its name when all is in it, and that name is all the list needs. After EARLIER_DAYS it
+# goes by itself, and before that with the Mate, or when the admin empties the window.
+
+EARLIER, EARLIER_DAYS = "earlier", 60
+EARLIER_MOST = 10_000                  # messages of one conversation that are kept
+EARLIER_PICTURES = 200_000_000         # bytes of its pictures; what is over it is not kept, and the page says so
+OLD = re.compile(r"(\d{8}T\d{6}Z)-[0-9a-f]{4}-(\d{1,5})", re.A)
+OLD_PICTURE = re.compile(r"\d{1,5}\.(png|jpg|webp|gif|svg)", re.A)
+PICTURE_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg"}
+SWEPT = [0.0]                          # when the box last looked for what is too old
+
+
+def put_aside(name, d, stays):
+    """Keep what stands in this child's window, but for what stays there. Returns how many messages that are."""
+    items = [x for x in talk(d, EARLIER_MOST) if x["id"] + ".md" not in stays]
+    if not items:
+        return 0
+    top, laid, room = CONF / EARLIER / name, {}, EARLIER_PICTURES
+    new = top / f".new-{os.urandom(4).hex()}"
+    for folder in (CONF / EARLIER, top.parent, top, new):
+        folder.mkdir(mode=0o700, exist_ok=True)
+    try:
+        for x in items:
+            for key in ("pics", "shows"):
+                for pic in x.get(key) or ():
+                    if pic["path"] not in laid:
+                        data, ctype = None, ""
+                        with contextlib.suppress(OSError):   # one that cannot be read keeps the window from nothing
+                            data, ctype = picture(d, pic["path"])
+                        fits = data and len(data) <= room
+                        laid[pic["path"]] = f"{len(laid) + 1}.{PICTURE_TYPES[ctype]}" if fits else None
+                        if fits:
+                            (new / laid[pic["path"]]).write_bytes(data)
+                            room -= len(data)
+                    pic.update(named=pic["path"], path=laid[pic["path"]])   # named: how the answer called it
+        write_file(new / "talk.json", json.dumps({"talk": items, "sent": asked_others(d, items)}), 0o600)
+        new.rename(top / f"{message_id()}-{len(items)}")
+    except BaseException:
+        shutil.rmtree(new, ignore_errors=True)
+        raise
+    return len(items)
+
+
+def earlier_at(folder):
+    """When the window was emptied from which this is, in seconds since 1970; None where the name says nothing."""
+    m = OLD.fullmatch(folder)
+    try:
+        return int(datetime.datetime.strptime(m[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()) if m else None
+    except ValueError:
+        return None
+
+
+def earlier(name):
+    """The conversations kept of this Mate, the newest first: id, at (when its window was emptied), n (how many messages)."""
+    try:
+        found = [(n, earlier_at(n)) for n in sorted(os.listdir(CONF / EARLIER / name), reverse=True)]
+    except OSError:
+        return []
+    return [{"id": n, "at": at, "n": int(n.rpartition("-")[2])} for n, at in found if at is not None and time.time() - at < EARLIER_DAYS * 86400]
+
+
+def earlier_one(name, id_):
+    """One of them, as talk() had it: the pictures by their names here."""
+    x = next((x for x in earlier(name) if x["id"] == id_), None)
+    try:
+        return x and dict(x, **json.loads((CONF / EARLIER / name / x["id"] / "talk.json").read_text()))
+    except (OSError, ValueError):
+        return None
+
+
+def earlier_picture(name, id_, file):
+    """(bytes, type) of a picture in one of them, or (None, "")."""
+    m, x = OLD_PICTURE.fullmatch(file), next((x for x in earlier(name) if x["id"] == id_), None)
+    try:
+        return ((CONF / EARLIER / name / x["id"] / file).read_bytes(), next(t for t, end in PICTURE_TYPES.items() if end == m[1])) if m and x else (None, "")
+    except OSError:
+        return None, ""
+
+
+def forget_earlier(name):
+    """All that was kept of this Mate goes. False when something is left."""
+    top = CONF / EARLIER / name
+    shutil.rmtree(top, ignore_errors=True)
+    return not top.exists()
+
+
+def forget_old():
+    """What was kept for EARLIER_DAYS goes, looked at once an hour; and after a day what a write left behind that was cut off."""
+    if time.time() - SWEPT[0] < 3600:
+        return
+    SWEPT[0] = time.time()
+    for one in (CONF / EARLIER).glob(f"{MARK}*/*/*"):
+        with contextlib.suppress(OSError):
+            at = earlier_at(one.name)
+            if time.time() - (at or one.stat().st_mtime) >= (EARLIER_DAYS if at else 1) * 86400:
+                shutil.rmtree(one, ignore_errors=True)
+                log("an earlier conversation with", f"{one.parent.parent.name}/{one.parent.name}", "could not all be removed" if one.exists() else "is gone, its time is over")
 
 
 # ---------- pictures in the conversation (ticket 38) ----------
@@ -4994,8 +5280,10 @@ def ts_off():
     shutil.rmtree(TS_DIR, ignore_errors=True)
 
 
-UPDATE = {"running": False, "last": None, "versions": {}, "failed": None}
-# last: the last update that went well. failed: {"at", "programs", "why"} while the last try did not go well.
+UPDATE = {"running": False, "looking": False, "last": None, "versions": {}, "failed": None, "held": {}}
+# last: the last update that went well. failed: {"at", "programs", "why"} while the last try did not go well. looking: newer versions
+# are fetched and tried beside the ones that run, and the Mates go on. running: they are put in place, in seconds, and no run starts.
+# held: program -> {"version", "at", "why"}, a newer version that failed its trial and is not taken (server/programs.py).
 
 
 def versions():
@@ -5023,25 +5311,58 @@ def update_failure(code, out):
     return None
 
 
-def run_update():
-    if UPDATE["running"]:
-        return
-    UPDATE["running"] = True
+def ask_programs(*what):
+    """Have server/programs.py do a part of the update, as a program of its own. Returns its exit code and what went wrong."""
+    p = subprocess.run([sys.executable, str(APP / "server" / "programs.py"), *what], capture_output=True, text=True, timeout=4 * 3600, env=run_env(),
+                       stdin=subprocess.DEVNULL)
+    with open(CONF / "update.log", "a") as f:
+        f.write(f"{what[0]} {now().isoformat(timespec='seconds')}\n{p.stdout}{p.stderr}\n")
+    return p.returncode, update_failure(p.returncode, p.stdout + p.stderr)
+
+
+def quiet_moment(secs=6 * 3600):
+    """Wait for a moment in which no Mate works and no test runs, and hold every new run from there on. False when none came."""
+    for _ in range(secs // 5):
+        with GATE:
+            if not HOLD.is_set() and not BOX["step"] and not any(r.get("running") for r in [*RUNS.values(), *TESTS.values()]):
+                HOLD.set()
+                UPDATE["running"] = True
+                return True
+        time.sleep(5)
+    return False
+
+
+def run_update(again=False):
+    """Bring the programs up to date. The Mates go on while a newer version is fetched and tried beside the one they work with; it
+    is put in place at a moment when none works. `again`: the person asked for it, so a version that is held is tried once more."""
+    global _OC_DIR
+    with LOCK:
+        if UPDATE["looking"]:
+            return
+        UPDATE["looking"] = True
     failed = None
     try:
-        script = APP / "image" / "update-harnesses.sh"
-        p = subprocess.run(["bash", str(script)], capture_output=True, text=True, timeout=1800, env=run_env(),
-                           stdin=subprocess.DEVNULL)
-        with open(CONF / "update.log", "a") as f:
-            f.write(p.stdout + p.stderr + "\n")
-        failed = update_failure(p.returncode, p.stdout + p.stderr)
+        code, failed = ask_programs("fetch", *(["--again"] if again else []))
+        if code == programs.BUSY:   # the first start still installs them: the next look is a minute away
+            UPDATE["looking"] = False
+            return
+        if (waiting := programs.state()["tried"]) and quiet_moment():
+            try:
+                failed = ask_programs("turn")[1] or failed
+                OC_SEARCH["stop"] = OC_SEARCH["stop"] or "opencode" in waiting   # its background service is still the one of the version before
+            finally:
+                UPDATE["running"] = False
+                HOLD.clear()
     except subprocess.TimeoutExpired:
-        failed = {"programs": [], "why": "the update took longer than 30 minutes"}
+        failed = {"programs": [], "why": "the update took longer than four hours"}
     except Exception as e:
         log_exc("update")
         failed = {"programs": [], "why": type(e).__name__}
     try:
         at = now().isoformat(timespec="seconds")
+        UPDATE["held"] = programs.state()["held"]
+        if UPDATE["held"]:
+            log("held, the trial failed:", ", ".join(f"{h} {x.get('version')}" for h, x in UPDATE["held"].items()))
         if failed:  # kept, so the page can say it and a restart does not forget it; tried again after an hour
             UPDATE["failed"] = dict(failed, at=at)
             write_file(CONF / "update_failed.json", json.dumps(UPDATE["failed"]))
@@ -5055,8 +5376,9 @@ def run_update():
         log_exc("update")
     finally:
         _OC_MODELS["at"] = _CL_MODELS["at"] = 0.0
+        _OC_DIR = None   # another version may take other options (opencode_has_dir)
         UPDATE["versions"] = versions()
-        UPDATE["running"] = False
+        UPDATE["looking"] = False
 
 
 def update_due():
@@ -5070,7 +5392,7 @@ def update_due():
 
 
 def update_thread():
-    """Once a day, while no agent is working, update the harnesses. A run in progress is never interrupted."""
+    """Once a day, while no agent is working, look for newer versions of the programs. A run in progress is never interrupted."""
     UPDATE["versions"] = versions()
     try:
         UPDATE["last"] = (CONF / "last_update").read_text().strip()
@@ -5080,6 +5402,7 @@ def update_thread():
         UPDATE["failed"] = json.loads((CONF / "update_failed.json").read_text())
     except Exception:
         pass
+    UPDATE["held"] = programs.state()["held"]
     def lists():  # what the services offer, and how much each model holds: asked here, so the page never waits for it
         if installed("opencode"):
             opencode_models()
@@ -5098,9 +5421,12 @@ def update_thread():
                 UPDATE["versions"] = versions()
             if AUTO_UPDATE and (not BOX["looked"] or now() - datetime.datetime.fromisoformat(BOX["looked"]) > datetime.timedelta(hours=24)):
                 look_for_box()
-            if AUTO_UPDATE and update_due() and not BOX["step"] and not any(a["busy"] for a in agents()) and all(installed(h) for h in HARNESSES):
+            if AUTO_UPDATE and not UPDATE["last"] and not UPDATE["failed"] and all(installed(h) for h in programs.WANTED):
+                UPDATE["last"] = now().isoformat(timespec="seconds")   # just installed, in the versions Denmates was tried with: the first look is a day away
+                write_file(CONF / "last_update", UPDATE["last"])
+            if AUTO_UPDATE and update_due() and not UPDATE["looking"] and not BOX["step"] and not any(a["busy"] for a in agents()):
                 log("daily harness update" + (", again after a failure" if UPDATE["failed"] else ""))
-                run_update()
+                threading.Thread(target=run_update, daemon=True).start()
         except Exception:
             log_exc("update")
 
@@ -5267,7 +5593,7 @@ def report():
     yes = lambda v: "unknown" if v is None else "yes" if v else "no"
     out = ["Denmates: what a helper needs",
            "made " + datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z (UTC%z)") + ", box version " + (box_version() or "unknown"),
-           f"language: {st.get('language') or 'not chosen'} · look: {st.get('look')} · page password: {yes(password_set())}{f' · a family, persons: {len(persons()) - 1}' if persons() else ''}"
+           f"language: {st.get('language') or 'not chosen'} · look: {st.get('look')} · page password: {yes(password_set())}{f' · a family, persons: {len(persons()) - 1}' if persons() else ' · Mates kept from the sign-ins and keys: ' + (APART['why'] and 'no (' + APART['why'] + ')' or 'yes')}"
            f" · daily limit: {st.get('daily_cap_usd')} USD · starting fresh after {st.get('refresh_tokens')} tokens"
            f" · smallest window: {MIN_WINDOW}"
            f" · web search for Mates on OpenCode: {'on' if st.get('opencode_websearch') else 'off'}"
@@ -5285,9 +5611,10 @@ def report():
     out.append("keys in the box: " + (", ".join(k for k in KEY_NAMES if k in keys) or "none") + " (names only)")
     f = UPDATE.get("failed")
     out += ["", "Updates of the programs",
-            f"last one that went well: {UPDATE.get('last') or 'none yet'} · running now: {yes(UPDATE['running'])}",
+            f"last one that went well: {UPDATE.get('last') or 'none yet'} · running now: {yes(UPDATE['looking'])}",
             "last try: " + (f"failed at {f.get('at')}: {scrub(f.get('why'))}" + (f" ({', '.join(f.get('programs') or [])})" if f.get("programs") else "")
-                            + "; tried again an hour later" if f else "went well")]
+                            + "; tried again an hour later" if f else "went well"),
+            "held, since the trial failed: " + ("; ".join(f"{h} {x.get('version')} at {x.get('at')}: {scrub(x.get('why'))}" for h, x in UPDATE["held"].items()) or "none")]
     w, blocked = free_wait_until(), free_blocked()
     clock = lambda x: datetime.datetime.fromtimestamp(x).astimezone().strftime("%H:%M")
     out += ["", "Free models (OpenCode)",
@@ -5352,12 +5679,12 @@ def report():
 # The admin may do all of it. The family itself is nobody who signs in.
 MAY = {
     "all": ["GET /", "GET /index.html", "GET /icon.svg", "GET /favicon.ico", "GET /fonts/*", "GET /api/who", "POST /api/signin", "POST /api/signout"],
-    "person": ["GET /api/state", "GET /api/grapevine", "POST /api/me", "GET /api/know", "POST /api/know", "GET /api/shared", "POST /api/shared"],
+    "person": ["GET /api/state", "GET /api/grapevine", "POST /api/me", "GET /api/know", "POST /api/know", "GET /api/shared", "POST /api/shared", "GET /api/play", "POST /api/play"],
     "talk": ["GET /api/agents/*/talk", "GET /api/agents/*/picture", "POST /api/agents/*/message", "POST /api/agents/*/halt"],
     "mate": ["GET /api/agents/*/files", "GET /api/agents/*/skills",
              *(f"POST /api/agents/*/{what}" for what in ("harness", "model", "settings", "start", "stop", "anew", "retire", "restore", "delete"))],
     "pages": ["GET /m/*", "GET /api/agents/*/pages"],
-    "admin": ["GET /design/*", "GET /api/family", "POST /api/family/*", "GET /api/report",
+    "admin": ["GET /design/*", "GET /api/agents/*/earlier", "POST /api/agents/*/kind", "GET /api/family", "POST /api/family/*", "GET /api/report",
               "GET /api/login/*", "POST /api/login/*", "POST /api/network/*", "POST /api/keys", "POST /api/update", "POST /api/box/look", "POST /api/box/renew", "POST /api/settings", "POST /api/test/*"],
 }
 
@@ -5375,10 +5702,10 @@ def may(who, right, name=""):
 
 
 def me(who):
-    """The person at this device, for the page: who it is and its own frame, and how many of its messages of today are used up.
-    Without the admin's words: those are the admin's."""
+    """The person at this device, for the page: who it is and its own frame, how many of its messages of today are used up, and for
+    how many days a child's window that it emptied is kept. Without the admin's words: those are the admin's."""
     p = persons()[who]
-    return {"who": who, **{k: p[k] for k in ("name", "kind", "admin", "place", "models", "internet", "sees", "doors", "new", "messages", "aloud")}, "used": used(who)}
+    return {"who": who, **{k: p[k] for k in ("name", "kind", "admin", "place", "models", "internet", "sees", "doors", "new", "messages", "aloud", "play", "play_each")}, "used": used(who), "played": minutes_played(who), "keeps": EARLIER_DAYS}
 
 
 def wishes(who):
@@ -5429,9 +5756,225 @@ def family_view():
     """The page "Family", which the admin alone sees: each person with its frame, who was taken out, and what the step to a family
     could not move yet."""
     keys = ("name", "kind", "admin", "place", *FRAME)
-    return {"persons": {who: {**{k: p[k] for k in keys}, "pin": bool(p.get("pin")), "used": used(who)} for who, p in persons().items()},
+    return {"persons": {who: {**{k: p[k] for k in keys}, "pin": bool(p.get("pin")), "used": used(who), "played": minutes_played(who), "play_more": played(who)["more"], "spent": spent(who)} for who, p in persons().items()},
             "out": [{"who": who, "name": p["name"]} for who, p in everybody().items() if p.get("out")],
             "left": sorted(a.partition("/")[2] for a in mates() if AWAY.is_mate(BEASTS / a.partition("/")[2]))}
+
+
+# ---------- a time for playing (ticket 45) ----------
+# What a Mate makes can be a game, something to learn with, or something else. The Mate says which in the page itself, while it
+# makes it (KIND); the admin can say otherwise for a page (`kinds` in the list of the Mates), and that holds, whatever the Mate
+# writes later. Only a game counts. The time is that of the person who plays, whoever's Mate made the game: so much a day for
+# all games, so much for each. A game is known by what is in it (print_of): a new version is a new game and has its time anew,
+# the same one under another name has not. A game is shown inside the box's own page (/?play=<its address>), which counts while
+# it can be seen, says so every few seconds, and closes it when the time is over. The game, in its sandbox, reaches neither.
+# What a child has to learn with is opened the same way and has no end: only its time is counted, so that the admin sees how
+# long a child played and learned, today and in the last seven days (spent).
+
+KINDS = ("game", "learn", "other")
+KIND = re.compile(rb"""<meta\s(?=[^>]*\bname\s*=\s*["']?den-kind\b)[^>]*\bcontent\s*=\s*["']?\s*(game|learn|other)""", re.I)
+SCRIPT = re.compile(rb"<script\b|<[^>]+\son[a-z]+\s*=", re.I)
+PAST = 60               # days of which the box keeps how long each person played and learned
+SITTING = {}            # (the device, the Mate, the page) -> when it was last heard of, the mark of what is open there, and what it counts as
+SITS = 60               # seconds after which a page that says nothing plays no longer
+CODE = (".js", ".mjs", ".css", ".json", ".svg")
+
+
+def limited(p):
+    return bool(p["play"] or p["play_each"])
+
+
+def watched(p, kind):
+    """Is a page of this kind opened inside the box's page, which counts? A game that has a time, and what a child plays or learns with."""
+    return kind == "game" and (limited(p) or p["kind"] == "child") or kind == "learn" and p["kind"] == "child"
+
+
+def is_page(f):
+    return f.suffix.lower() in (".html", ".htm")
+
+
+def kind_marked(name, b):
+    """What a page counts as by itself: as its Mate marked it; without a mark, one with a script by a child's Mate is a game."""
+    if found := KIND.search(b[:50_000]):
+        return found[1].decode().lower()
+    child = any(p["kind"] == "child" and name.startswith(p["place"] + "/") for p in persons().values())
+    return "game" if child and SCRIPT.search(b) else "other"
+
+
+def kind_of(name, rel, b):
+    said = ((mates().get(name) or {}).get("kinds") or {}).get(rel)
+    return said if said in KINDS else kind_marked(name, b)
+
+
+def set_kind(name, given):
+    """The admin says what a page counts as; null: as its Mate marked it."""
+    rel, kind = given.get("file"), given.get("kind")
+    if kind is not None and kind not in KINDS:
+        raise No("kind")
+    d = agent_dir(name)
+    f = mate_file(d, rel) if d and isinstance(rel, str) and rel and "\0" not in rel else None
+    if f is None or not f.is_file() or not is_page(f):
+        raise No("not found", 404)
+    with FILES:
+        kinds = {k: v for k, v in ((mates().get(name) or {}).get("kinds") or {}).items() if k != rel}
+        set_mate(name, {"kinds": dict(kinds, **({rel: kind} if kind else {}))})
+
+
+def print_of(d, f, b):
+    """The mark of what is in a game: its page, and the code that lies beside it or in folders below."""
+    h, work, top = hashlib.sha256(b), (d / "work").resolve(), f.parent
+    found = [f.parent / n for n in sorted(x.name for x in top.iterdir() if x.is_file())]
+    if top != work:
+        for low in sorted((x for x in top.iterdir() if x.is_dir() and not x.name.startswith(".") and x.name != "node_modules"), key=str):
+            found += sorted((x for x in low.iterdir() if x.is_file()), key=str)
+    for x in found[:200]:
+        if x.suffix.lower() in CODE and x != f:
+            try:
+                h.update(x.name.encode() + b"\0" + x.read_bytes())
+            except OSError:
+                pass
+    return h.hexdigest()[:24]
+
+
+def play_day():
+    """What each person played today, by the box's own clock: who -> {all: seconds of games, more: minutes the admin gave, games: {mark: seconds},
+    learn: seconds of what is to learn with, pages: {address: [title, kind, seconds]}}."""
+    found = kept("play.json")
+    return found if found.get("day") == str(today()) else {}
+
+
+def played(who):
+    return {"all": 0, "more": 0, "games": {}, "learn": 0, "pages": {}, **(play_day().get(who) or {})}
+
+
+def minutes_played(who):
+    return int(played(who)["all"] // 60)
+
+
+@contextlib.contextmanager
+def playing(who):
+    """A person's playing of today, to change."""
+    with small("play.json") as c:
+        if c.get("day") != str(today()):
+            past = days_past(c)
+            c.clear()
+            c.update(day=str(today()), past={k: past[k] for k in sorted(past)[-PAST:]})
+        yield c.setdefault(who, played(who))
+
+
+def days_past(c):
+    """The days before today: day -> who -> [seconds played, seconds learned]. The last one on which somebody played may still stand in the record as its day."""
+    past = dict(c.get("past") or {})
+    if c.get("day") and c["day"] != str(today()):
+        past[c["day"]] = {who: [round(x.get("all", 0)), round(x.get("learn", 0))] for who, x in c.items() if who not in ("day", "past")}
+    return past
+
+
+def spent(who):
+    """How long a person played and learned with what Mates made, in seconds: today, with the pages, and in seven days with today."""
+    mine, first = played(who), str(today() - datetime.timedelta(days=6))
+    past = [x[who] for day_, x in days_past(kept("play.json")).items() if first <= day_ < str(today()) and who in x]
+    return {"play": round(mine["all"]), "learn": round(mine["learn"]), "week": {"play": round(mine["all"]) + sum(x[0] for x in past), "learn": round(mine["learn"]) + sum(x[1] for x in past)},
+            "pages": [{"mate": a.rpartition("/work/")[0], "title": t, "kind": k, "secs": round(n)} for a, (t, k, n) in sorted(mine["pages"].items(), key=lambda x: -x[1][2])[:12]]}
+
+
+def play_left(who, print_):
+    """How long this person can still play this game today, in seconds, and what ends it: the day or the game. None: nothing does."""
+    p, mine = persons()[who], played(who)
+    ends = [(max(0, 60 * (p[key] + mine["more"]) - used_), by) for key, used_, by in (("play", mine["all"], "day"), ("play_each", mine["games"].get(print_, 0), "game")) if p[key]]
+    return {"left": round(min(ends)[0]), "by": min(ends)[1]} if ends else {"left": None, "by": None}   # both over: the day, since no better version helps then
+
+
+def play_more(who, given):
+    """The admin gives a person more minutes for today: for the day, and for each game."""
+    if type(given.get("minutes")) is not int or not 0 < given["minutes"] <= 240:
+        raise No("what")
+    one_of(persons(), who)
+    with playing(who) as mine:
+        mine["more"] = min(1440, mine["more"] + given["minutes"])
+
+
+def page_at(path):
+    """The Mate's page an address below /m/ names: (its Mate, its folder, the file, the file's name below work/, what is in it)."""
+    path = urlparse(path if isinstance(path, str) else "").path
+    parts = [x for x in path.split("/") if x]
+    name, n = named(parts) if parts[:1] == ["m"] else ("", 0)
+    d = agent_dir(name) if name else None
+    f = mate_file(d, unquote("/".join(parts[n:]))) if d and "\0" not in unquote(path) else None
+    if f is not None and f.is_dir():
+        f = f / "index.html"
+    if f is None or not f.is_file() or not is_page(f):
+        raise No("not found", 404)
+    return name, d, f, f.relative_to((d / "work").resolve()).as_posix(), f.read_bytes()
+
+
+def play_open(who, device, path):
+    """Somebody opens a game: what the page needs to show it and to count. `src` is missing when there is no time left."""
+    name, d, f, rel, b = page_at(path)
+    if not may(who, "pages", name):
+        raise No("not found", 404)
+    p, kind, mark = persons()[who], kind_of(name, rel, b), print_of(d, f, b)
+    said = {"mate": name, "file": rel, "title": page_title(f) or f.parent.name, "kind": kind, "mine": may(who, "talk", name), "each": p["play_each"], "day": p["play"], **(play_left(who, mark) if kind == "game" else {"left": None, "by": None})}
+    if not watched(p, kind):
+        return dict(said, left=None, by=None)
+    if said["left"] != 0:
+        for old in [k for k, v in list(SITTING.items()) if time.monotonic() - v[0] > 86400]:
+            SITTING.pop(old, None)
+        SITTING[device, name, rel] = time.monotonic(), mark, kind
+        said["src"] = f"/m/~{page_key(device, name)}/{quote(name)}/{quote(rel)}"
+    return said
+
+
+def play_on(who, device, path, secs):
+    """The page says how many seconds a game could be seen since it last said so. No more than went by counts; after a restart
+    of the box, when nothing is known of it, half a minute at most."""
+    if isinstance(secs, bool) or not isinstance(secs, (int, float)) or not 0 <= secs <= 86400:
+        raise No("what")
+    name, d, f, rel, b = page_at(path)
+    if not may(who, "pages", name):
+        raise No("not found", 404)
+    at = time.monotonic()
+    last, mark, kind = SITTING.get((device, name, rel)) or (at - 28, print_of(d, f, b), kind_of(name, rel, b))
+    if not watched(persons()[who], kind):
+        return {"left": None, "by": None}
+    with playing(who) as mine:
+        add = min(secs, at - last + 2)
+        if kind == "game":
+            mine["all"] = round(mine["all"] + add, 1)
+            mine["games"][mark] = round(mine["games"].get(mark, 0) + add, 1)
+        else:
+            mine["learn"] = round(mine["learn"] + add, 1)
+        page = mine["pages"].setdefault(f"{name}/work/{rel}", ["", kind, 0])
+        page[:] = page_title(f) or f.parent.name, kind, round(page[2] + add, 1)
+    left_ = play_left(who, mark) if kind == "game" else {"left": None, "by": None}
+    if left_["left"] == 0:
+        SITTING.pop((device, name, rel), None)
+    else:
+        SITTING[device, name, rel] = at, mark, kind
+    return left_
+
+
+def plays(device, name, rel):
+    return time.monotonic() - (SITTING.get((device, name, rel)) or (-1e9,))[0] < SITS
+
+
+def pages_for(who, d):
+    """The list of a Mate's pages for this person: what each counts as, and for a game how long this person can still play it."""
+    name, list_ = address(d), pages(d)
+    work = (d / "work").resolve()
+    for x in list_ if who else ():
+        if x["kind"] == "page":
+            try:
+                f = work / x["file"]
+                b = f.read_bytes()
+                x["as"] = kind_of(name, x["file"], b)
+                if persons()[who]["admin"]:
+                    x["marked"] = kind_marked(name, b)
+                if x["as"] == "game" and limited(persons()[who]):
+                    x.update(play_left(who, print_of(d, f, b)))
+            except OSError:
+                pass
+    return list_
 
 
 # A page that a Mate made runs scripts, and a Mate can be a child's: on the box's own address such a script could drive the box
@@ -5444,7 +5987,7 @@ def family_view():
 SANDBOX = "; sandbox allow-scripts allow-modals allow-popups"
 STAND_IN = (b'<script>["localStorage","sessionStorage"].forEach(function(n,i){try{window[n]}catch(e){var m=Object.create(null),a="#~";'
             b'if(!i&&location.hash.slice(0,2)===a)try{var o=JSON.parse(decodeURIComponent(location.hash.slice(2)));for(var k in o)m[k]=String(o[k])}catch(e){}'
-            b'function put(){if(!i&&(!location.hash||location.hash.slice(0,2)===a))try{var t=a+encodeURIComponent(JSON.stringify(m));if(t.length<60000)location.replace(t)}catch(e){}}'
+            b'function put(){if(!i&&(!location.hash||location.hash.slice(0,2)===a))try{var t=a+encodeURIComponent(JSON.stringify(m));if(t.length<60000){location.replace(t);if(parent!==window)parent.postMessage({den:"keep",hash:t},"*")}}catch(e){}}'
             b'Object.defineProperty(window,n,{value:{shortLived:true,getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v);put()},'
             b'removeItem:function(k){delete m[k];put()},clear:function(){m=Object.create(null);put()}}})}})</script>')
 DOCTYPE = re.compile(rb"\A(?:\xef\xbb\xbf)?\s*<!doctype[^>]*>", re.I)
@@ -5685,10 +6228,17 @@ class H(BaseHTTPRequestHandler):
                     f = f / "index.html"
                 if f is None or not f.is_file():
                     return self._json({"error": "not found"}, 404)
+                b = f.read_bytes()
+                if self.who and is_page(f) and watched(persons()[self.who], kind_of(name, rel := f.relative_to((d / "work").resolve()).as_posix(), b)) and not \
+                        (self.key and plays(OPENED[self.key[1:]][0], name, rel) and self.headers.get("Sec-Fetch-Dest", "iframe") == "iframe"):
+                    self.key = ""   # it is opened inside the box's page, which counts (play_open)
+                    return self._redirect("/?play=" + quote(f"/m/{quote(name)}/{quote(rel)}", safe=""))
                 if self.who and not self.key:
                     self.key = "~" + page_key(self.device, name)
                     return self._redirect(u.path + ("?" + u.query if u.query else ""))
-                self._page(f.read_bytes(), PAGE_TYPES.get(f.suffix.lower(), "application/octet-stream"))
+                self._page(b, PAGE_TYPES.get(f.suffix.lower(), "application/octet-stream"))
+            elif u.path == "/api/play" and self.who:
+                self._json(play_open(self.who, self.device, q.get("page", [""])[0]))
             elif u.path == "/api/who" and persons():   # the names at the doors, for somebody who has not signed in
                 self._json({"persons": [{"who": w, "name": p["name"], "kind": p["kind"]} for w, p in persons().items() if p["kind"] != "family"]})
             elif u.path == "/api/family" and self.who:
@@ -5710,7 +6260,7 @@ class H(BaseHTTPRequestHandler):
                             # the Mates the person retired (they rest in the archive, are no Mates of the list above and
                             # count for nothing), where the archive lies in the person's folder, and the one Mate that
                             # is never retired or deleted
-                            "retired": retired(), "archive": [AWAY.ARCHIVE], "keeper": AWAY.KEEPER,
+                            "retired": [dict(x, earlier=len(earlier(x["name"]))) for x in retired()] if self.who else retired(), "archive": [AWAY.ARCHIVE], "keeper": AWAY.KEEPER,
                             "know": {"count": len(KNOW.entries(BEASTS)), "stamp": KNOW.stamp(BEASTS)},  # what all Mates know about the person: how much, and a mark that changes with the file
                             # the skills every Mate has from the start (the one list: the page's mark and the help use
                             # it), where the folder lies in which the Mates' shared skills and fields are, and a mark
@@ -5726,6 +6276,8 @@ class H(BaseHTTPRequestHandler):
                             "network": ts_status(),
                             "keys": {k: k in keys for k in KEY_NAMES}, "install": install_status(),
                             "update": UPDATE, "box": box_view(),
+                            # one person: why its Mates' runs are not kept apart from the sign-ins and keys (part); "" where they are, and in a family
+                            "apart": "" if self.who else APART["why"],
                             "models": {
                                 "claude": {"list": [m["value"] for m in claude_models(False)],
                                            "names": {m["value"]: m["name"] for m in claude_models(False)},
@@ -5765,7 +6317,16 @@ class H(BaseHTTPRequestHandler):
                     return self._json(*not_here(name))   # also says when the person retired or deleted that Mate
                 if what == "talk":
                     items = talk(d)
-                    self._json({"talk": items, "sent": asked_others(d, items), "open": open_messages(d), "mate": mate_now(d), "anew": address(d) in kept(ANEW)})
+                    self._json({"talk": items, "sent": asked_others(d, items), "open": open_messages(d), "mate": mate_now(d), "anew": address(d) in kept(ANEW),
+                                **({"earlier": old} if self.who and not self._whose() and (old := earlier(name)) else {})})
+                elif what == "earlier" and self.who:   # what stood in a child's window before the child emptied it: the admin's
+                    id_, file = (q.get(k, [""])[0] for k in ("id", "picture"))
+                    if file:
+                        data, ctype = earlier_picture(name, id_, file)
+                        if data:   # kept by no browser: a child may be the next to sign in on this device
+                            return self._own(200, ctype, data, {"Content-Security-Policy": PICTURE_RULES, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+                    found = None if file else earlier_one(name, id_)
+                    self._json(*((found, 200) if found else ({"error": "not found"}, 404)))
                 elif what == "picture":   # one that came with a message, or that an answer names
                     data, ctype = picture(d, q.get("path", [""])[0])
                     if not data:
@@ -5774,7 +6335,7 @@ class H(BaseHTTPRequestHandler):
                 elif what == "files":
                     self._json(files(d, q.get("path", [""])[0]))
                 elif what == "pages":
-                    self._json({"pages": pages(d)})
+                    self._json({"pages": pages_for(self.who, d)})
                 elif what == "skills":
                     self._json(skills_view(d))   # what it can do and knows: read from its files at this look
                 else:
@@ -5802,8 +6363,8 @@ class H(BaseHTTPRequestHandler):
             elif parts == ["api", "family", "wish"] and self.who:
                 answer_wish(given)
                 self._json({"ok": True})
-            elif len(parts) == 4 and parts[:2] == ["api", "family"] and parts[3] in ("change", "pin", "remove") and self.who:
-                {"change": change_person, "pin": lambda who, given: set_pin(who, given.get("pin")), "remove": lambda who, given: take_out(who)}[parts[3]](parts[2], given)
+            elif len(parts) == 4 and parts[:2] == ["api", "family"] and parts[3] in ("change", "pin", "remove", "more") and self.who:
+                {"change": change_person, "more": play_more, "pin": lambda who, given: set_pin(who, given.get("pin")), "remove": lambda who, given: take_out(who)}[parts[3]](parts[2], given)
                 more = self._signed(remember(self.who, self.device, persons()[self.who]["pin"])) if parts[2:] == [self.who, "pin"] else None   # its own new PIN: this device goes on
                 self._json({"ok": True, **family_view()}, 200, more)
             elif parts == ["api", "signin"] and persons():
@@ -5811,6 +6372,8 @@ class H(BaseHTTPRequestHandler):
             elif parts == ["api", "signout"] and persons():
                 sign_out(self.device)
                 self._json({"ok": True})
+            elif parts == ["api", "play"] and self.who:
+                self._json(play_on(self.who, self.device, given.get("page"), given.get("secs")))
             elif parts == ["api", "me"] and self.who:
                 set_own(self.who, given)
                 self._json({"ok": True})
@@ -5869,7 +6432,7 @@ class H(BaseHTTPRequestHandler):
                 _OC_MODELS["at"] = _CL_MODELS["at"] = 0.0  # another key, another account: ask for the lists again
                 self._json({"ok": True})
             elif parts == ["api", "update"]:
-                threading.Thread(target=run_update, daemon=True).start()
+                threading.Thread(target=run_update, args=(True,), daemon=True).start()
                 self._json({"ok": True})
             elif parts == ["api", "box", "look"]:
                 look_for_box()
@@ -5885,10 +6448,15 @@ class H(BaseHTTPRequestHandler):
             elif len(parts) == 3 and parts[:2] == ["api", "test"] and parts[2] in HARNESSES:
                 start_test(parts[2])
                 self._json({"ok": True})
+            elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "delete" and self.who and (p := persons()[self.who])["kind"] == "child" and not p["admin"]:
+                self._json({"error": "admin"}, 403)   # its conversations would go with the Mate, and the admin could not read them any more (anew)
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] in ("retire", "restore", "delete"):
                 self._json(*mate_away(parts[-1], unquote("/".join(parts[2:-1])), body))   # the Mate goes into the archive, comes back, or is deleted for good
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "anew":
                 self._json(*anew(unquote("/".join(parts[2:-1])), body, self.who))   # the window is emptied, and the Mate begins anew
+            elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "kind" and self.who:
+                set_kind(unquote("/".join(parts[2:-1])), given)   # what a page counts as: a game, learning or something else
+                self._json({"ok": True, "pages": pages_for(self.who, agent_dir(unquote("/".join(parts[2:-1]))))})
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "halt":
                 self._json(*halt(unquote("/".join(parts[2:-1]))))   # ends the run that is going; "stop" below is the pause
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"]:
@@ -5933,7 +6501,7 @@ class Page(ThreadingHTTPServer):
         that this end still sees the other one open: so the end in the list is this connection's, and not that of a later
         one with the same numbers."""
         try:
-            if not family():
+            if not family() and not apart():
                 return True
             with socket.socket() as probe:
                 try:
@@ -5977,6 +6545,7 @@ def main():
                 break
             time.sleep(0.1)
         settle()   # a step to a family that was cut off
+        part()
     except Exception:
         log_exc("family")
     try:

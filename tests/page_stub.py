@@ -1,7 +1,7 @@
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 """Make a copy of the page that runs on canned data instead of a box, for a look in a headless browser.
 
-python3 tests/page_stub.py server/static/index.html out.html Deutsch off [helpers] [--look=c] [--width=390] [--first] [--installing] [--overcap] [--freewait]
+python3 tests/page_stub.py server/static/index.html out.html Deutsch off [helpers] [--look=c] [--width=390] [--first] [--installing] [--overcap] [--freewait] [--open]
 
   language   Deutsch, Français, Italiano, English, Español, or any other name (the page then stays English)
   network    off, https, step (the one more link for https), busy (https being set up), plain (on, https off),
@@ -14,6 +14,7 @@ python3 tests/page_stub.py server/static/index.html out.html Deutsch off [helper
                 Screenshots do not need it: there --window-size is enough.
   --first       no language chosen yet: the page opens the language dialog, then offers the look once
   --installing  the AI programs are not installed yet
+  --open        a box that cannot keep its sign-ins and keys from the Mates: Settings and the help say so
   --overcap     today's costs through an API key have reached the daily limit: the Mate on a key is stopped by it
   --freewait    every free model pauses for the next 40 minutes: the Mates on the free model wait
   --family=admin|grown|child|door|new, --family-old   a family (ticket 29, part 3) with an exercise of its own: tests/page_family.py
@@ -324,6 +325,7 @@ box_skills = sorted((f.parent.name for f in (appdir / "template" / ".agents" / "
                     key=lambda n: (order.index(n) if n in order else len(order), n))
 assert len(box_skills) >= 9, "the skills of the box were not found in the template"
 state["skills"] = {"box": box_skills, "shared": ["_shared"], "stamp": "1"}
+state["apart"] = "closed" if "--open" in flags else ""   # one person: may the Mates' runs get at the sign-ins and keys (part in server/den.py)
 state["websearch"] = {"on": True, "problem": ""}   # on from the start (WEBSEARCH_DEFAULT in server/den.py)
 state["settings"]["opencode_websearch"] = True
 own = {"concierge": {"skills": [["spawn", "Set up a new Mate in this box from the template."],
@@ -986,7 +988,10 @@ RUN_JS = r"""
       ok($('#nav-top [aria-current="page"]').dataset.go === v && $('#nav-bottom [aria-current="page"]').dataset.go === v, "the navigation marks " + v);
       await wait(20); fits("view " + v);
     }
-    ok($$("#help .qa > div").length === 17, "the help has seventeen questions");
+    ok($$("#help .qa > div").length === 19, "the help has nineteen questions");
+    var plainOf = function (k) { var d = document.createElement("div"); d.innerHTML = t(k); return d.textContent; };
+    ok($("#apart").hidden === !B.state.apart && (!B.state.apart || $("#apart").textContent === plainOf("apart_p")), "Settings say when the Mates can read every sign-in and key, and else nothing of it");
+    ok($("#help").textContent.includes(plainOf(B.state.apart ? "apart_p" : "a37_keys")), "the help says what of the sign-ins and keys they get");
     // ticket 22: Mates work without end. The plain answer stands open; the part for the technically curious is
     // folded away under it, names the setting by the settings view's own words and gives no number.
     go("hilfe", null, true);
@@ -1656,13 +1661,15 @@ RUN_JS = r"""
         for (var ends = 0; ends < 12 && pressed(); ends++) rec().end();
         ok(!pressed() && __Rec.made.length - n0 <= 5 && note().textContent === t("mic_err_other"), "a browser that ends each stretch at once is not asked for ever");
         click(mic(), "the microphone"); rec().hear([["x", true]]); rec().end(); rec().fail("not-allowed");
-        ok(!pressed() && note().hidden, "a browser that wants a new tap before it listens on: the button is idle, and nothing speaks of a missing permission");
+        ok(!pressed() && note().textContent === t("mic_ended") && !note().classList.contains("bad"), "a browser that wants a new tap before it listens on: the button is idle, and the page says so without a word of a missing permission: " + note().textContent);
         $("#say").value = "Schon getippt.";
         [["not-allowed", "mic_err_denied"], ["service-not-allowed", "mic_err_denied"], ["audio-capture", "mic_err_nomic"], ["network", "mic_err_net"], ["bad-grammar", "mic_err_other"]].forEach(function (x) {
           click(mic(), "the microphone"); rec().fail(x[0]);
           ok(!pressed() && !note().hidden && note().textContent === t(x[1]) && note().classList.contains("bad") && t(x[1]).length > 20 && t(x[1]).indexOf("mic_") < 0, "an error of the recognition (" + x[0] + ") is said in one sentence under the field: " + note().textContent); });
         click(mic(), "the microphone"); rec().fail("aborted");
-        ok(!pressed() && note().hidden, "a recognition that was stopped is no error");
+        ok(!pressed() && note().textContent === t("mic_ended") && !note().classList.contains("bad"), "a recognition that ends by itself says so, and it is no error");
+        click(mic(), "the microphone"); rec().stop = function () { this.fail("aborted"); }; click(mic(), "the microphone, again");
+        ok(!pressed() && note().hidden, "one that the person ended says nothing");
         __Rec.broken = true; click(mic(), "the microphone"); __Rec.broken = false;
         ok(!pressed() && note().textContent === t("mic_err_other") && $("#say").value.indexOf("Schon getippt.") === 0, "a recognition that cannot start says so, and no error takes anything out of the field");
         click(mic(), "the microphone"); var live = rec(); live.hear([["schick es", false]]);
@@ -1673,6 +1680,40 @@ RUN_JS = r"""
         live.hear([["zu spät", true]]);
         ok($("#say").value === "", "nothing is written into the field after the message has gone");
         ok(!__calls.slice(calls0).some(function (c) { return /mic|speech|audio|voice|listen/i.test(c.split(" ")[1]); }), "the box gets no request for any of it");
+        // 9b. the same on an iPhone and an iPad (ticket 39): it stays open, and says when it ends or hears nothing
+        var asA = function (ua, touch) { Object.defineProperty(navigator, "userAgent", {value: ua, configurable: true}); Object.defineProperty(navigator, "maxTouchPoints", {value: touch, configurable: true}); };
+        var OS = {iphone: ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1", 5], ipad: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15", 5],
+          chromeios: ["Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/146.0.0.0 Mobile/15E148 Safari/604.1", 5], mac: ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15", 0], android: ["Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36", 5]};
+        var modes = Object.keys(OS).map(function (k) { asA(OS[k][0], OS[k][1]); return k + " " + micApple() + " " + micLasting(); }).join(", ");
+        ok(modes === "iphone true true, ipad true true, chromeios true true, mac false true, android false false", "which device is Apple's with a screen to touch, also an iPad that says it is a Mac, and where the microphone stays open: " + modes);
+        asA(OS.iphone[0], OS.iphone[1]); $("#say").value = "";
+        click(mic(), "the microphone on an iPhone"); var ph = rec(), nPh = __Rec.made.length; ok(ph.continuous === true && pressed(), "on an iPhone it opens to stay open");
+        ph.hear([["Was wächst", true], ["im Januar?", true], ["Und im", false]]); ok($("#say").value === "Was wächst im Januar? Und im", "a second sentence follows the first with a space between them, and nothing begins anew: " + $("#say").value); ok(__Rec.made.length === nPh, "in the same stretch");
+        MIC.began -= 30000; ph.fail("aborted"); ok(pressed() && __Rec.made.length === nPh + 1 && rec().continuous === true && !note().classList.contains("bad"), "Apple's word for a pause ends nothing: it listens on");
+        MIC.open -= MIC_DEAF + 1000; micLook(MIC); ok(pressed() && note().textContent === t("mic_deaf") && note().classList.contains("bad"), "open and nothing heard for a while: it says so and what helps: " + note().textContent); fits("the chat when nothing is heard");
+        rec().hear([["Februar?", false]]); ok(note().textContent === t("mic_on") + " " + t("mic_hint_on") && !note().classList.contains("bad") && $("#say").value === "Was wächst im Januar? Und im Februar?", "the first word takes that back");
+        MIC.last = Date.now() - MIC_QUIET - 1000; await wait(1100); ok(!pressed() && note().textContent === t("mic_err_nospeech"), "after two minutes of silence it is off, though the browser never ended it");
+        $("#say").value = ""; click(mic(), "the microphone"); MIC.open -= MIC_DEAF + 1000; micLook(MIC); click(mic(), "the microphone, again"); await wait(20); ok(!pressed() && note().textContent === t("mic_deaf"), "whoever ends one that heard nothing still reads what helps");
+        click(mic(), "the microphone"); nPh = __Rec.made.length; rec().fail("aborted"); ok(pressed() && __Rec.made.length === nPh + 1 && rec().continuous === false, "one that ends at once: a sentence per stretch, as it was before");
+        rec().hear([["Ein Satz.", true]]); rec().end(); ok(pressed() && rec().continuous === false && $("#say").value === "Ein Satz.", "and it listens on so"); for (ends = 0; ends < 12 && pressed(); ends++) rec().fail("aborted"); ok(!pressed() && ends <= 6 && note().textContent === t("mic_err_other"), "but not for ever: " + ends);
+        $("#say").value = ""; click(mic(), "the microphone"); ok(rec().continuous === true, "the next tap tries the lasting one again"); rec().fail("not-allowed"); ok(!pressed() && note().textContent === t("mic_err_denied"), "one that is not allowed is not asked twice");
+        click(mic(), "the microphone"); rec().hear([["x", true]]); Object.defineProperty(document, "hidden", {value: true, configurable: true}); rec().end(); delete document.hidden; ok(!pressed() && note().textContent === t("mic_ended"), "ended while the page was out of sight: it says so to whoever comes back");
+        $("#say").value = ""; click(mic(), "the microphone on an iPhone"); ph = rec(); nPh = __Rec.made.length; sentSoFar = posts(); ph.hear([["Was wächst im Januar", false]]); $("#composer").requestSubmit(); $("#composer").requestSubmit(); await wait(MIC_SETTLE + 400);
+        ok(posts() === sentSoFar + 1 && $("#say").value === "" && pressed() && ph.on && __Rec.made.length === nPh, "Send sends once and leaves the microphone open there: an iPhone hears nothing when it is opened again");
+        ph.hear([["Was wächst im Januar", false]]); ok($("#say").value === "", "what was sent does not come back"); ph.hear([["Was wächst im Januar und was im März", false]]); ok($("#say").value === "und was im März", "a sentence the browser still holds open goes on from its next word: " + $("#say").value);
+        ph.hear([["Was wächst im Januar und was im März", true], ["Danke", false]]); ok($("#say").value === "und was im März Danke", "and the next one follows: " + $("#say").value); fits("the chat with the microphone open after Send"); click(mic(), "the microphone, again"); await wait(20); ok(!pressed() && !ph.on, "a tap ends it");
+        S.settings.aloud = true; $("#say").value = ""; click(mic(), "the microphone on an iPhone"); ok(note().textContent.indexOf(t("mic_hint")) > 0, "where answers are read aloud it says that Send ends it"); ph = rec(); ph.hear([["Lies vor", true]]); sentSoFar = posts(); $("#composer").requestSubmit(); await wait(160); ok(!pressed() && !ph.on && posts() === sentSoFar + 1, "and Send does: it would hear the answer"); S.settings.aloud = false; aloudStop();
+        var spoken = window.speechSynthesis, still0 = 0; try { Object.defineProperty(window, "speechSynthesis", {value: {speaking: true, pending: false, cancel: function () { still0++; this.speaking = false; }, speak: function () {}, getVoices: function () { return []; }}, configurable: true}); } catch (e) {}
+        nPh = __Rec.made.length; click(mic(), "the microphone while the page reads aloud"); ok(still0 === 1 && pressed() && __Rec.made.length === nPh, "the reading stops first, and the microphone opens a moment later"); await wait(MIC_BREATH + 60); ok(__Rec.made.length === nPh + 1 && rec().on, "then it does"); click(mic(), "the microphone, again"); await wait(20); ok(!pressed(), "and ends as ever");
+        window.speechSynthesis.speaking = true; nPh = __Rec.made.length; click(mic(), "the microphone while the page reads aloud"); click(mic(), "and at once again"); await wait(MIC_BREATH + 60); ok(!pressed() && __Rec.made.length === nPh, "two quick taps open nothing");
+        var saidIt = 0; window.speechSynthesis.speaking = false; window.speechSynthesis.speak = function () { saidIt++; }; nPh = __Rec.made.length; click(mic(), "the microphone, opened before"); ok(__Rec.made.length === nPh + 1 && rec().on && !saidIt && note().textContent.indexOf(t("mic_on")) === 0, "opened a second time it opens at once, and the page says nothing aloud");
+        ph = rec(); $("#say").value = ""; MIC.open -= MIC_DEAF + 1000; micLook(MIC); nPh = __Rec.made.length; $("#say").dispatchEvent(new FocusEvent("focusin", {bubbles: true})); await wait(20); ok(!pressed() && !ph.on && __Rec.made.length === nPh && note().textContent === t("mic_deaf"), "it hears nothing and the person goes into the field: it lets go of the sound at once, for the keyboard's microphone, and the sentence stays");
+        ph.hear([["Nachzügler", true]]); ok($("#say").value === "", "and writes nothing beside the keyboard any more"); $("#say").value = "Mit der Tastatur"; $("#say").dispatchEvent(new Event("input", {bubbles: true})); sentSoFar = posts(); $("#composer").requestSubmit(); await wait(60); ok(posts() === sentSoFar + 1 && note().hidden, "with Send the sentence goes");
+        click(mic(), "the microphone"); ph = rec(); MIC.open -= MIC_DEAF + 1000; micLook(MIC); $("#say").value = "Diktiert"; $("#say").dispatchEvent(new Event("input", {bubbles: true})); await wait(20); ok(!pressed() && !ph.on && $("#say").value === "Diktiert", "the same where the field was open already and words come from the keyboard");
+        $("#say").value = ""; click(mic(), "the microphone"); ph = rec(); ph.hear([["Hallo", false]]); $("#say").dispatchEvent(new FocusEvent("focusin", {bubbles: true})); await wait(20); ok(pressed() && ph.on, "one that hears goes on when the person taps into the field"); click(mic(), "the microphone, again"); await wait(20);
+        Object.defineProperty(window, "speechSynthesis", {value: spoken, configurable: true});
+        asA(OS.android[0], OS.android[1]); $("#say").value = ""; click(mic(), "the microphone on Android"); ok(rec().continuous === false, "on Android a sentence per stretch, as before"); MIC.open -= MIC_DEAF + 1000; micLook(MIC); ok(!note().classList.contains("bad"), "and nothing new is said there"); rec().fail("aborted"); ok(!pressed(), "its own stop is no pause");
+        delete navigator.userAgent; delete navigator.maxTouchPoints; $("#say").value = "";
         var hears = window.SpeechRecognition, older = window.webkitSpeechRecognition;   // the browser the exercise runs in has the older name itself
         window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined;
         frameKey = ""; renderHelper(true); await wait(30);
@@ -1962,6 +2003,13 @@ RUN_JS = r"""
     go("einstellungen", null, false); fits("the settings with a failed update");
     B.state.update.failed = null; await refresh();
     ok($("#upd-fail").hidden && $("#upd-fail").textContent === "", "and no longer once an update went well");
+    B.state.update.held = {claude: {version: "2.1.999", at: "2026-12-24T07:10:00+00:00", why: "the first run did not end as the box reads it"}}; await refresh();
+    ok(!$("#upd-held").hidden && $("#upd-held").textContent === t("upd_held", {name: "Claude Code", new: "2.1.999", v: "2.1.119"}) && $("#upd-fail").hidden,
+       "a newer version that failed its trial is named, with the one the Mates stay with: " + $("#upd-held").textContent);
+    go("einstellungen", null, false); fits("the settings with a held version");
+    B.state.update.held = {}; B.state.update.looking = true; await refresh();
+    ok($("#upd-held").hidden && $("#upd").disabled && $("#upd-note").textContent === t("upd_running"), "and no longer when none is held; while newer versions are looked for the button waits");
+    B.state.update.looking = false; await refresh();
     // language: through the dialog to another one and back; an open sign-in stays open
     if (S.harnesses.vibe.installed) { await startLogin("vibe"); ok(!!$("#h-vibe .lpanel"), "a sign-in is open before the language changes"); }
     click($('#v-einstellungen [data-act="lang"]'), "change language");

@@ -165,7 +165,8 @@ used under its maker's terms. Each brings parts of others in turn, under their o
 | Vibe (Mistral AI) | `https://mistral.ai/vibe/install.sh` | Apache-2.0. "Copyright 2025 Mistral AI" | https://github.com/mistralai/mistral-vibe/blob/main/LICENSE; `mistral-vibe` on pypi.org names Apache-2.0 too |
 | uv (Astral), with a Python and the Python packages of Vibe | Vibe's installer fetches uv where it is missing, and uv fetches the rest | uv: MIT ("Copyright (c) 2025-2026 Astral Software Inc.", "Copyright (c) 2026 OpenAI") or Apache-2.0 | https://github.com/astral-sh/uv, the files `LICENSE-MIT` and `LICENSE-APACHE` |
 
-Once a day the box asks each program to update itself, from the same makers.
+The box takes the versions named in `image/programs.txt`. Once a day it asks each maker for the newest version
+(`downloads.claude.ai`, `opencode.ai`, `pypi.org`) and fetches it with the same installer.
 
 ## 3. Asked by the box while it runs
 

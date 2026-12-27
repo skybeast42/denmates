@@ -1,6 +1,6 @@
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 # For Docker on a Mac only: install-macos.command lays it beside compose.yml as compose.override.yml, which Docker reads
-# with it. Used in a family only: there each person's Mates see nothing but their own folder. On Linux and Windows the
+# with it. A family's Mates see nothing but their own folder, those of one person write in no other. On Linux and Windows the
 # kernel does that by itself (Landlock). Docker's kernel on a Mac cannot, so the one part of the box that stays root
 # (server/keeper.py) gives each run a view of its own on the folder, and for that it needs the right to mount.
 services:

@@ -1,6 +1,6 @@
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 # Denmates, the box: one container in which the Mates live. Slim: no desktop. The three agent programs are
-# not in the image: the box fetches them from their makers at its first start (image/install-harnesses.sh).
+# not in the image: the box fetches them from their makers at its first start (server/programs.py).
 #
 # The image is built once per version by build-image.sh and shipped; compose.dev.yml builds it from this folder
 # for work on the box. Every part is pinned, so that a version is built from the same parts each time.

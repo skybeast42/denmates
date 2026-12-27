@@ -245,6 +245,22 @@ button.hask:hover{border-color:var(--st-need)}
 .dlg-box .pick input{width:24px;height:24px;margin:0;accent-color:var(--primary)}
 .dlg-box .pick small{grid-column:2;font-size:14px;color:var(--ink-2)}
 .chat-head .portrait{width:36px;height:36px}
+/* what stood here before: one line for the admin above a child's conversation, and one of them opened */
+.oldtalks{flex:none;padding:0 14px;border-bottom:1px solid var(--line);font-size:15px;color:var(--ink-2)} .oldtalks[hidden]{display:none}
+.oldtalks summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 6px;border-radius:8px;cursor:pointer;list-style:none;font-weight:700}
+.oldtalks summary::-webkit-details-marker{display:none}
+.oldtalks summary::before{content:"";flex:none;border:solid transparent;border-width:5px 0 5px 8px;border-left-color:currentColor}
+.oldtalks [open]>summary::before{transform:rotate(90deg)}
+.oldtalks summary:hover,.oldtalks [open]>summary{color:var(--ink)}
+.oldin{max-height:min(230px,34vh);overflow-y:auto;padding:0 6px 10px}
+.oldin ul{list-style:none;margin:6px 0 0;padding:0}
+.oldin li+li{border-top:1px solid var(--line)}
+.oldin button{display:block;width:100%;min-height:44px;padding:8px 0;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.oldin button:hover{color:var(--primary)}
+.dlg-box.old{max-width:720px;display:flex;flex-direction:column;overflow:hidden}
+.dlg-box.old .msgs{margin:12px -22px 0;padding:18px 22px;border-block:1px solid var(--line)}
+.dlg-box.old .row{flex:none;margin-top:14px}
+.pics .lost{align-self:center;padding:10px 12px;border:1.5px dashed var(--line-2);border-radius:12px;font-size:14.5px;color:var(--ink-2)}
 .msgs{flex:1;min-height:0;padding:20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;overscroll-behavior:contain;position:relative}
 .msgs>*{flex:none}
 .msgs .empty{margin:auto;color:var(--ink-2)}
@@ -1163,6 +1179,22 @@ html[data-theme="dark"] .wc,html[data-theme="dark"] .kin{--who-t:color-mix(in sr
 .atdoor #who{display:block;flex:1}
 .atdoor .top,.atdoor main,.atdoor .bottombar,.atdoor .skip,.atdoor #foot-lang{display:none!important}
 .atdoor body{padding-bottom:0!important}
+/* a game that a Mate made, inside the box's page: a narrow bar with the time, the game below it (ticket 45) */
+.atplay body{overflow:hidden}
+.atplay .top,.atplay main,.atplay .bottombar,.atplay .band,.atplay .skip,.atplay #foot-lang{display:none!important}
+#play{position:fixed;inset:0;height:100vh;height:100dvh;z-index:40;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+#play[hidden],.atdoor #play{display:none}
+.pl-bar{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));background:var(--surface);border-bottom:1px solid var(--line)}
+.pl-bar h1{flex:1;min-width:0;margin:0;font-size:17px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-time{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl-time.low{color:var(--st-problem)}
+.pl-stage{flex:1;min-height:0;display:flex}
+.pl-stage iframe{flex:1;width:100%;border:0;background:#fff}
+.pl-end{margin:auto;width:min(560px,100%);padding:24px 20px;overflow:auto;max-height:100%}
+.pl-end h2:focus{outline:none}
+.pl-end textarea{width:100%;margin-top:12px}
+.pages-as{display:flex;align-items:center;gap:10px;padding:0 0 10px 32px;font-size:14px;color:var(--ink-2)}
+.pages-as select{min-height:44px;flex:1;min-width:0}
 .whobox{max-width:900px;margin:0 auto;padding:34px 16px 40px;text-align:center}
 .who-logo{display:inline-flex;align-items:center;gap:9px;font-family:var(--font-display);font-size:20px;color:var(--ink-2);margin-bottom:18px}
 .who-logo svg{width:28px;height:28px;color:var(--primary)}
@@ -1524,6 +1556,7 @@ html[data-look="c"].fam .scene-wide.row{--u:calc(100cqw / var(--w,1100))}
 </header>
 
 <div id="who" hidden></div>
+<section id="play" hidden></section>
 <main id="content">
   <p class="wrap" id="fam-reads" hidden></p>
   <!-- ================= Start ================= -->
@@ -1580,6 +1613,7 @@ html[data-look="c"].fam .scene-wide.row{--u:calc(100cqw / var(--w,1100))}
         <div class="card panel">
           <h2 data-t="h_services"></h2>
           <p data-t="svc_p"></p>
+          <p class="notice" id="apart" hidden style="margin:14px 0 0"></p>
           <p class="notice" id="install" hidden style="margin:14px 0 0"></p>
           <ul class="svc" id="harnesses"></ul>
         </div>
@@ -1617,6 +1651,7 @@ html[data-look="c"].fam .scene-wide.row{--u:calc(100cqw / var(--w,1100))}
           <p data-t="upd_note"></p>
           <table class="vers"><tbody id="versions"></tbody></table>
           <p class="notice" id="upd-fail" hidden style="margin:14px 0 0"></p>
+          <p class="notice" id="upd-held" hidden style="margin:14px 0 0"></p>
           <div class="upd"><small id="upd-note"></small><button class="btn primary" type="button" id="upd" data-act="update" data-t="upd_now"></button></div>
         </div>
       </div>
@@ -1857,8 +1892,9 @@ en: {
 "refresh_h": "Starting fresh",
 "refresh_note": "A {Mate} remembers the conversation. When it gets this long, the {Mate} starts fresh from its notes. What it has noted stays. A smaller number costs less. Tokens measure how long a text is.",
 "refresh_out": "After {n} thousand tokens", "refresh_early": "sooner", "refresh_late": "later",
-"upd_h": "Updates", "upd_note": "The box updates the AI programs once a day.", "upd_last": "Last update: {d}", "upd_running": "Updating ...", "upd_now": "Update now",
+"upd_h": "Updates", "upd_note": "The box updates the AI programs once a day. It tries each new version first.", "upd_last": "Last update: {d}", "upd_running": "Updating ...", "upd_now": "Update now",
 "upd_failed": "The update on {d} did not work. The box tries again in about an hour. Your {Mates} go on with the programs as they are.", "upd_failed_p": "Not updated: {names}.",
+"upd_held": "{name} {new} did not pass the box's trial. Your {Mates} stay with version {v}. The box tries the next one by itself.",
 "q1": "What is {Denmates}?", "a1": "A box on your computer. Your {Mates} live in it. Each {Mate} has one job.",
 "q2": "How do I use it?", "a2": "Write to a {Mate}. It works on it and answers here. You can do something else in the meantime. Tell it, too, what it should help you with in the long run. You can ask it any time what it has in mind.",
 "q3": "How do I get a new {Mate}?", "a3": "Ask the concierge. For example: “I need someone for the garden.”",
@@ -1916,6 +1952,9 @@ en: {
 "mic_err_net": "The browser cannot reach its speech service. Check the internet connection.",
 "mic_err_nospeech": "Nothing was heard. Tap the microphone and speak.",
 "mic_err_other": "Listening did not work. Try again, or type your message.",
+"mic_ended": "Listening has stopped. Tap the microphone to go on.",
+"mic_deaf": "Nothing can be heard. Are you speaking? Then tap the field and use the microphone on your keyboard.",
+"mic_hint_on": "Pauses are fine. After Send it goes on listening. Done? Tap again.",
 "q9": "Can I speak in place of typing?",
 "a9": "Yes, in Chrome, Edge and Safari. Tap the microphone beside Send and speak. Your words appear in the field: read them, then press Send. It works on this computer, and on your other devices under the https address of your Tailscale network. Your browser sends the sound to its maker, who turns it into text: Google for Chrome, Apple for Safari. The box neither records nor keeps it.",
 "q10": "How long can a {Mate} work?",
@@ -1976,6 +2015,9 @@ en: {
 "nt_btn": "New conversation", "nt_h": "New conversation with {name}?", "nt_go": "Start anew", "nt_doing": "One moment ...", "nt_err": "That did not work. Try once more.",
 "nt_p": "All messages in this conversation will be deleted. This cannot be undone.", "nt_kept": "What {name} has made stays as it is now.", "nt_run": "{name} is working right now. That will be stopped.",
 "nt_notes": "Delete its notes too", "nt_notes_p": "What all {Mates} know stays.",
+"nt_p_kid": "Everything here will be gone, and you cannot bring it back. {boss} can still read it for {n} days.",
+"old_1": "One earlier conversation", "old_n": "{n} earlier conversations", "old_p": "{who} started anew. You can read what stood here before for {n} days.", "old_msg_1": "1 message", "old_msg_n": "{n} messages",
+"old_h": "Earlier conversation with {name}", "old_open": "No answer.", "old_pic": "This picture was not kept.", "old_gone": "The earlier conversations go too.",
 "pic_add": "Send a picture", "pic_n": "Picture {n}", "pic_off": "Leave out picture {n}", "pic_open": "Show it large", "pic_save": "Save", "pic_many": "Four pictures at most.",
 "pic_kind": "The browser cannot read this picture.", "pic_err": "The picture did not get through. Try again.",
 "pic_blind": "The model of {name} cannot see pictures. You choose another one on its card.",
@@ -2229,7 +2271,7 @@ en: {
 "fm_add": "Add somebody",
 "fm_add_p": "Name, PIN, done",
 "fm_add_go": "Add",
-"fm_add_child": "A child begins with a narrow frame: nothing looked up on the internet, only its own part of the home, short answers, 40 messages a day. You change that right after. What it writes goes to the service behind the model. Some learn from it; it says so beside the model.",
+"fm_add_child": "A child begins with a narrow frame: nothing looked up on the internet, only its own part of the home, short answers, 40 messages a day, 30 minutes for games. You change that right after. What it writes goes to the service behind the model. Some learn from it; it says so beside the model.",
 "fm_add_adult": "A grown-up begins with a wide frame: looking things up on the internet, everything in sight, no limit a day. You change that right after.",
 "fm_done": "{name} lives here now.",
 "fm_done_p": "{name} opens the same address on a device of their own, taps the door and enters the PIN. How other devices get here is under",
@@ -2273,6 +2315,44 @@ en: {
 "fm_more": "More",
 "fm_short": "Short, simple answers",
 "fm_short_p": "Three short sentences at most, and one question at a time. {name} gets more by asking.",
+"fm_play": "Playing time",
+"fm_play_day": "{n} minutes a day",
+"fm_play_day_0": "no limit a day",
+"fm_play_each": "{n} minutes for each game",
+"fm_play_each_1": "1 minute for each game",
+"fm_play_each_0": "no limit for each game",
+"fm_play_p": "This counts for games that {Mates} have made. Learning does not count. A better version of a game has fresh minutes.",
+"fm_played": "Today: {p} of games, {l} of learning.",
+"fm_played_week": "In the last 7 days: {p} of games, {l} of learning.",
+"fm_play_given": "Added for today: {n} minutes.",
+"fm_play_more": "10 more minutes today",
+"pl_view": "Game",
+"pl_left": "{t} left",
+"pl_back": "Back",
+"pl_over_game": "Time is up for this game.",
+"pl_over_game_p": "What should your game do next? A better version has fresh minutes.",
+"pl_over_day": "That was your playing time for today.",
+"pl_over_day_p": "You can go on building. What should your game be able to do tomorrow?",
+"pl_over_other": "You can play it again tomorrow.",
+"pl_ph": "My game should also …",
+"pl_send": "Tell {name}",
+"pl_msg": "About my game “{title}” (work/{file}): ",
+"pl_err": "That did not go through. Try again.",
+"pl_again": "There are more minutes: play on",
+"pl_gone": "This game is not here any more.",
+"pl_badge": "Game, {n} min left",
+"pl_badge_0": "Game, time is up",
+"pl_as": "Counts as",
+"pl_k_game": "Game",
+"pl_k_learn": "Learning",
+"pl_k_other": "Something else",
+"pl_as_p": "Only games use up playing time. If something is marked wrong, change it here.",
+"q37": "Is it safe?",
+"a37": "Your {Mates} work in a box of their own, and of your computer they get one folder. In there they work without asking before each step. {keys} What they read can mislead them, a web page for example. So look at what matters before you act on it. {Denmates} is meant for your own computer, and everyone signs in with their own account. It comes as it is, without warranty.",
+"a37_keys": "Each one gets only the sign-in or the key it runs on.",
+"apart_p": "On this computer the box cannot keep its sign-ins and keys from your {Mates}: each of them can read all of them.",
+"q36": "How long can my child play?",
+"a36": "You set it under Family: so many minutes a day, and so many for each game. A child begins with 30 and 3. When a game's time is up, it closes, and the page asks what the next version should do. A better version has fresh minutes, until the day is used up. The {Mate} marks what it makes as a game or as learning, and learning has no limit. You can change the mark beside the page in the {Mate}'s view. Under Family you also see how long your child played and learned, today and in the last seven days. Games on other websites are not counted.",
 "fm_aloud": "Read answers aloud",
 "fm_aloud_p": "{name} hears each new answer. The loudspeaker in the chat turns the sound off and on.",
 "al_p": "The page reads each new answer of a {Mate} to you. The loudspeaker in the chat turns the sound off and on.",
@@ -2370,8 +2450,8 @@ en: {
 "fm_help_a_d": "Everybody has an entrance with their name. Behind it live their own {Mates}. Those of the others are closed doors: one sees the name, the animal and whether there is work going on, never on what.",
 "fm_help_a_c": "Everybody has rooms in their own colour. In them live their own {Mates}. Those of the others are closed doors: one sees the name, the figure and whether there is work going on, never on what.",
 "fm_help_b_h": "Who reads along",
-"fm_help_b": "{boss} can read all conversations and change the notes. It says so on every page, so that nobody forgets. Only {boss} can delete a child's conversation.",
-"fm_help_b_a": "You can read all conversations and change the notes. Every page of the others says that you can read along, so that nobody forgets. Only you can delete a child's conversation.",
+"fm_help_b": "{boss} can read all conversations and change the notes. It says so on every page, so that nobody forgets. When a child starts a new one, {boss} can still read the old one for {n} days.",
+"fm_help_b_a": "You can read all conversations and change the notes. Every page of the others says that you can read along, so that nobody forgets. When a child starts a new one, you can still read the old one for {n} days.",
 "fm_help_c_h": "Who talks to whom",
 "fm_help_c": "Two {Mates} write to each other when both doors are open for it. How far a door opens you set on the card of your {Mate}, under “Who it talks to”.",
 "fm_help_d_h": "What belongs to everybody",
@@ -2483,8 +2563,9 @@ de: {
 "refresh_h": "Frisch beginnen",
 "refresh_note": "Ein {Mate} merkt sich das Gespräch. Wird es so lang, beginnt er frisch aus seinen Notizen. Was er notiert hat, bleibt. Eine kleinere Zahl kostet weniger. Tokens messen, wie lang ein Text ist.",
 "refresh_out": "Ab {n} Tausend Tokens", "refresh_early": "früher", "refresh_late": "später",
-"upd_h": "Aktualisierungen", "upd_note": "Die Box aktualisiert die KI-Programme einmal am Tag.", "upd_last": "Letztes Update: {d}", "upd_running": "Wird aktualisiert ...", "upd_now": "Jetzt aktualisieren",
+"upd_h": "Aktualisierungen", "upd_note": "Die Box aktualisiert die KI-Programme einmal am Tag. Jede neue Version probiert sie vorher aus.", "upd_last": "Letztes Update: {d}", "upd_running": "Wird aktualisiert ...", "upd_now": "Jetzt aktualisieren",
 "upd_failed": "Das Update vom {d} hat nicht geklappt. Die Box versucht es in etwa einer Stunde noch einmal. Deine {Mates} arbeiten mit den Programmen weiter, wie sie sind.", "upd_failed_p": "Nicht aktualisiert: {names}.",
+"upd_held": "{name} {new} hat den Probelauf der Box nicht bestanden. Deine {Mates} bleiben bei Version {v}. Die nächste probiert die Box von selbst.",
 "q1": "Was ist {Denmates}?", "a1": "Eine Box auf deinem Computer. Darin wohnen deine {Mates}. Jeder {Mate} hat eine Aufgabe.",
 "q2": "Wie benutze ich es?", "a2": "Schreib einem {Mate}. Er arbeitet daran und antwortet hier. Du kannst inzwischen etwas anderes tun. Sag ihm auch, wobei er dir auf Dauer helfen soll. Du kannst ihn jederzeit fragen, was er sich vorgenommen hat.",
 "q3": "Wie bekomme ich einen neuen {Mate}?", "a3": "Frag den Concierge. Zum Beispiel: „Ich brauche jemanden für den Garten.“",
@@ -2545,6 +2626,9 @@ de: {
 "mic_err_net": "Der Browser erreicht seinen Sprachdienst nicht. Prüfe die Internetverbindung.",
 "mic_err_nospeech": "Es war nichts zu hören. Tippe auf das Mikrofon und sprich.",
 "mic_err_other": "Das Zuhören hat nicht geklappt. Versuch es noch einmal oder tippe deine Nachricht.",
+"mic_ended": "Das Zuhören hat aufgehört. Tippe auf das Mikrofon, um weiterzusprechen.",
+"mic_deaf": "Es ist nichts zu hören. Sprichst du gerade? Dann tippe ins Feld und nimm das Mikrofon deiner Tastatur.",
+"mic_hint_on": "Mach ruhig Pausen. Nach dem Senden hört es weiter zu. Fertig? Tippe noch einmal.",
 "q9": "Kann ich sprechen statt tippen?",
 "a9": "Ja, in Chrome, Edge und Safari. Tippe auf das Mikrofon neben Senden und sprich. Deine Worte erscheinen im Feld: Lies sie, dann drücke Senden. Es geht auf diesem Computer und auf deinen anderen Geräten unter der https-Adresse deines Tailscale-Netzwerks. Dein Browser schickt den Ton an seinen Hersteller, der daraus Text macht: Google bei Chrome, Apple bei Safari. Die Box nimmt ihn nicht auf und speichert ihn nicht.",
 "q10": "Wie lange kann ein {Mate} arbeiten?",
@@ -2605,6 +2689,9 @@ de: {
 "nt_btn": "Neues Gespräch", "nt_h": "Neues Gespräch mit {name}?", "nt_go": "Neu anfangen", "nt_doing": "Einen Moment ...", "nt_err": "Das hat nicht geklappt. Versuch es noch einmal.",
 "nt_p": "Alle Nachrichten in diesem Gespräch werden gelöscht. Das lässt sich nicht rückgängig machen.", "nt_kept": "Was {name} gemacht hat, bleibt, wie es jetzt ist.", "nt_run": "{name} arbeitet gerade. Das wird gestoppt.",
 "nt_notes": "Auch seine Notizen löschen", "nt_notes_p": "Was alle {Mates} wissen, bleibt.",
+"nt_p_kid": "Hier ist dann alles weg, und du kannst es nicht zurückholen. {boss} kann es noch {n} Tage lesen.",
+"old_1": "Ein früheres Gespräch", "old_n": "{n} frühere Gespräche", "old_p": "{who} hat neu angefangen. Was vorher hier stand, kannst du {n} Tage lang lesen.", "old_msg_1": "1 Nachricht", "old_msg_n": "{n} Nachrichten",
+"old_h": "Früheres Gespräch mit {name}", "old_open": "Keine Antwort.", "old_pic": "Dieses Bild wurde nicht aufgehoben.", "old_gone": "Auch die früheren Gespräche verschwinden.",
 "pic_add": "Bild mitschicken", "pic_n": "Bild {n}", "pic_off": "Bild {n} weglassen", "pic_open": "Groß zeigen", "pic_save": "Speichern", "pic_many": "Höchstens vier Bilder auf einmal.",
 "pic_kind": "Dieses Bild kann der Browser nicht lesen.", "pic_err": "Das Bild ging nicht durch. Versuch es noch einmal.",
 "pic_blind": "Das Modell von {name} sieht keine Bilder. Ein anderes wählst du auf seiner Karte.",
@@ -2862,7 +2949,7 @@ de: {
 "fm_add": "Jemanden dazuholen",
 "fm_add_p": "Name, PIN, fertig",
 "fm_add_go": "Dazuholen",
-"fm_add_child": "Ein Kind beginnt mit engem Rahmen: ohne Suche im Internet, nur der eigene Bereich, kurze Antworten, 40 Nachrichten am Tag. Du änderst das gleich danach. Was es schreibt, geht an den Dienst hinter dem Modell. Manche lernen daraus; das steht beim Modell.",
+"fm_add_child": "Ein Kind beginnt mit engem Rahmen: ohne Suche im Internet, nur der eigene Bereich, kurze Antworten, 40 Nachrichten am Tag, 30 Minuten zum Spielen. Du änderst das gleich danach. Was es schreibt, geht an den Dienst hinter dem Modell. Manche lernen daraus; das steht beim Modell.",
 "fm_add_adult": "Ein Erwachsener beginnt mit weitem Rahmen: mit Suche im Internet, alles sichtbar, ohne Grenze am Tag. Du änderst das gleich danach.",
 "fm_done": "{name} wohnt jetzt hier.",
 "fm_done_p": "{name} öffnet dieselbe Adresse auf dem eigenen Gerät, tippt auf die Tür und gibt die PIN ein. Wie andere Geräte hierher kommen, steht unter",
@@ -2906,6 +2993,44 @@ de: {
 "fm_more": "Mehr",
 "fm_short": "Kurze, einfache Antworten",
 "fm_short_p": "Höchstens drei kurze Sätze und eine Frage auf einmal. Fragt {name} nach, kommt mehr.",
+"fm_play": "Spielzeit",
+"fm_play_day": "{n} Minuten am Tag",
+"fm_play_day_0": "am Tag ohne Grenze",
+"fm_play_each": "{n} Minuten je Spiel",
+"fm_play_each_1": "1 Minute je Spiel",
+"fm_play_each_0": "je Spiel ohne Grenze",
+"fm_play_p": "Das gilt für Spiele, die {Mates} gemacht haben. Lernen zählt nicht. Ein verbessertes Spiel hat frische Minuten.",
+"fm_played": "Heute gespielt: {p}, gelernt: {l}.",
+"fm_played_week": "In den letzten 7 Tagen gespielt: {p}, gelernt: {l}.",
+"fm_play_given": "Heute dazu: {n} Minuten.",
+"fm_play_more": "Heute 10 Minuten mehr",
+"pl_view": "Spiel",
+"pl_left": "noch {t}",
+"pl_back": "Zurück",
+"pl_over_game": "Die Zeit für dieses Spiel ist um.",
+"pl_over_game_p": "Was soll dein Spiel noch können? Ein besseres Spiel hat frische Minuten.",
+"pl_over_day": "Das war deine Spielzeit für heute.",
+"pl_over_day_p": "Bauen kannst du weiter. Was soll dein Spiel morgen können?",
+"pl_over_other": "Morgen kannst du wieder spielen.",
+"pl_ph": "Mein Spiel soll noch …",
+"pl_send": "{name} sagen",
+"pl_msg": "Zu meinem Spiel „{title}“ (work/{file}): ",
+"pl_err": "Das hat nicht geklappt. Versuch es noch einmal.",
+"pl_again": "Es gibt neue Minuten: weiterspielen",
+"pl_gone": "Dieses Spiel ist nicht mehr da.",
+"pl_badge": "Spiel, noch {n} Min.",
+"pl_badge_0": "Spiel, Zeit um",
+"pl_as": "Zählt als",
+"pl_k_game": "Spiel",
+"pl_k_learn": "Lernen",
+"pl_k_other": "Etwas anderes",
+"pl_as_p": "Nur Spiele brauchen Spielzeit. Stimmt etwas nicht, stell es hier um.",
+"q37": "Ist das sicher?",
+"a37": "Deine {Mates} arbeiten in einer eigenen Box, und von deinem Computer bekommen sie einen Ordner. Darin arbeiten sie, ohne vor jedem Schritt zu fragen. {keys} Was sie lesen, kann sie in die Irre führen, zum Beispiel eine Webseite. Schau dir Wichtiges also an, bevor du danach handelst. {Denmates} ist für deinen eigenen Computer gedacht, und jeder meldet sich mit seinem eigenen Konto an. Es kommt, wie es ist, ohne Gewähr.",
+"a37_keys": "Jeder bekommt nur die Anmeldung oder den Key, mit dem er läuft.",
+"apart_p": "Auf diesem Computer kann die Box ihre Anmeldungen und Keys nicht vor deinen {Mates} verschließen: Jeder von ihnen kann alle lesen.",
+"q36": "Wie lange darf mein Kind spielen?",
+"a36": "Das stellst du unter Familie ein: so viele Minuten am Tag und so viele für jedes Spiel. Ein Kind beginnt mit 30 und 3. Ist die Zeit für ein Spiel um, geht es zu, und die Seite fragt, was die nächste Version können soll. Eine bessere Version hat frische Minuten, bis der Tag aufgebraucht ist. Der {Mate} trägt ein, ob er ein Spiel oder etwas zum Lernen gemacht hat, und Lernen hat keine Grenze. Du kannst das in der Ansicht des {Mate} neben der Seite ändern. Unter Familie siehst du auch, wie lange dein Kind gespielt und gelernt hat, heute und in den letzten sieben Tagen. Spiele auf anderen Webseiten zählen nicht mit.",
 "fm_aloud": "Antworten vorlesen",
 "fm_aloud_p": "{name} hört jede neue Antwort. Der Lautsprecher im Chat schaltet den Ton aus und ein.",
 "al_p": "Die Seite liest dir jede neue Antwort eines {Mate} vor. Der Lautsprecher im Chat schaltet den Ton aus und ein.",
@@ -3003,8 +3128,8 @@ de: {
 "fm_help_a_d": "Jeder hat einen Eingang mit seinem Namen. Dahinter wohnen die eigenen {Mates}. Die der anderen sind geschlossene Türen: Man sieht den Namen, das Tier und ob gearbeitet wird, nie woran.",
 "fm_help_a_c": "Jeder hat Zimmer in seiner Farbe. Darin wohnen die eigenen {Mates}. Die der anderen sind geschlossene Türen: Man sieht den Namen, die Figur und ob gearbeitet wird, nie woran.",
 "fm_help_b_h": "Wer mitliest",
-"fm_help_b": "{boss} kann alle Gespräche lesen und die Notizen ändern. Dass mitgelesen werden kann, steht auf jeder Seite, damit es niemand vergisst. Das Gespräch eines Kindes kann nur {boss} löschen.",
-"fm_help_b_a": "Du kannst alle Gespräche lesen und die Notizen ändern. Auf jeder Seite der anderen steht, dass du mitlesen kannst, damit es niemand vergisst. Das Gespräch eines Kindes kannst nur du löschen.",
+"fm_help_b": "{boss} kann alle Gespräche lesen und die Notizen ändern. Dass mitgelesen werden kann, steht auf jeder Seite, damit es niemand vergisst. Fängt ein Kind ein neues an, kann {boss} das alte noch {n} Tage lesen.",
+"fm_help_b_a": "Du kannst alle Gespräche lesen und die Notizen ändern. Auf jeder Seite der anderen steht, dass du mitlesen kannst, damit es niemand vergisst. Fängt ein Kind ein neues an, kannst du das alte noch {n} Tage lesen.",
 "fm_help_c_h": "Wer mit wem redet",
 "fm_help_c": "Zwei {Mates} schreiben sich, wenn beide Türen dafür offen sind. Wie weit eine Tür aufgeht, stellst du auf der Karte deines {Mate} ein, unter „Mit wem er redet“.",
 "fm_help_d_h": "Was allen gehört",
@@ -3116,8 +3241,9 @@ fr: {
 "refresh_h": "Repartir à neuf",
 "refresh_note": "Un {Mate} se souvient de la conversation. Quand elle devient aussi longue, il repart de ses notes. Ce qu'il a noté reste. Un nombre plus petit coûte moins cher. Les tokens mesurent la longueur d'un texte.",
 "refresh_out": "Après {n} milliers de tokens", "refresh_early": "plus tôt", "refresh_late": "plus tard",
-"upd_h": "Mises à jour", "upd_note": "La boîte met à jour les programmes IA une fois par jour.", "upd_last": "Dernière mise à jour : {d}", "upd_running": "Mise à jour ...", "upd_now": "Mettre à jour",
+"upd_h": "Mises à jour", "upd_note": "La boîte met à jour les programmes IA une fois par jour. Elle essaie d'abord chaque nouvelle version.", "upd_last": "Dernière mise à jour : {d}", "upd_running": "Mise à jour ...", "upd_now": "Mettre à jour",
 "upd_failed": "La mise à jour du {d} n'a pas fonctionné. La boîte réessaie dans une heure environ. Vos {Mates} continuent avec les programmes tels qu'ils sont.", "upd_failed_p": "Non mis à jour : {names}.",
+"upd_held": "{name} {new} n'a pas réussi l'essai de la boîte. Vos {Mates} gardent la version {v}. La boîte essaiera la prochaine d'elle-même.",
 "q1": "Qu'est-ce que {Denmates} ?", "a1": "Une boîte sur votre ordinateur. Vos {Mates} y vivent. Chaque {Mate} a une tâche.",
 "q2": "Comment l'utiliser ?", "a2": "Écrivez à un {Mate}. Il y travaille et répond ici. Vous pouvez faire autre chose pendant ce temps. Dites-lui aussi en quoi il doit vous aider à la longue. Vous pouvez lui demander à tout moment ce qu'il a prévu.",
 "q3": "Comment avoir un nouveau {Mate} ?", "a3": "Demandez au concierge. Par exemple : « J'ai besoin de quelqu'un pour le jardin. »",
@@ -3178,6 +3304,9 @@ fr: {
 "mic_err_net": "Le navigateur ne peut pas joindre son service vocal. Vérifiez la connexion à Internet.",
 "mic_err_nospeech": "Rien n'a été entendu. Touchez le micro et parlez.",
 "mic_err_other": "L'écoute n'a pas fonctionné. Réessayez ou tapez votre message.",
+"mic_ended": "L'écoute s'est arrêtée. Touchez le micro pour continuer.",
+"mic_deaf": "On n'entend rien. Êtes-vous en train de parler ? Alors touchez le champ et utilisez le micro de votre clavier.",
+"mic_hint_on": "Faites des pauses. Après l'envoi, l'écoute continue. Fini ? Touchez de nouveau.",
 "q9": "Puis-je parler au lieu de taper ?",
 "a9": "Oui, dans Chrome, Edge et Safari. Touchez le micro à côté d'Envoyer et parlez. Vos mots apparaissent dans le champ : lisez-les, puis appuyez sur Envoyer. Cela fonctionne sur cet ordinateur, et sur vos autres appareils sous l'adresse https de votre réseau Tailscale. Votre navigateur envoie le son à son éditeur, qui le transforme en texte : Google pour Chrome, Apple pour Safari. La boîte ne l'enregistre pas et ne le garde pas.",
 "q10": "Combien de temps un {Mate} peut-il travailler ?",
@@ -3238,6 +3367,9 @@ fr: {
 "nt_btn": "Nouvelle conversation", "nt_h": "Nouvelle conversation avec {name} ?", "nt_go": "Recommencer", "nt_doing": "Un instant ...", "nt_err": "Cela n'a pas fonctionné. Réessayez.",
 "nt_p": "Tous les messages de cette conversation seront supprimés. Impossible de revenir en arrière.", "nt_kept": "Ce que {name} a fait reste tel qu'il est maintenant.", "nt_run": "{name} est en train de travailler. Ce travail sera arrêté.",
 "nt_notes": "Supprimer aussi ses notes", "nt_notes_p": "Ce que tous les {Mates} savent reste.",
+"nt_p_kid": "Tout disparaîtra ici, et vous ne pourrez pas le récupérer. {boss} pourra encore le lire pendant {n} jours.",
+"old_1": "Une conversation précédente", "old_n": "{n} conversations précédentes", "old_p": "{who} a recommencé. Vous pouvez lire pendant {n} jours ce qu'il y avait ici avant.", "old_msg_1": "1 message", "old_msg_n": "{n} messages",
+"old_h": "Conversation précédente avec {name}", "old_open": "Pas de réponse.", "old_pic": "Cette image n'a pas été gardée.", "old_gone": "Les conversations précédentes disparaissent aussi.",
 "pic_add": "Joindre une image", "pic_n": "Image {n}", "pic_off": "Retirer l'image {n}", "pic_open": "Voir en grand", "pic_save": "Enregistrer", "pic_many": "Quatre images au plus à la fois.",
 "pic_kind": "Le navigateur ne peut pas lire cette image.", "pic_err": "L'image n'est pas passée. Réessayez.",
 "pic_blind": "Le modèle de {name} ne voit pas les images. Vous en choisissez un autre sur sa carte.",
@@ -3501,7 +3633,7 @@ fr: {
 "fm_add": "Ajouter quelqu'un",
 "fm_add_p": "Prénom, code PIN, c'est tout",
 "fm_add_go": "Ajouter",
-"fm_add_child": "Un enfant commence avec un cadre étroit : sans recherche sur internet, seulement son propre espace, des réponses courtes, 40 messages par jour. Vous le changez juste après. Ce qu'il écrit va au service derrière le modèle. Certains en apprennent ; c'est indiqué à côté du modèle.",
+"fm_add_child": "Un enfant commence avec un cadre étroit : sans recherche sur internet, seulement son propre espace, des réponses courtes, 40 messages par jour, 30 minutes de jeu. Vous le changez juste après. Ce qu'il écrit va au service derrière le modèle. Certains en apprennent ; c'est indiqué à côté du modèle.",
 "fm_add_adult": "Un adulte commence avec un cadre large : avec recherche sur internet, tout est visible, sans limite par jour. Vous le changez juste après.",
 "fm_done": "{name} vit ici maintenant.",
 "fm_done_p": "{name} ouvre la même adresse sur son appareil, touche sa porte et saisit le code PIN. Pour relier d'autres appareils, voyez",
@@ -3545,6 +3677,44 @@ fr: {
 "fm_more": "Plus",
 "fm_short": "Réponses courtes et simples",
 "fm_short_p": "Trois phrases courtes au plus, et une question à la fois. Si {name} demande, il y en a plus.",
+"fm_play": "Temps de jeu",
+"fm_play_day": "{n} minutes par jour",
+"fm_play_day_0": "sans limite par jour",
+"fm_play_each": "{n} minutes par jeu",
+"fm_play_each_1": "1 minute par jeu",
+"fm_play_each_0": "sans limite par jeu",
+"fm_play_p": "Cela vaut pour les jeux faits par des {Mates}. Apprendre ne compte pas. Une meilleure version d'un jeu a de nouvelles minutes.",
+"fm_played": "Aujourd'hui, jeu : {p}, apprendre : {l}.",
+"fm_played_week": "Ces 7 derniers jours, jeu : {p}, apprendre : {l}.",
+"fm_play_given": "Ajouté aujourd'hui : {n} minutes.",
+"fm_play_more": "10 minutes de plus aujourd'hui",
+"pl_view": "Jeu",
+"pl_left": "encore {t}",
+"pl_back": "Retour",
+"pl_over_game": "Le temps de ce jeu est écoulé.",
+"pl_over_game_p": "Que doit encore savoir faire votre jeu ? Une meilleure version a de nouvelles minutes.",
+"pl_over_day": "C'était votre temps de jeu pour aujourd'hui.",
+"pl_over_day_p": "Vous pouvez continuer à construire. Que doit savoir faire votre jeu demain ?",
+"pl_over_other": "Vous pourrez rejouer demain.",
+"pl_ph": "Mon jeu doit aussi …",
+"pl_send": "Le dire à {name}",
+"pl_msg": "Pour mon jeu « {title} » (work/{file}) : ",
+"pl_err": "Cela n'a pas marché. Essayez encore.",
+"pl_again": "Il y a de nouvelles minutes : continuer",
+"pl_gone": "Ce jeu n'est plus là.",
+"pl_badge": "Jeu, encore {n} min",
+"pl_badge_0": "Jeu, temps écoulé",
+"pl_as": "Compte comme",
+"pl_k_game": "Jeu",
+"pl_k_learn": "Apprendre",
+"pl_k_other": "Autre chose",
+"pl_as_p": "Seuls les jeux utilisent le temps de jeu. Si quelque chose est mal classé, changez-le ici.",
+"q37": "Est-ce sûr ?",
+"a37": "Vos {Mates} travaillent dans leur propre boîte, et de votre ordinateur ils n'ont qu'un dossier. Ils y travaillent sans demander avant chaque étape. {keys} Ce qu'ils lisent peut les tromper, une page web par exemple. Regardez donc ce qui compte avant d'agir. {Denmates} est fait pour votre propre ordinateur, et chacun se connecte avec son propre compte. Il est fourni tel quel, sans garantie.",
+"a37_keys": "Chacun ne reçoit que la connexion ou la clé avec laquelle il fonctionne.",
+"apart_p": "Sur cet ordinateur, la boîte ne peut pas mettre ses connexions et ses clés à l'abri de vos {Mates} : chacun d'eux peut toutes les lire.",
+"q36": "Combien de temps mon enfant peut-il jouer ?",
+"a36": "Vous le réglez sous Famille : tant de minutes par jour, et tant pour chaque jeu. Un enfant commence avec 30 et 3. Quand le temps d'un jeu est écoulé, il se ferme, et la page demande ce que la prochaine version doit savoir faire. Une meilleure version a de nouvelles minutes, jusqu'à ce que la journée soit épuisée. Le {Mate} indique s'il a fait un jeu ou de quoi apprendre, et apprendre n'a pas de limite. Vous pouvez le changer à côté de la page, dans la vue du {Mate}. Sous Famille, vous voyez aussi combien de temps votre enfant a joué et appris, aujourd'hui et ces sept derniers jours. Les jeux sur d'autres sites ne sont pas comptés.",
 "fm_aloud": "Lire les réponses à voix haute",
 "fm_aloud_p": "{name} entend chaque nouvelle réponse. Le haut-parleur dans la conversation coupe et remet le son.",
 "al_p": "La page vous lit chaque nouvelle réponse d'un {Mate}. Le haut-parleur dans la conversation coupe et remet le son.",
@@ -3642,8 +3812,8 @@ fr: {
 "fm_help_a_d": "Chacun a une entrée à son nom. Derrière vivent ses propres {Mates}. Ceux des autres sont des portes fermées : on voit le nom, l'animal et s'il y a du travail, jamais sur quoi.",
 "fm_help_a_c": "Chacun a des pièces à sa couleur. Ses propres {Mates} y vivent. Ceux des autres sont des portes fermées : on voit le nom, la figure et s'il y a du travail, jamais sur quoi.",
 "fm_help_b_h": "Qui peut lire",
-"fm_help_b": "{boss} peut lire toutes les conversations et changer les notes. Chaque page dit qu'on peut lire ici, pour que personne ne l'oublie. La conversation d'un enfant, il n'y a que {boss} qui peut la supprimer.",
-"fm_help_b_a": "Vous pouvez lire toutes les conversations et changer les notes. Chaque page des autres dit que vous pouvez lire, pour que personne ne l'oublie. La conversation d'un enfant, il n'y a que vous qui pouvez la supprimer.",
+"fm_help_b": "{boss} peut lire toutes les conversations et changer les notes. Chaque page dit qu'on peut lire ici, pour que personne ne l'oublie. Quand un enfant en commence une nouvelle, {boss} peut encore lire l'ancienne pendant {n} jours.",
+"fm_help_b_a": "Vous pouvez lire toutes les conversations et changer les notes. Chaque page des autres dit que vous pouvez lire, pour que personne ne l'oublie. Quand un enfant en commence une nouvelle, vous pouvez encore lire l'ancienne pendant {n} jours.",
 "fm_help_c_h": "Qui parle avec qui",
 "fm_help_c": "Deux {Mates} s'écrivent quand leurs deux portes sont ouvertes. Vous réglez l'ouverture d'une porte sur la carte de votre {Mate}, sous « Avec qui il parle ».",
 "fm_help_d_h": "Ce qui est à tous",
@@ -3755,8 +3925,9 @@ es: {
 "refresh_h": "Empezar de nuevo",
 "refresh_note": "Un {Mate} recuerda la conversación. Cuando se hace así de larga, empieza de nuevo desde sus notas. Lo que ha anotado se queda. Un número más pequeño cuesta menos. Los tokens miden lo largo que es un texto.",
 "refresh_out": "Tras {n} mil tokens", "refresh_early": "antes", "refresh_late": "después",
-"upd_h": "Actualizaciones", "upd_note": "La caja actualiza los programas de IA una vez al día.", "upd_last": "Última actualización: {d}", "upd_running": "Actualizando ...", "upd_now": "Actualizar ahora",
+"upd_h": "Actualizaciones", "upd_note": "La caja actualiza los programas de IA una vez al día. Antes prueba cada versión nueva.", "upd_last": "Última actualización: {d}", "upd_running": "Actualizando ...", "upd_now": "Actualizar ahora",
 "upd_failed": "La actualización del {d} no funcionó. La caja lo intenta otra vez en una hora aproximadamente. Tus {Mates} siguen con los programas tal como están.", "upd_failed_p": "Sin actualizar: {names}.",
+"upd_held": "{name} {new} no superó la prueba de la caja. Tus {Mates} siguen con la versión {v}. La caja probará la siguiente por sí sola.",
 "q1": "¿Qué es {Denmates}?", "a1": "Una caja en tu ordenador. En ella viven tus {Mates}. Cada {Mate} tiene una tarea.",
 "q2": "¿Cómo se usa?", "a2": "Escribe a un {Mate}. Trabaja en ello y responde aquí. Mientras tanto puedes hacer otra cosa. Dile también en qué debe ayudarte a la larga. Puedes preguntarle en cualquier momento qué tiene pensado.",
 "q3": "¿Cómo consigo un {Mate} nuevo?", "a3": "Pídeselo al concierge. Por ejemplo: «Necesito a alguien para el jardín.»",
@@ -3817,6 +3988,9 @@ es: {
 "mic_err_net": "El navegador no llega a su servicio de voz. Comprueba la conexión a internet.",
 "mic_err_nospeech": "No se ha oído nada. Toca el micrófono y habla.",
 "mic_err_other": "La escucha no ha funcionado. Inténtalo otra vez o escribe tu mensaje.",
+"mic_ended": "La escucha se ha parado. Toca el micrófono para seguir.",
+"mic_deaf": "No se oye nada. ¿Estás hablando? Entonces toca el campo y usa el micrófono de tu teclado.",
+"mic_hint_on": "Puedes hacer pausas. Después de enviar sigue escuchando. ¿Listo? Toca otra vez.",
 "q9": "¿Puedo hablar en vez de escribir?",
 "a9": "Sí, en Chrome, Edge y Safari. Toca el micrófono junto a Enviar y habla. Tus palabras aparecen en el campo: léelas y luego pulsa Enviar. Funciona en este ordenador, y en tus otros dispositivos con la dirección https de tu red Tailscale. Tu navegador envía el sonido a su fabricante, que lo convierte en texto: Google en Chrome, Apple en Safari. La caja no lo graba ni lo guarda.",
 "q10": "¿Cuánto tiempo puede trabajar un {Mate}?",
@@ -3877,6 +4051,9 @@ es: {
 "nt_btn": "Nueva conversación", "nt_h": "¿Nueva conversación con {name}?", "nt_go": "Empezar de nuevo", "nt_doing": "Un momento ...", "nt_err": "No ha funcionado. Inténtalo otra vez.",
 "nt_p": "Se borrarán todos los mensajes de esta conversación. No se puede deshacer.", "nt_kept": "Lo que {name} ha hecho se queda como está ahora.", "nt_run": "{name} está trabajando ahora. Eso se detendrá.",
 "nt_notes": "Borrar también sus notas", "nt_notes_p": "Lo que saben todos los {Mates} se queda.",
+"nt_p_kid": "Aquí desaparecerá todo y no podrás recuperarlo. {boss} podrá leerlo todavía durante {n} días.",
+"old_1": "Una conversación anterior", "old_n": "{n} conversaciones anteriores", "old_p": "{who} ha empezado de nuevo. Puedes leer durante {n} días lo que había aquí antes.", "old_msg_1": "1 mensaje", "old_msg_n": "{n} mensajes",
+"old_h": "Conversación anterior con {name}", "old_open": "Sin respuesta.", "old_pic": "Esta imagen no se ha guardado.", "old_gone": "Las conversaciones anteriores también desaparecen.",
 "pic_add": "Enviar una imagen", "pic_n": "Imagen {n}", "pic_off": "Quitar la imagen {n}", "pic_open": "Ver en grande", "pic_save": "Guardar", "pic_many": "Cuatro imágenes como mucho.",
 "pic_kind": "El navegador no puede leer esta imagen.", "pic_err": "La imagen no ha llegado. Inténtalo otra vez.",
 "pic_blind": "El modelo de {name} no ve imágenes. Eliges otro en su tarjeta.",
@@ -4134,7 +4311,7 @@ es: {
 "fm_add": "Añadir a alguien",
 "fm_add_p": "Nombre, PIN y listo",
 "fm_add_go": "Añadir",
-"fm_add_child": "Un niño empieza con un marco estrecho: sin buscar en internet, solo su propio espacio, respuestas cortas, 40 mensajes al día. Lo cambias justo después. Lo que escribe va al servicio que hay detrás del modelo. Algunos aprenden de ello; se indica junto al modelo.",
+"fm_add_child": "Un niño empieza con un marco estrecho: sin buscar en internet, solo su propio espacio, respuestas cortas, 40 mensajes al día, 30 minutos de juego. Lo cambias justo después. Lo que escribe va al servicio que hay detrás del modelo. Algunos aprenden de ello; se indica junto al modelo.",
 "fm_add_adult": "Un adulto empieza con un marco amplio: con búsqueda en internet, todo a la vista, sin límite al día. Lo cambias justo después.",
 "fm_done": "{name} ya vive aquí.",
 "fm_done_p": "{name} abre la misma dirección en su dispositivo, toca su puerta y escribe el PIN. Cómo llegan otros dispositivos está en",
@@ -4178,6 +4355,44 @@ es: {
 "fm_more": "Más",
 "fm_short": "Respuestas cortas y sencillas",
 "fm_short_p": "Tres frases cortas como mucho, y una pregunta cada vez. Si {name} pregunta, hay más.",
+"fm_play": "Tiempo de juego",
+"fm_play_day": "{n} minutos al día",
+"fm_play_day_0": "sin límite al día",
+"fm_play_each": "{n} minutos por juego",
+"fm_play_each_1": "1 minuto por juego",
+"fm_play_each_0": "sin límite por juego",
+"fm_play_p": "Vale para los juegos que han hecho los {Mates}. Aprender no cuenta. Una versión mejor de un juego tiene minutos nuevos.",
+"fm_played": "Hoy ha jugado {p} y aprendido {l}.",
+"fm_played_week": "En los últimos 7 días ha jugado {p} y aprendido {l}.",
+"fm_play_given": "Añadido hoy: {n} minutos.",
+"fm_play_more": "Hoy 10 minutos más",
+"pl_view": "Juego",
+"pl_left": "quedan {t}",
+"pl_back": "Volver",
+"pl_over_game": "Se acabó el tiempo de este juego.",
+"pl_over_game_p": "¿Qué más debe saber hacer tu juego? Una versión mejor tiene minutos nuevos.",
+"pl_over_day": "Ese era tu tiempo de juego de hoy.",
+"pl_over_day_p": "Puedes seguir creando. ¿Qué debe saber hacer tu juego mañana?",
+"pl_over_other": "Mañana puedes volver a jugar.",
+"pl_ph": "Mi juego también debe …",
+"pl_send": "Decírselo a {name}",
+"pl_msg": "Sobre mi juego «{title}» (work/{file}): ",
+"pl_err": "No ha funcionado. Inténtalo otra vez.",
+"pl_again": "Hay minutos nuevos: seguir jugando",
+"pl_gone": "Este juego ya no está.",
+"pl_badge": "Juego, quedan {n} min",
+"pl_badge_0": "Juego, sin tiempo",
+"pl_as": "Cuenta como",
+"pl_k_game": "Juego",
+"pl_k_learn": "Aprender",
+"pl_k_other": "Otra cosa",
+"pl_as_p": "Solo los juegos gastan tiempo de juego. Si algo no es correcto, cámbialo aquí.",
+"q37": "¿Es seguro?",
+"a37": "Tus {Mates} trabajan en una caja propia, y de tu ordenador tienen una sola carpeta. Allí trabajan sin preguntar antes de cada paso. {keys} Lo que leen puede engañarlos, por ejemplo una página web. Por eso mira lo importante antes de actuar. {Denmates} está pensado para tu propio ordenador, y cada uno inicia sesión con su propia cuenta. Se ofrece tal cual, sin garantía.",
+"a37_keys": "Cada uno recibe solo el inicio de sesión o la clave con que funciona.",
+"apart_p": "En este ordenador la caja no puede ocultar a tus {Mates} sus inicios de sesión y claves: cada uno de ellos puede leerlos todos.",
+"q36": "¿Cuánto tiempo puede jugar mi hijo?",
+"a36": "Lo ajustas en Familia: tantos minutos al día y tantos por cada juego. Un niño empieza con 30 y 3. Cuando se acaba el tiempo de un juego, se cierra, y la página pregunta qué debe saber hacer la próxima versión. Una versión mejor tiene minutos nuevos, hasta gastar los del día. El {Mate} marca si ha hecho un juego o algo para aprender, y aprender no tiene límite. Puedes cambiarlo junto a la página, en la vista del {Mate}. En Familia ves también cuánto tiempo ha jugado y aprendido tu hijo, hoy y en los últimos siete días. Los juegos de otras páginas web no se cuentan.",
 "fm_aloud": "Leer las respuestas en voz alta",
 "fm_aloud_p": "{name} oye cada respuesta nueva. El altavoz del chat apaga y enciende el sonido.",
 "al_p": "La página te lee cada respuesta nueva de un {Mate}. El altavoz del chat apaga y enciende el sonido.",
@@ -4275,8 +4490,8 @@ es: {
 "fm_help_a_d": "Cada uno tiene una entrada con su nombre. Detrás viven sus propios {Mates}. Los de los demás son puertas cerradas: se ve el nombre, el animal y si trabaja, nunca en qué.",
 "fm_help_a_c": "Cada uno tiene cuartos de su color. Allí viven sus propios {Mates}. Los de los demás son puertas cerradas: se ve el nombre, la figura y si trabaja, nunca en qué.",
 "fm_help_b_h": "Quién puede leer",
-"fm_help_b": "{boss} puede leer todas las conversaciones y cambiar las notas. Cada página dice quién puede leer, para que nadie lo olvide. Solo {boss} puede borrar la conversación de un niño.",
-"fm_help_b_a": "Puedes leer todas las conversaciones y cambiar las notas. Cada página de los demás dice que puedes leer, para que nadie lo olvide. Solo tú puedes borrar la conversación de un niño.",
+"fm_help_b": "{boss} puede leer todas las conversaciones y cambiar las notas. Cada página dice quién puede leer, para que nadie lo olvide. Cuando un niño empieza una nueva, {boss} puede leer la anterior durante {n} días.",
+"fm_help_b_a": "Puedes leer todas las conversaciones y cambiar las notas. Cada página de los demás dice que puedes leer, para que nadie lo olvide. Cuando un niño empieza una nueva, puedes leer la anterior durante {n} días.",
 "fm_help_c_h": "Quién habla con quién",
 "fm_help_c": "Dos {Mates} se escriben cuando las dos puertas están abiertas. Hasta dónde se abre una puerta lo pones en la tarjeta de tu {Mate}, en «Con quién habla».",
 "fm_help_d_h": "Lo que es de todos",
@@ -4388,8 +4603,9 @@ it: {
 "refresh_h": "Ricominciare da capo",
 "refresh_note": "Un {Mate} ricorda la conversazione. Quando diventa così lunga, il {Mate} riparte dai suoi appunti. Quello che ha annotato resta. Un numero più piccolo costa meno. I token misurano quanto è lungo un testo.",
 "refresh_out": "Da {n} mila token", "refresh_early": "prima", "refresh_late": "più tardi",
-"upd_h": "Aggiornamenti", "upd_note": "La scatola aggiorna i programmi IA una volta al giorno.", "upd_last": "Ultimo aggiornamento: {d}", "upd_running": "Aggiornamento in corso ...", "upd_now": "Aggiorna adesso",
+"upd_h": "Aggiornamenti", "upd_note": "La scatola aggiorna i programmi IA una volta al giorno. Prima prova ogni nuova versione.", "upd_last": "Ultimo aggiornamento: {d}", "upd_running": "Aggiornamento in corso ...", "upd_now": "Aggiorna adesso",
 "upd_failed": "L'ultimo aggiornamento non è riuscito ({d}). La scatola riprova tra un'ora circa. I tuoi {Mates} continuano con i programmi così come sono.", "upd_failed_p": "Non aggiornati: {names}.",
+"upd_held": "{name} {new} non ha superato la prova della scatola. I tuoi {Mates} restano alla versione {v}. La scatola proverà da sola la prossima.",
 "q1": "Che cos'è {Denmates}?", "a1": "Una scatola sul tuo computer. Dentro vivono i tuoi {Mates}. Ogni {Mate} ha un compito.",
 "q2": "Come si usa?", "a2": "Scrivi a un {Mate}. Lui ci lavora e risponde qui. Intanto puoi fare altro. Digli anche in che cosa deve aiutarti a lungo andare. Puoi chiedergli quando vuoi che cosa ha in mente.",
 "q3": "Come faccio ad avere un nuovo {Mate}?", "a3": "Chiedi al concierge. Per esempio: «Mi serve qualcuno per il giardino.»",
@@ -4450,6 +4666,9 @@ it: {
 "mic_err_net": "Il browser non raggiunge il suo servizio vocale. Controlla la connessione a internet.",
 "mic_err_nospeech": "Non si è sentito niente. Tocca il microfono e parla.",
 "mic_err_other": "L'ascolto non è riuscito. Riprova o scrivi il messaggio.",
+"mic_ended": "L'ascolto si è fermato. Tocca il microfono per continuare.",
+"mic_deaf": "Non si sente niente. Stai parlando? Allora tocca il campo e usa il microfono della tastiera.",
+"mic_hint_on": "Le pause vanno bene. Dopo l'invio continua ad ascoltare. Finito? Tocca di nuovo.",
 "q9": "Posso parlare invece di scrivere?",
 "a9": "Sì, in Chrome, Edge e Safari. Tocca il microfono accanto a Invia e parla. Le tue parole compaiono nel campo: leggile, poi premi Invia. Funziona su questo computer, e sugli altri tuoi dispositivi all'indirizzo https della tua rete Tailscale. Il browser manda l'audio al suo produttore, che lo trasforma in testo: Google per Chrome, Apple per Safari. La scatola non lo registra e non lo conserva.",
 "q10": "Quanto a lungo può lavorare un {Mate}?",
@@ -4510,6 +4729,9 @@ it: {
 "nt_btn": "Nuova conversazione", "nt_h": "Nuova conversazione con {name}?", "nt_go": "Ricomincia", "nt_doing": "Un momento ...", "nt_err": "Non ha funzionato. Riprova.",
 "nt_p": "Tutti i messaggi di questa conversazione saranno eliminati. Non si può tornare indietro.", "nt_kept": "Quello che {name} ha fatto resta com'è adesso.", "nt_run": "{name} sta lavorando. Il lavoro sarà fermato.",
 "nt_notes": "Elimina anche i suoi appunti", "nt_notes_p": "Quello che sanno tutti i {Mates} resta.",
+"nt_p_kid": "Qui sparirà tutto e non potrai recuperarlo. {boss} potrà leggerlo ancora per {n} giorni.",
+"old_1": "Una conversazione precedente", "old_n": "{n} conversazioni precedenti", "old_p": "{who} ha ricominciato. Puoi leggere per {n} giorni quello che c'era qui prima.", "old_msg_1": "1 messaggio", "old_msg_n": "{n} messaggi",
+"old_h": "Conversazione precedente con {name}", "old_open": "Nessuna risposta.", "old_pic": "Questa immagine non è stata conservata.", "old_gone": "Spariscono anche le conversazioni precedenti.",
 "pic_add": "Invia un'immagine", "pic_n": "Immagine {n}", "pic_off": "Togli l'immagine {n}", "pic_open": "Mostra in grande", "pic_save": "Salva", "pic_many": "Al massimo quattro immagini alla volta.",
 "pic_kind": "Il browser non riesce a leggere questa immagine.", "pic_err": "L'immagine non è arrivata. Riprova.",
 "pic_blind": "Il modello di {name} non vede le immagini. Ne scegli un altro sulla sua scheda.",
@@ -4767,7 +4989,7 @@ it: {
 "fm_add": "Aggiungi una persona",
 "fm_add_p": "Nome, PIN, fatto",
 "fm_add_go": "Aggiungi",
-"fm_add_child": "Un bambino comincia con limiti stretti: niente ricerche su internet, solo il suo spazio, risposte brevi, 40 messaggi al giorno. Subito dopo puoi cambiarli. Quello che scrive va al servizio dietro il modello. Alcuni imparano da quello che si scrive: è indicato accanto al modello.",
+"fm_add_child": "Un bambino comincia con limiti stretti: niente ricerche su internet, solo il suo spazio, risposte brevi, 40 messaggi al giorno, 30 minuti di gioco. Subito dopo puoi cambiarli. Quello che scrive va al servizio dietro il modello. Alcuni imparano da quello che si scrive: è indicato accanto al modello.",
 "fm_add_adult": "Un adulto comincia con limiti larghi: ricerche su internet, vede tutte le stanze, messaggi al giorno senza limite. Subito dopo puoi cambiarli.",
 "fm_done": "Ora {name} vive qui.",
 "fm_done_p": "{name} apre lo stesso indirizzo sul suo dispositivo, tocca la porta e inserisce il PIN. Come arrivare qui da altri dispositivi, lo vedi in",
@@ -4811,6 +5033,44 @@ it: {
 "fm_more": "Più",
 "fm_short": "Risposte brevi e semplici",
 "fm_short_p": "Al massimo tre frasi brevi, e una domanda alla volta. Se {name} chiede, c'è di più.",
+"fm_play": "Tempo di gioco",
+"fm_play_day": "{n} minuti al giorno",
+"fm_play_day_0": "senza limite al giorno",
+"fm_play_each": "{n} minuti per gioco",
+"fm_play_each_1": "1 minuto per gioco",
+"fm_play_each_0": "senza limite per gioco",
+"fm_play_p": "Vale per i giochi fatti dai {Mates}. Imparare non conta. Una versione migliore di un gioco ha minuti nuovi.",
+"fm_played": "Oggi ha giocato {p} e imparato {l}.",
+"fm_played_week": "Negli ultimi 7 giorni ha giocato {p} e imparato {l}.",
+"fm_play_given": "Aggiunti oggi: {n} minuti.",
+"fm_play_more": "Oggi 10 minuti in più",
+"pl_view": "Gioco",
+"pl_left": "ancora {t}",
+"pl_back": "Indietro",
+"pl_over_game": "Il tempo per questo gioco è finito.",
+"pl_over_game_p": "Che cos'altro deve saper fare il tuo gioco? Una versione migliore ha minuti nuovi.",
+"pl_over_day": "Il tuo tempo di gioco per oggi è finito.",
+"pl_over_day_p": "Puoi continuare a costruire. Che cosa deve saper fare il tuo gioco domani?",
+"pl_over_other": "Domani puoi giocare di nuovo.",
+"pl_ph": "Il mio gioco deve anche …",
+"pl_send": "Dillo a {name}",
+"pl_msg": "Sul mio gioco «{title}» (work/{file}): ",
+"pl_err": "Non ha funzionato. Riprova.",
+"pl_again": "Ci sono minuti nuovi: continua a giocare",
+"pl_gone": "Questo gioco non c'è più.",
+"pl_badge": "Gioco, ancora {n} min",
+"pl_badge_0": "Gioco, tempo finito",
+"pl_as": "Conta come",
+"pl_k_game": "Gioco",
+"pl_k_learn": "Imparare",
+"pl_k_other": "Altro",
+"pl_as_p": "Solo i giochi consumano tempo di gioco. Se qualcosa non è giusto, cambialo qui.",
+"q37": "È sicuro?",
+"a37": "I tuoi {Mates} lavorano in una scatola tutta loro, e del tuo computer hanno una sola cartella. Lì lavorano senza chiedere prima di ogni passo. {keys} Quello che leggono può ingannarli, per esempio una pagina web. Guarda quindi le cose importanti prima di agire. {Denmates} è pensato per il tuo computer, e ognuno accede con il proprio account. È fornito così com'è, senza garanzia.",
+"a37_keys": "Ognuno riceve solo l'accesso o la chiave con cui gira.",
+"apart_p": "Su questo computer la scatola non può nascondere ai tuoi {Mates} i suoi accessi e le sue chiavi: ognuno di loro può leggerli tutti.",
+"q36": "Quanto tempo può giocare mio figlio?",
+"a36": "Lo imposti in Famiglia: tanti minuti al giorno e tanti per ogni gioco. Un bambino comincia con 30 e 3. Quando il tempo di un gioco finisce, il gioco si chiude, e la pagina chiede che cosa deve saper fare la prossima versione. Una versione migliore ha minuti nuovi, finché la giornata non è esaurita. Il {Mate} segna se ha fatto un gioco o qualcosa per imparare, e imparare non ha limiti. Puoi cambiarlo accanto alla pagina, nella vista del {Mate}. In Famiglia vedi anche quanto tempo tuo figlio ha giocato e imparato, oggi e negli ultimi sette giorni. I giochi su altri siti non vengono contati.",
 "fm_aloud": "Leggere le risposte ad alta voce",
 "fm_aloud_p": "{name} sente ogni nuova risposta. L'altoparlante nella chat spegne e accende l'audio.",
 "al_p": "La pagina ti legge ogni nuova risposta di un {Mate}. L'altoparlante nella chat spegne e accende l'audio.",
@@ -4908,8 +5168,8 @@ it: {
 "fm_help_a_d": "Ognuno ha un'entrata con il suo nome. Dietro vivono i suoi {Mates}. Quelli degli altri sono porte chiuse: si vede il nome, l'animale e se stanno lavorando, mai a che cosa.",
 "fm_help_a_c": "Ognuno ha le stanze del suo colore. Lì vivono i suoi {Mates}. Quelli degli altri sono porte chiuse: si vede il nome, la figura e se stanno lavorando, mai a che cosa.",
 "fm_help_b_h": "Chi può leggere",
-"fm_help_b": "{boss} può leggere tutte le conversazioni e cambiare le note. Ogni pagina dice chi può leggere, così nessuno se ne dimentica. Solo {boss} può eliminare la conversazione di un bambino.",
-"fm_help_b_a": "Puoi leggere tutte le conversazioni e cambiare le note. Ogni pagina degli altri dice che puoi leggere, così nessuno se ne dimentica. Solo tu puoi eliminare la conversazione di un bambino.",
+"fm_help_b": "{boss} può leggere tutte le conversazioni e cambiare le note. Ogni pagina dice chi può leggere, così nessuno se ne dimentica. Quando un bambino ne comincia una nuova, {boss} può ancora leggere quella vecchia per {n} giorni.",
+"fm_help_b_a": "Puoi leggere tutte le conversazioni e cambiare le note. Ogni pagina degli altri dice che puoi leggere, così nessuno se ne dimentica. Quando un bambino ne comincia una nuova, puoi ancora leggere quella vecchia per {n} giorni.",
 "fm_help_c_h": "Chi parla con chi",
 "fm_help_c": "Due {Mates} si scrivono se tutte e due le porte sono aperte. Quanto si apre una porta, lo scegli sulla scheda del tuo {Mate}, in «Con chi parla».",
 "fm_help_d_h": "Che cosa è di tutti",
@@ -5628,10 +5888,10 @@ async function bringBack(e) {
 // what stays. The first button in reach of the keyboard is the one that deletes nothing.
 function askDelete(e) {
   const n = e.dataset.n || cur, where = e.dataset.where === "archive" ? "archive" : "here"; if (!n || awayBusy || base(n) === keeper() || $(".dlg")) return;
-  const name = esc(disp(n)), d = document.createElement("div");
+  const name = esc(disp(n)), d = document.createElement("div"), old = where === "here" ? oldOf(n).length : ((S.retired || []).find(x => x.name === n) || {}).earlier;
   d.id = "deldlg"; d.className = "dlg"; d.dataset.n = n; d.dataset.where = where;
   d.innerHTML = `<div class="card dlg-box" role="alertdialog" aria-modal="true" aria-labelledby="deldlg-h" aria-describedby="deldlg-p"><h2 id="deldlg-h">${t("del_h", {name})}</h2>
-    <p class="gone" id="deldlg-p">${t("del_p", {name})}</p><p class="kept">${t("del_kept", {name})}</p>
+    <p class="gone" id="deldlg-p">${t("del_p", {name})}${old ? " " + t("old_gone") : ""}</p><p class="kept">${t("del_kept", {name})}</p>
     <p class="err" role="alert" id="deldlg-err"></p><p class="muted" role="status" id="deldlg-say"></p>
     <div class="row"><button class="btn del sure" type="button" data-act="delgo">${t("btn_delete")}</button><button class="btn" type="button" data-act="delcancel">${t("know_cancel")}</button></div></div>`;
   dlgFrom = e && e.focus ? e : document.activeElement;   // the button that was pressed: a browser that does not focus a pressed button leads back to it too
@@ -5656,18 +5916,18 @@ async function deleteMate() {
 }
 
 // ---------- a new conversation with a Mate (ticket 39) ----------
-// The button stands above the conversation once there is one. In a family it is for whoever may set something for the Mate, and
-// not for a child: who reads along there would find nothing. One question before: what goes, what stays, and whether the notes go too.
+// The button stands above the conversation once there is one. In a family it is for whoever may set something for the Mate. One
+// question before: what goes, what stays, and whether the notes go too. A child is not asked that, the admin sees to the notes; it is
+// told that the admin can still read what stood there (below).
 let newBusy = false;
-const mayEmpty = n => runsIt(n) && !kid();
-function paintNew(n) { const b = $("#hv-new"); if (b) b.hidden = !(mayEmpty(n) && LIVE.n === n && (LIVE.talk.length || LIVE.sent.length)); }
+function paintNew(n) { const b = $("#hv-new"); if (b) b.hidden = !(runsIt(n) && LIVE.n === n && (LIVE.talk.length || LIVE.sent.length || oldOf(n).length)); }
 function askNew(e) {
-  const n = cur; if (!n || newBusy || $(".dlg") || !mayEmpty(n)) return;
+  const n = cur; if (!n || newBusy || $(".dlg") || !runsIt(n)) return;
   const name = esc(disp(n)), a = liveOf(n), d = document.createElement("div");
   d.id = "newdlg"; d.className = "dlg"; d.dataset.n = n;
   d.innerHTML = `<div class="card dlg-box" role="alertdialog" aria-modal="true" aria-labelledby="newdlg-h" aria-describedby="newdlg-p"><h2 id="newdlg-h">${t("nt_h", {name})}</h2>
-    <p class="gone" id="newdlg-p">${t("nt_p")}${a && a.busy ? " " + t("nt_run", {name}) : ""}</p><p class="kept">${t("nt_kept", {name})}</p>
-    <label class="pick"><input type="checkbox" id="newdlg-notes"><span>${t("nt_notes")}</span><small>${t("nt_notes_p")}</small></label>
+    <p class="gone" id="newdlg-p">${kid() ? t("nt_p_kid", {boss: esc(andList(S.reads)), n: S.me.keeps}) : t("nt_p")}${oldOf(n).length ? " " + t("old_gone") : ""}${a && a.busy ? " " + t("nt_run", {name}) : ""}</p><p class="kept">${t("nt_kept", {name})}</p>
+    ${kid() ? "" : `<label class="pick"><input type="checkbox" id="newdlg-notes"><span>${t("nt_notes")}</span><small>${t("nt_notes_p")}</small></label>`}
     <p class="err" role="alert" id="newdlg-err"></p><p class="muted" role="status" id="newdlg-say"></p>
     <div class="row"><button class="btn primary" type="button" data-act="newgo">${t("nt_go")}</button><button class="btn" type="button" data-act="delcancel">${t("know_cancel")}</button></div></div>`;
   dlgFrom = e && e.focus ? e : document.activeElement;
@@ -5678,7 +5938,7 @@ async function newTalk() {
   const d = $("#newdlg"); if (!d || newBusy) return;
   const n = d.dataset.n, lock = on => $$("#newdlg button, #newdlg input").forEach(b => { b.disabled = on; });
   newBusy = true; $("#newdlg-err").textContent = ""; $("#newdlg-say").textContent = t("nt_doing"); lock(true);
-  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/anew`, {notes: $("#newdlg-notes").checked}); } catch (e) {}
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/anew`, {notes: !!($("#newdlg-notes") || {}).checked}); } catch (e) {}
   newBusy = false;
   if (r && r.ok) {
     if (SENT && SENT.n === n) SENT = null;
@@ -5689,6 +5949,29 @@ async function newTalk() {
     if ($("#newdlg")) { $("#newdlg-say").textContent = ""; $("#newdlg-err").textContent = t("nt_err"); lock(false); }
     await refresh(); if (cur === n) await loadTalk(false);
   }
+}
+
+// ---------- what stood in a child's window before (ticket 39) ----------
+// When a child begins a new conversation, the box keeps for S.me.keeps days what stood in its window, for the admin alone. In that
+// Mate's view the admin has one line above the conversation; opened, a row for each, and a row opens it, to read and no more.
+let oldOpen = false;
+const oldOf = n => (LIVE.n === n && LIVE.earlier) || [];
+const oldLine = x => `${esc(when(x.at * 1000))} · ${x.n === 1 ? t("old_msg_1") : t("old_msg_n", {n: x.n})}`;
+function paintOld(n) {
+  const el = $("#hv-old"), list = oldOf(n); if (!el) return; el.hidden = !list.length;
+  if (setHTML(el, !list.length ? "" : `<details id="old-fold"><summary>${list.length === 1 ? t("old_1") : t("old_n", {n: list.length})}</summary><div class="oldin"><p>${t("old_p", {who: esc(personAt(placeOf(n)).name), n: S.me.keeps})}</p>
+    <ul>${list.map(x => `<li><button type="button" data-act="readold" data-id="${esc(x.id)}">${oldLine(x)}</button></li>`).join("")}</ul></div></details>`) && list.length) $("#old-fold").open = oldOpen;
+}
+document.addEventListener("toggle", ev => { if (ev.target.id === "old-fold") oldOpen = ev.target.open; }, true);
+async function readOld(e) {
+  const n = cur, x = oldOf(n).find(y => y.id === e.dataset.id); if (!x || $(".dlg")) return;
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/earlier?id=${encodeURIComponent(x.id)}`); } catch (err) {}
+  if (cur !== n || view !== "helfer" || $(".dlg")) return;
+  const d = document.createElement("div"); d.id = "olddlg"; d.className = "dlg";
+  d.innerHTML = `<div class="card dlg-box old" role="dialog" aria-modal="true" aria-labelledby="olddlg-h" aria-describedby="olddlg-p"><h2 id="olddlg-h">${t("old_h", {name: esc(disp(n))})}</h2><p class="kept" id="olddlg-p">${oldLine(x)}</p>
+    ${r && r.talk ? `<div class="msgs" tabindex="0">${msgsHTML(n, r.talk, r.sent, x.id)}</div>` : `<p class="err" role="alert">${t("files_err")}</p>`}
+    <div class="row"><button class="btn primary" type="button" data-act="langclose">${t("close")}</button></div></div>`;
+  dlgFrom = e; document.body.appendChild(d); behind(true); fitClips(d); d.querySelector('[data-act="langclose"]').focus({preventScroll: true});
 }
 
 // ---------- one helper: chat, files, pause and start, the AI service it runs on ----------
@@ -5714,7 +5997,7 @@ function renderHelper(reload) {
         <div class="card files" id="files"></div>
         <div class="card skills" id="skills" hidden></div></div>
       <div class="card chat"><div class="chat-head"><span id="hv-face" style="display:contents"></span><h2>${t("chat_h", {name: esc(h.name)})}</h2><span class="chat-state" id="hv-state"></span><button class="btn small aloud" type="button" id="hv-aloud" data-act="aloud" aria-label="${esc(t("fm_aloud"))}" hidden></button><button class="btn small newtalk" type="button" id="hv-new" data-act="asknew" title="${esc(t("nt_btn"))}" hidden>${IC.newtalk}<span>${t("nt_btn")}</span></button><div id="hv-read"></div></div>
-        <div class="msgs" id="msgs" aria-live="polite"></div>
+        <div class="oldtalks" id="hv-old" hidden></div><div class="msgs" id="msgs" aria-live="polite"></div>
         <form class="composer" id="composer"><div class="tray" id="tray" hidden></div><input type="file" id="pick" accept="image/*" multiple hidden aria-label="${esc(t("pic_add"))}">
           <button class="btn addpic" type="button" data-act="pick" aria-label="${esc(t("pic_add"))}" title="${esc(t("pic_add"))}">${IC.pic}</button><textarea id="say" rows="1" aria-label="${esc(t("say_ph", {name: h.name}))}" placeholder="${esc(t("say_ph", {name: h.name}))}"></textarea>
           <button class="btn mic" type="button" id="mic" data-act="mic" aria-pressed="false" aria-label="${esc(t("mic_start"))}" title="${esc(t("mic_start"))}"${micCan() ? "" : " hidden"}>${IC.mic}</button>
@@ -5760,7 +6043,7 @@ const boxWhat = n => { const k = "sk_box_" + n; return raw(k) !== k ? t(k) : "";
 const ownWhat = (mate, x) => { const k = "sk_own_" + base(mate) + "_" + x.name; return raw(k) !== k ? t(k) : esc(x.what || ""); };
 const sharedPath = () => ((S && S.skills && S.skills.shared) || ["_shared"]).join(" › ");
 const maxHops = () => ((S && S.grapevine) || {}).max_hops || 6;   // after so many hand-offs den-send refuses (MAX_HOPS in den.py)
-const helpKey = () => ((S && S.skills && S.skills.box) || []).join(",") + "|" + sharedPath() + "|" + maxHops();
+const helpKey = () => ((S && S.skills && S.skills.box) || []).join(",") + "|" + sharedPath() + "|" + maxHops() + "|" + notApart();
 const skListed = x => !!x && typeof x.name === "string" && ["box", "own", "all"].includes(x.from);
 function skRow(x, field) {
   const mark = x.from === "box" ? t("sk_mark_box") : x.from === "all" ? t("sk_mark_all") : field ? t("sk_mark_ownf") : t("sk_mark_own");
@@ -5823,6 +6106,8 @@ async function sharedGo() {
   renderShared(true); refresh();
   const h = $("#shared-h"); if (r && (r.ok || r.error === "gone") && h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
 }
+// One person (ticket 17, row A5): the Mates' runs are kept from the box's sign-ins and keys, but where the box finds it cannot (S.apart says why).
+const notApart = () => !!S && (S.apart === "closed" || S.apart === "keeper");
 // Web search for Mates on OpenCode (ticket 25, row 9): a setting of the box (opencode_websearch), on OpenCode's
 // card. The box says which way it stands and whether it could set OpenCode's own file to it (S.websearch).
 function wsHTML() {
@@ -6100,7 +6385,7 @@ function cut(text, n) {
 // its run is doing. The answer about the conversation carries it (asked every second while a message waits), so
 // the chat need not wait for the next look at the whole box.
 // SENT: a message the person has just sent and the box has not listed yet. It stands in the conversation at once.
-let LIVE = {n: "", mate: null, talk: [], sent: []}, talkBusy = false, liveSync = 0, SENT = null;
+let LIVE = {n: "", mate: null, talk: [], sent: [], earlier: []}, talkBusy = false, liveSync = 0, SENT = null;
 const liveOf = n => Object.assign({}, S.agents.find(x => x.name === n) || {}, (LIVE.n === n && LIVE.mate) || {});
 // An answer comes from the box in two parts when it holds a question: `a`, what stands before the question, and
 // `ask`, the question's words (the box reads the mark a helper sets and never passes it on: talk in den.py).
@@ -6113,41 +6398,42 @@ const liveOf = n => Object.assign({}, S.agents.find(x => x.name === n) || {}, (L
 // Between Mates (ticket 19): what another Mate asked this one and this one's answer to it, what this Mate asked others
 // (sent: the box finds it in their folders) and what came back. All of that is a note on the side, with a dashed edge.
 // What it asked stands where it happened: between a message and its answer while it was at work on that message.
+// old: the id of one that stood here before (readOld). Nothing in it goes on: no work, no question that waits, no button.
 let SRC = [];
-function msgsHTML(n, talk, sent) {
-  const a = liveOf(n), name = esc(disp(n));
-  SRC = [];
-  const byMate = (cls, text) => `<div class="${cls} md" data-src="${SRC.push(text) - 1}">${md(text)}</div>`;
-  if (SENT && SENT.n === n) talk = talk.concat([{id: "sent", q: SENT.text, pics: SENT.pics, a: null, sent: true}]);
+function msgsHTML(n, talk, sent, old) {
+  const a = liveOf(n), name = esc(disp(n)), SRC_ = old ? [] : (SRC = []);
+  const byMate = (cls, text) => `<div class="${cls} md" data-src="${SRC_.push(text) - 1}">${md(text)}</div>`;
+  if (!old && SENT && SENT.n === n) talk = talk.concat([{id: "sent", q: SENT.text, pics: SENT.pics, a: null, sent: true}]);
   sent = (sent || []).slice().sort((x, y) => (x.at || 0) - (y.at || 0));
   if (!talk.length && !sent.length) return `<p class="empty">${!fam() ? t("chat_hello_0") : placeOf(n) === S.me.place || a.common ? esc(t("chat_hello", {name: S.me.name})) : t("chat_empty")}</p>`;   // whoever looks into another's conversation is not greeted
   const st = stateOf(a), open = talk.filter(m => m.a == null && !m.held), newest = open[open.length - 1];
-  const asked = !SENT && a.question ? a.question.id : null;   // once the person has written, nothing is marked as asked any more
+  const asked = !old && !SENT && a.question ? a.question.id : null;   // once the person has written, nothing is marked as asked any more
   // The newest open message is the one the person looks at. While the helper works on it (say() takes a helper that
   // nothing holds back for working from the moment a message is sent), it gets the sign of work and a place for
   // what the run is doing (paintTalk fills it). In any other state it gets that state's own sentence, without a
   // sign, and an older open message the plain sentence.
   const waits = m => m === newest && st === "work" ? `<span class="sr">${t("works_on", {name})}</span><div class="txt" aria-live="off">${BUSY}<div data-run></div></div>${haltBtn(n)}`
     : `<div class="txt">${m !== newest ? waitLine(a, name) : st === "wait" ? noFreeHTML(a, name) : waitLine(a, name)}</div>`;
-  const loud = aloudOn(), answer = m => { const body = String(m.a || "").trim(), q = String(m.ask || "").trim(), mark = q && m.id === asked, text = plainPics(mark ? body : [body, q].filter(Boolean).join("\n\n"), m.shows);
+  const loud = !old && aloudOn(), answer = m => { const body = String(m.a || "").trim(), q = String(m.ask || "").trim(), mark = q && m.id === asked, text = plainPics(mark ? body : [body, q].filter(Boolean).join("\n\n"), m.shows);
     const back = m.from && !m.re && m.from !== "box";   // this answer went to the Mate that asked
-    return `<div class="msg them${back ? " aside" : ""}"><span class="who">${back ? `${IC.vine}${name} → ${esc(whose(m.from))} (${t("answer")})` : name}${!back && loud ? `<button type="button" class="again" data-act="again" data-id="${esc(m.id)}">${IC.loud}</button>` : ""}</span>${text || !mark ? byMate("txt", text) : ""}${picsHTML(n, m.shows)}` +
+    return `<div class="msg them${back ? " aside" : ""}"><span class="who">${back ? `${IC.vine}${name} → ${esc(whose(m.from))} (${t("answer")})` : name}${!back && loud ? `<button type="button" class="again" data-act="again" data-id="${esc(m.id)}">${IC.loud}</button>` : ""}</span>${text || !mark ? byMate("txt", text) : ""}${picsHTML(n, m.shows, old)}` +
       (mark ? `<div class="ask" id="ask-open" tabindex="-1"><span class="ask-l">${icon("need")}${askWord(n)}</span>${byMate("ask-q", q)}</div>` : "") + `</div>`; };
-  const said = m => { const q = String(m.q || "").trim(); return famSaid(m) ? `<div class="txt">${famSaid(m)}</div>` : m.from ? byMate("txt", q) : (q || !m.pics ? `<div class="txt">${esc(q)}</div>` : "") + picsHTML(n, m.pics); };
+  const said = m => { const q = String(m.q || "").trim(); return famSaid(m) ? `<div class="txt">${famSaid(m)}</div>` : m.from ? byMate("txt", q) : (q || !m.pics ? `<div class="txt">${esc(q)}</div>` : "") + picsHTML(n, m.pics, old); };
   // where each of its own notes stands: before everything (-1), between message i and its answer (i), after that answer (i + .5)
   const spot = x => { let i = -1; talk.forEach((m, k) => { if (m.at != null && m.at <= x.at) i = k; }); const m = talk[i]; return m && m.a != null && m.done != null && m.done <= x.at ? i + .5 : i; };
   const own = sent.map(x => [spot(x), x]), slips = i => own.filter(o => o[0] === i).map(([, x]) => `<div class="msg slip"><span class="who">${IC.vine}${name} → ${esc(whose(x.to))}</span><div class="txt">${
     clip("s " + x.id, byMate("in", String(x.q || "").trim()))}</div>${clipMore("s " + x.id)}${x.answered ? "" : `<span class="slip-st">${t("gv_slip_wait")}</span>`}</div>`).join("");
   return slips(-1) + talk.map((m, i) => `<div class="msg ${m.from ? "peer" : famOther(m, n) ? `kin" style="--who:${famHue(m, n)}` : "me"}"><span class="who">${m.from ? `${m.from === "box" ? "" : IC.vine}${esc(whose(m.from))} → ${name}${m.re ? " (" + t("answer") + ")" : ""}` : famWriter(m, n)}</span>${said(m)}</div>` + slips(i) +
-    (m.a != null ? answer(m) : m.held ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("fm_held")}</div></div>` : `<div class="msg them wait${m === newest && st === "work" ? " is-work" : ""}"><span class="who">${name}</span>${waits(m)}</div>`) + slips(i + .5)).join("");
+    (m.a != null ? answer(m) : old ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("old_open")}</div></div>` : m.held ? `<div class="msg them held"><span class="who">${name}</span><div class="txt">${t("fm_held")}</div></div>` : `<div class="msg them wait${m === newest && st === "work" ? " is-work" : ""}"><span class="who">${name}</span>${waits(m)}</div>`) + slips(i + .5)).join("");
 }
 // Pictures of a conversation (ticket 38): those that came with a message (pics) and those an answer names (shows). The box
 // serves each at an address of its own; one that was just sent shows the small copy this page made of it.
 const picURL = (n, x) => `/api/agents/${pathOf(n)}/picture?path=${encodeURIComponent(x.path)}&v=${x.mark}`;
-const picsHTML = (n, list) => !list || !list.length ? "" : `<div class="pics">${list.map((x, i) => { const alt = esc(t("pic_n", {n: i + 1})); return x.path ?
+const picsHTML = (n, list, old) => !list || !list.length ? "" : `<div class="pics">${list.map((x, i) => { const alt = esc(t("pic_n", {n: i + 1})), at = old ? `/api/agents/${pathOf(n)}/earlier?id=${encodeURIComponent(old)}&picture=${encodeURIComponent(x.path)}` : "";
+  return old ? x.path ? `<a class="pic" href="${esc(at)}" target="_blank" rel="noopener" title="${esc(t("pic_open"))}"><img src="${esc(at)}" alt="${alt}" loading="lazy"></a>` : `<span class="lost">${t("old_pic")}</span>` : x.path ?
   `<button type="button" class="pic" data-act="picopen" data-pic="${esc(picURL(n, x))}" data-name="${esc(x.path.split("/").pop())}" title="${esc(t("pic_open"))}"><img src="${esc(picURL(n, x))}" alt="${alt}" loading="lazy"></button>` : `<span class="pic"><img src="${x.thumb}" alt="${alt}"></span>`; }).join("")}</div>`;
 // Where a picture stands below, its text needs neither what Markdown writes for a picture nor a line that is only its path.
-const plainPics = (text, shows) => shows && shows.length ? text.replace(/!\[([^\]\n]{0,200})\]\([^)\n]{1,400}\)/g, "$1").split("\n").filter(l => !shows.some(x => l.replace(/^[\s`*_<(-]+|[\s`*_>).]+$/g, "") === x.path)).join("\n").replace(/\n{3,}/g, "\n\n").trim() : text;
+const plainPics = (text, shows) => shows && shows.length ? text.replace(/!\[([^\]\n]{0,200})\]\([^)\n]{1,400}\)/g, "$1").split("\n").filter(l => !shows.some(x => l.replace(/^[\s`*_<(-]+|[\s`*_>).]+$/g, "") === (x.named || x.path))).join("\n").replace(/\n{3,}/g, "\n\n").trim() : text;
 function picOpen(e) {
   if ($(".dlg")) return;
   const d = document.createElement("div"); d.id = "picdlg"; d.className = "dlg";
@@ -6181,7 +6467,7 @@ function paintTalk(n, bottom) {
     }
     if (filled && (bottom || near)) el.scrollTop = el.scrollHeight;
   }
-  paintBusy(); paintNew(n); aloudPaint(); if (PICS.list.length) paintPics();   // its model may be another one now
+  paintBusy(); paintNew(n); paintOld(n); aloudPaint(); if (PICS.list.length) paintPics();   // its model may be another one now
   if (bottom || (changed && near)) toNewest(el, bottom);
   return changed;
 }
@@ -6192,7 +6478,7 @@ async function loadTalk(bottom) {
   if (n === "concierge") sawHello(r.talk, r.anew);
   if (n !== cur || !$("#msgs")) return;
   if (SENT && SENT.n === n && SENT.id && r.talk.some(m => m.id === SENT.id)) SENT = null;   // the box lists the message now
-  LIVE = {n, mate: r.mate || null, talk: r.talk, sent: r.sent || []};
+  LIVE = {n, mate: r.mate || null, talk: r.talk, sent: r.sent || [], earlier: r.earlier || []};
   paintTalk(n, bottom); aloudHear(n);
   const a = S.agents.find(x => x.name === n), q = x => (x && x.question ? x.question.id : "");
   if (bottom && $("#ask-open")) markAsk();
@@ -6274,7 +6560,7 @@ function keepSay() {
 }
 window.addEventListener("resize", () => { fitChat(); fitSay(); keepSay(); });   // a turned phone: the field's height follows its new width
 if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { fitChat(); keepSay(); });
-document.addEventListener("focusin", ev => { if (ev.target.id === "say") { keepSay(); setTimeout(keepSay, 350); } });
+document.addEventListener("focusin", ev => { if (ev.target.id === "say") { micCede(); keepSay(); setTimeout(keepSay, 350); } });
 function sawHello(talk, anew) { const h = !!anew || talk.some(m => !m.from);   // `anew`: the person emptied the conversation once, so they have written before
   if (h !== hello) { hello = h; if (S) renderSteps(); } }
 async function askHello() {  // has the person written to the concierge yet? Asked once, for the first steps.
@@ -6310,9 +6596,13 @@ async function loadPages() {
   const el = $("#pages"); if (n !== cur || !el) return;
   const list = (r && r.pages) || [];
   el.hidden = !list.length; if (!list.length) return;
-  setHTML(el, `<h2>${t("pages_h")}</h2><ul>` + list.slice(0, 6).map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${IC.file}<span>${esc(x.title)}</span>${x.folder ? `<small>${esc(x.folder.split("/")[0].slice(0, 10))}</small>` : ""}</a></li>`).join("") + "</ul>" +
-    (list.length > 6 ? `<div class="row"><a class="btn small" href="${esc(mateURL(n, ""))}" target="_blank" rel="noopener">${t("pages_all")}</a></div>` : ""));
+  const sets = fam() && S.me.admin && S.persons.some(p => p.kind === "child" && p.place === placeOf(n));   // the admin, at a child's Mate: what each page counts as
+  const note = x => x.as === "game" && x.left != null ? `<small>${t(x.left ? "pl_badge" : "pl_badge_0", {n: Math.ceil(x.left / 60)})}</small>` : "";
+  const counts = x => sets && x.as ? `<div class="pages-as"><label for="as-${esc(x.file)}">${t("pl_as")}</label><select id="as-${esc(x.file)}" data-kindof="${esc(x.file)}">${["game", "learn", "other"].map(k => `<option value="${k}"${x.as === k ? " selected" : ""}>${t("pl_k_" + k)}</option>`).join("")}</select></div>` : "";
+  setHTML(el, `<h2>${t("pages_h")}</h2>${sets ? `<p class="what">${t("pl_as_p")}</p>` : ""}<ul>` + list.slice(0, sets ? 30 : 6).map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${IC.file}<span>${esc(x.title)}</span>${x.folder ? `<small>${esc(x.folder.split("/")[0].slice(0, 10))}</small>` : ""}${note(x)}</a>${counts(x)}</li>`).join("") + "</ul>" +
+    (list.length > (sets ? 30 : 6) ? `<div class="row"><a class="btn small" href="${esc(mateURL(n, ""))}" target="_blank" rel="noopener">${t("pages_all")}</a></div>` : ""));
 }
+async function setKind(e) { const n = cur; try { await api(`/api/agents/${pathOf(n)}/kind`, {file: e.dataset.kindof, kind: e.value}); } catch (x) {} if (n === cur) loadPages(); }
 // Kept as the one way in: open a helper on its chat or its files.
 async function showAgent(n, what, path) {
   go("helfer", n, true);
@@ -6382,15 +6672,17 @@ document.addEventListener("dragleave", ev => { if (!ev.relatedTarget) $("#v-helf
 document.addEventListener("drop", ev => { if (!hasFiles(ev)) return; ev.preventDefault(); $("#v-helfer .chat")?.classList.remove("drop"); if (ev.target.closest?.("#v-helfer .chat")) addPics(ev.dataTransfer.files); });   // dropped beside it, the browser would leave the page for the file
 
 async function say(n) {
-  if (MIC) { if (!MIC.send) MIC.send = () => say(n); return micStop(); }   // the last words first, then this again
+  if (MIC && micKeeps(MIC)) { if (MIC.settles) return; await micSettle(MIC); }   // the last words first; it goes on listening
+  else if (MIC) { if (!MIC.send) MIC.send = () => say(n); return micStop(); }   // the last words first, then this again
   if (picWork) await picJob;   // a picture that was just chosen goes along
   const i = $("#say"), text = (i ? i.value : "").trim(), pics = PICS.n === n ? PICS.list : []; if (!text && !pics.length || !n || cur !== n) return;
-  aloudStop(); i.value = ""; fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
+  if (!MIC && $("#saynote")?.classList.contains("bad")) micNote("");   // what went wrong before is over
+  aloudStop(); i.value = ""; micTyped(); fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
   const sent = SENT = {n, text, pics: pics.length ? pics : undefined, id: ""}, takes = x => x && !["pause", "limit", "wait"].includes(stateOf(x)) && !(S.update && S.update.running);
   [S.agents.find(x => x.name === n), LIVE.n === n ? LIVE.mate : null].forEach(x => { if (!x) return; x.question = null; if (takes(x)) { x.state = "work"; x.hold = null; } });
   paintTalk(n, true); renderHelper(false); renderStart();
   let r = null; try { r = await api(`/api/agents/${pathOf(n)}/message`, pics.length ? {text, pictures: pics.map(p => p.data)} : {text}); } catch (e) {}
-  if (!r || r.error || !r.id) { if (SENT === sent) SENT = null; if (!r || r.error) { i.value = text; fitSay(); if (pics.length && PICS.n === n) { PICS = {n, list: pics.concat(PICS.list).slice(0, PIC_MOST), err: r && r.error === "day" ? "" : t("pic_err")}; paintPics(); } if (r && r.error === "day") micNote(t("fm_too_many"), true); } }
+  if (!r || r.error || !r.id) { if (SENT === sent) SENT = null; if (!r || r.error) { i.value = text + (i.value ? " " + i.value : ""); micTyped(); fitSay(); if (pics.length && PICS.n === n) { PICS = {n, list: pics.concat(PICS.list).slice(0, PIC_MOST), err: r && r.error === "day" ? "" : t("pic_err")}; paintPics(); } if (r && r.error === "day") micNote(t("fm_too_many"), true); } }
   else sent.id = r.id;   // the bubble goes when the box lists this message (loadTalk)
   await loadTalk(true); refresh();
 }
@@ -6417,58 +6709,89 @@ function micPaint(on) {
 }
 // The browser ends its recognition by itself after a pause, often after one sentence. The page then listens on, in a
 // new stretch, until the person ends it: by a second tap, by Send, or by leaving the view (his word, 2026-12-25).
-// After MIC_QUIET without a word it ends by itself, so that a microphone nobody thinks of does not stay open. On
-// phones a stretch is one sentence: Chrome on Android gives every sentence twice in its lasting mode.
-const MIC_QUIET = 120000, MIC_WAIT = 1500;   // ms
-const micLasting = () => !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+// After MIC_QUIET without a word it ends by itself, so that a microphone nobody thinks of does not stay open. When it ends
+// without the person's doing, the page says so. On Android a stretch is one sentence: Chrome there gives every sentence twice in
+// its lasting mode.
+// An iPhone or iPad has the lasting mode (ticket 39, second round). Apple's recognition goes on after a sentence there and calls a
+// pause "aborted". It has a fault (WebKit bug 321436): it can be open and hear nothing, without a word of it, after a page has
+// made a sound, and with iOS 27 mostly from the second opening on, until the browser is closed. So the page is silent before it
+// opens, opens as seldom as it can, and says after MIC_DEAF that nothing is heard. Where the lasting mode ends at once
+// (MIC_FAST), the page takes one sentence per stretch, as on Android.
+// Seen on a real iPhone (2026-12-27): the first opening hears, the next one mostly not, and after about a minute it hears again; on
+// an iPad it was fine. So Send does not close it there (micKeeps), but where answers are read aloud, which it would hear. A word
+// spoken by the page before it opens again did not help. The microphone on the device's own keyboard does not go through the
+// browser and always heard: mic_deaf sends the person there, and the page's own then lets go of the sound (micCede).
+const MIC_QUIET = 120000, MIC_WAIT = 1500, MIC_DEAF = 15000, MIC_FAST = 1000, MIC_BREATH = 400, MIC_SETTLE = 700;   // ms
+const micApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;   // an iPad can say that it is a Mac, and no Mac has a screen to touch
+const micLasting = () => micApple() || !/Android|Mobile/i.test(navigator.userAgent);
+const micKeeps = m => micApple() && m.lasting && !m.over && !!m.rec && !(aloudOn() && !aloudQuiet());
+const micSays = m => micNote(`<b>${t("mic_on")}</b> ${t(micKeeps(m) ? "mic_hint_on" : "mic_hint")}${m.first ? " " + t("mic_truth") : ""}`);
 function micStart() {
   const box = $("#say"); if (!box || !micClass() || MIC) return;
+  const v = voiceBox(), spoke = micApple() && v && (v.speaking || v.pending);
   aloudStop();   // it would hear the page
+  if (micApple() && document.activeElement === box) box.blur();   // the keyboard goes; a tap into the field brings it back, and micCede hears of it
   let told = micTold; try { told = told || localStorage.getItem("den-mic-told") === "1"; } catch (e) {}
   // base: the text the words follow; seen: the browser's results so far in this stretch; from: the first one that counts
-  const m = MIC = {rec: null, base: box.value, from: 0, seen: 0, err: "", first: !told, over: false, send: null, words: false, last: Date.now(), n: 0, quick: 0};
-  if (!micListen(m)) return;
+  const m = MIC = {rec: null, base: box.value, from: 0, seen: 0, err: "", first: !told, over: false, send: null, words: false, last: Date.now(), n: 0, quick: 0, short: false, deaf: false, quiet: false, open: Date.now(), tail: 0, skip: 0, settles: false};
+  m.look = setInterval(() => micLook(m), 1000);
   micTold = true; keep("den-mic-told", "1");
-  micPaint(true);
-  micNote(`<b>${t("mic_on")}</b> ${t("mic_hint")}${m.first ? " " + t("mic_truth") : ""}`);
+  if (spoke) setTimeout(() => { if (MIC === m && !m.over) micListen(m); }, MIC_BREATH);   // the voice lets go of the sound first
+  else if (!micListen(m)) return;
+  micPaint(true); micSays(m);
 }
 function micListen(m) {   // one stretch
-  m.from = m.seen = 0; m.err = ""; m.n++; m.began = Date.now();
+  m.from = m.seen = m.tail = m.skip = 0; m.err = ""; m.n++; m.began = m.open = Date.now(); m.lasting = micLasting() && !m.short;
   try {
     const rec = m.rec = new (micClass())(), lang = MIC_LANG[String(S.settings.language || "").toLowerCase()];
     if (lang) rec.lang = lang;
-    rec.interimResults = true; rec.continuous = micLasting(); rec.maxAlternatives = 1;
+    rec.interimResults = true; rec.continuous = m.lasting; rec.maxAlternatives = 1;
+    rec.onstart = () => { if (MIC !== m || m.rec !== rec) return; m.open = Date.now(); micHeard(m); };   // the browser may have asked for its permission first
     rec.onresult = ev => { const box = $("#say"); if (MIC !== m || m.rec !== rec || !box) return;
-      m.seen = ev.results.length; m.last = Date.now(); m.words = true;
-      let heard = ""; for (let k = m.from; k < ev.results.length; k++) heard += ev.results[k][0].transcript;
+      m.seen = ev.results.length; m.last = Date.now(); m.words = true; micHeard(m);
+      const said = k => (ev.results[k][0] || {}).transcript || "", end = m.seen - 1;
+      m.tail = m.seen && !ev.results[end].isFinal ? said(end).split(/\s+/).filter(Boolean).length : 0;   // how many words the open sentence has so far
+      let heard = ""; for (let k = m.from; k < m.seen; k++) heard += (k > m.from && ev.results[k - 1].isFinal ? " " : "") + (k === m.from && m.skip ? said(k).split(/\s+/).filter(Boolean).slice(m.skip).join(" ") : said(k));   // Safari puts nothing between two sentences
       heard = heard.replace(/\s+/g, " ").trim();
       if (!heard) return;
       box.value = m.base.replace(/\s+$/, "") + (m.base.trim() ? " " : "") + heard; fitSay(); box.scrollTop = box.scrollHeight; };
     rec.onerror = ev => { if (m.rec === rec) m.err = String(ev.error || "other"); };
     rec.onend = () => { if (m.rec === rec) micEnd(m); };
     rec.start(); return true;
-  } catch (e) { m.err = "other"; micDone(m); return false; }
+  } catch (e) { if (micApple() && m.lasting) { m.short = true; return micListen(m); } m.err = "other"; micDone(m); return false; }
+}
+function micHeard(m) { if (m.deaf) { m.deaf = false; micSays(m); } }
+// Looked at every second. A lasting stretch can stay open for an hour on Apple's devices: so the end after MIC_QUIET is here too.
+function micLook(m) {
+  if (MIC !== m || m.over || !m.rec) return;
+  const now = Date.now();
+  if (m.lasting && now - m.last > MIC_QUIET) { m.quiet = true; return micStop(); }
+  if (micApple() && !m.seen && !m.deaf && now - m.open > MIC_DEAF) { m.deaf = true; micNote(t("mic_deaf"), true); }
 }
 // A stretch has ended. Listen on, unless the person ended it, the browser reported an error, the page is out of
 // sight, nobody has spoken for a while, or the browser ends each stretch at once.
 function micEnd(m) {
   if (MIC !== m) return;
-  const box = $("#say"), now = Date.now();
+  const box = $("#say"), now = Date.now(), apple = micApple(), pause = !m.err || m.err === "no-speech" || apple && m.err === "aborted";
   m.quick = now - m.began < 300 && !m.seen ? m.quick + 1 : 0;
-  if (m.over || !box || document.hidden || (m.err && m.err !== "no-speech")) return micDone(m);
+  if (m.over || !box || document.hidden) return micDone(m);
+  if (apple && m.lasting && !m.seen && now - m.began < MIC_FAST && !/not-allowed|audio-capture/.test(m.err)) m.short = true;
+  else if (!pause) return micDone(m);
   if (m.quick > 4) { m.err = "other"; return micDone(m); }
-  if (now - m.last > MIC_QUIET) { m.err = "no-speech"; m.words = false; return micDone(m); }
-  m.base = box.value; micListen(m);
+  if (now - m.last > MIC_QUIET) { m.quiet = true; return micDone(m); }
+  m.base = box.value; if (micListen(m) && m.short && m.n === 2) micSays(m);   // Send ends that kind
 }
-// Listening is over, for good; an error is said in one sentence. A message that waited for the last words goes now.
+// Listening is over, for good; what the person did not end themselves is said in one sentence. A message that waited for the last words goes now.
 function micDone(m) {
   if (MIC !== m) return;
-  MIC = null; micPaint(false);
+  MIC = null; clearInterval(m.look); micPaint(false);
   const key = {"not-allowed": "mic_err_denied", "service-not-allowed": "mic_err_denied", "audio-capture": "mic_err_nomic", network: "mic_err_net", "no-speech": "mic_err_nospeech"};
   // no fault to speak of: stopped, silence after words, or a browser that wants a tap before it listens again
-  const fine = !m.err || m.err === "aborted" || (m.err === "no-speech" && m.words) || (m.n > 1 && key[m.err] === "mic_err_denied");
-  if (!fine) micNote(t(key[m.err] || "mic_err_other"), true);
-  else micNote(m.first ? t("mic_truth") : "");
+  const fine = !m.err || m.err === "aborted" || (m.err === "no-speech" && m.words) || (m.n > 1 && key[m.err] === "mic_err_denied"), truth = m.first ? t("mic_truth") : "";
+  if (m.deaf && !m.send && (fine || m.quiet)) micNote(t("mic_deaf"), true);   // also after the person's tap: it says what helps
+  else if (m.quiet) micNote(t("mic_err_nospeech"), true);
+  else if (!fine) micNote(t(key[m.err] || "mic_err_other"), true);
+  else micNote(m.over ? truth : t("mic_ended") + (truth ? " " + truth : ""));
   if (m.send) m.send(); else aloudLater();
 }
 // The person ends it. The browser still gives the last words (stop); one that never says it has ended is not waited for.
@@ -6476,9 +6799,18 @@ function micStop() { const m = MIC; if (!m || m.over) return; m.over = true;
   try { m.rec.stop(); } catch (e) { return micDone(m); }
   setTimeout(() => micDone(m), MIC_WAIT); }
 // The view goes away: the end at once.
-function micDrop() { const m = MIC; if (!m) return; m.over = true; m.err = ""; try { m.rec.abort(); } catch (e) {} micDone(m); }
-// The person types while the page listens: their text stands, and what is said from the next sentence on follows it.
-function micTyped() { const m = MIC, box = $("#say"); if (m && box) { m.base = box.value; m.from = m.seen; } }
+function micDrop() { const m = MIC; if (!m) return; m.over = true; m.err = ""; m.deaf = m.quiet = false; try { m.rec.abort(); } catch (e) {} micDone(m); }
+// It hears nothing, and the person goes to the field, as mic_deaf says: the keyboard's microphone gets the sound to itself. The sentence stays until Send.
+function micCede() { const m = MIC; if (!m || !m.deaf || m.over) return; m.over = true; m.err = ""; try { m.rec.abort(); } catch (e) {} micDone(m); }
+// The person types while the page listens, or has sent what stood there: the field stands as it is, and what is said from the next
+// sentence on follows it. On Apple's devices from the next word on: there a sentence may stay open for as long as the page listens.
+function micTyped() { const m = MIC, box = $("#say"); if (!m || !box) return; m.base = box.value; m.skip = micApple() ? m.tail : 0; m.from = m.skip ? m.seen - 1 : m.seen; }
+// Send, while it goes on listening: the last words come a moment after they are said.
+async function micSettle(m) {
+  m.settles = true; const t0 = Date.now();
+  while (MIC === m && m.words && Date.now() - m.last < MIC_SETTLE && Date.now() - t0 < MIC_WAIT) await new Promise(r => setTimeout(r, 50));
+  m.settles = false; m.last = Date.now();
+}
 function micToggle() { if (MIC) micStop(); else micStart(); }
 // ---------- answers read aloud (ticket 42, DEC 176) ----------
 // The page reads each new answer of the open conversation out, by itself: only what a Mate answered to this person. In a family
@@ -6644,6 +6976,7 @@ function renderHarnesses() {
     c.querySelector(".t").textContent = tt && !tt.running ? `${t("test_answer")} (${tt.secs}s${tt.model ? ", " + tt.model : ""}): ${String(tt.text || "").slice(0, 300)}` : "";
   }
   const note = Object.values(S.harnesses).every(h => h.installed) ? "" : t("install_note");
+  const open_ = notApart(); $("#apart").hidden = !open_; setHTML($("#apart"), open_ ? IC.ring + `<span>${t("apart_p")}</span>` : "");
   ["#install", "#startnote"].forEach(s => { const e = $(s); e.hidden = !note; setHTML(e, note ? IC.ring + `<span>${note}</span>` : ""); });
 }
 const lpOf = id => document.querySelector(`#h-${id} .lp`);
@@ -6721,12 +7054,17 @@ function capStep(d) { const i = $("#cap"); i.value = Math.max(0, (parseFloat(i.v
 function renderUpdate() {
   const u = S.update || {}, v = u.versions || {};
   setHTML($("#versions"), Object.keys(S.harnesses).map(h => `<tr><td>${esc(S.harnesses[h].title)}</td><td>${esc(v[h] || "?")}</td></tr>`).join(""));
-  $("#upd-note").textContent = u.running ? t("upd_running") : u.last ? t("upd_last", {d: when(u.last)}) : "";
-  $("#upd").disabled = !!u.running;
+  const busy = u.running || u.looking;
+  $("#upd-note").textContent = busy ? t("upd_running") : u.last ? t("upd_last", {d: when(u.last)}) : "";
+  $("#upd").disabled = !!busy;
   // a try that did not go well: said in plain words until one goes well (the box tries again by itself)
-  const f = u.running ? null : u.failed, fail = $("#upd-fail"), names = f ? (f.programs || []).map(h => (S.harnesses[h] || {}).title || h) : [];
+  const f = busy ? null : u.failed, fail = $("#upd-fail"), names = f ? (f.programs || []).map(h => (S.harnesses[h] || {}).title || h) : [];
   fail.hidden = !f;
   setHTML(fail, f ? IC.ring + `<span>${t("upd_failed", {d: esc(when(f.at))})}${names.length ? " " + t("upd_failed_p", {names: esc(names.join(", "))}) : ""}</span>` : "");
+  // a newer version that failed its trial is not taken: which one, and what the Mates work with instead
+  const held = busy ? [] : Object.entries(u.held || {}).filter(([h]) => S.harnesses[h]), hold = $("#upd-held");
+  hold.hidden = !held.length;
+  setHTML(hold, held.length ? IC.ring + `<span>${held.map(([h, x]) => t("upd_held", {name: esc(S.harnesses[h].title), new: esc(x.version), v: esc((String(v[h]).match(/\d+(\.\d+)+/) || ["?"])[0])})).join("<br>")}</span>` : "");
 }
 async function updateNow() { await api("/api/update", {}); refresh(); }
 // The version of the box (ticket 40): what one has, whether there is a newer one, and the click that brings it. Of a build between
@@ -6787,7 +7125,7 @@ function renderHelp() {
   // folded away. Once opened it stays open when the help is drawn again (another language, another look).
   const was = $("#tech"), tech = `<details class="more" id="tech"${was && was.open ? " open" : ""}><summary>${t("tech_h")}</summary><p>${t("tech_1")}</p><p>${t("tech_2")}</p><p>${t("tech_3")}</p></details>`;
   // 31 says that a family can join in: in a family its own part of the help stands at the top in its place
-  const qa = ids => !boss() ? "" : `<div class="card panel"><div class="qa">${ids.filter(i => i !== 31 || !fam()).map(i => `<div><h2>${t("q" + i)}</h2><p>${t("a" + i)}</p>${i === 10 ? tech : ""}</div>`).join("")}</div></div>`;
+  const qa = ids => !boss() ? "" : `<div class="card panel"><div class="qa">${ids.filter(i => i !== 31 || !fam()).map(i => `<div><h2>${t("q" + i)}</h2><p>${t("a" + i, i === 37 ? {keys: notApart() ? t("apart_p") : t("a37_keys")} : undefined)}</p>${i === 10 ? tech : ""}</div>`).join("")}</div></div>`;
   const word = stateWord(), says = {work: t("l_work"), rest: t("l_rest"), need: t("l_need"), pause: t("l_pause"), wait: t("l_wait"), limit: t("l_limit"), problem: t("l_problem")};
   // Skills and what a Mate learns (ticket 25): a part of its own. What to write to a Mate stands as a message
   // would (.ex), to be typed as it stands. Its last piece lists the skills every Mate has from the start, by the
@@ -6810,7 +7148,7 @@ function renderHelp() {
     part(t("ht_d_h"), P(t("ht_d_1"))) +
     part(t("ht_e_h", {n}), P(t("ht_e_1", {n}))) +
     part(t("ht_f_h"), P(t("ht_f_1", {where: t("gv_h")})), `<p><a class="btn small" href="?view=flurfunk" data-go="flurfunk">${IC.vine}${t("gv_h")}</a></p>`) + "</div></div>";
-  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 35, 33, 3, 4, 32, 11]) + qa([10, 5, 6, 7, 8, 34]) + learn + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
+  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 35, 33, 3, 4, 32, 11]) + qa([10, 5, 6, 37, 7, 8, 34, 36]) + learn + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
     Object.keys(says).map(s => `<li><span class="state s-${s}">${icon(s)}${word[s]}</span><span class="d">${says[s]}</span></li>`).join("") + "</ul></div>" +
     `<div class="card panel wide" id="rep"><h2>${t("rep_h")}</h2><p>${t("rep_p")}</p>
       <div class="row"><button class="btn primary" type="button" data-act="report">${t("rep_btn")}</button><span id="rep-st" class="muted" role="status"></span></div>
@@ -6967,13 +7305,14 @@ async function refresh() {
   S = famState(s);
   if (boxOther() || toThen()) return;
   hideWho();
+  playStart();
   const fresh = mine >= lookSince, boxLook = LOOKS[S.settings.look] ? S.settings.look : "d", look = lookURL || (fresh ? boxLook : LOOK);
   if (fresh && boxLook !== lookKept) { lookKept = boxLook; keep("den-look", boxLook); }
   if (look !== LOOK) applyLook(look);
   const L = S.settings.language ? langCode(S.settings.language) : LANG;
   const turned = L !== LANG;
   if (turned) { LANG = L; keep("den-lang", L); document.documentElement.lang = L; $$("#harnesses li").forEach(e => e.remove()); translateStatic(); }
-  if (!S.settings.language) showLangDialog(); else if (lookAsk()) showLookDialog();
+  if (!PLAYS) { if (!S.settings.language) showLangDialog(); else if (lookAsk()) showLookDialog(); }   // nothing is asked over a game
   renderAll(); askHello();
   if (turned && openLogin) openPanel(openLogin);
 }
@@ -6982,7 +7321,7 @@ const ACTS = {
   lang: showLangDialog, langclose: closeDialog, lookskip: closeDialog, langother: () => setLang($("#langother").value),
   keys: saveKeys, capless: () => capStep(-1), capmore: () => capStep(1), update: updateNow, boxlook: boxLook, boxgo: () => boxGo(false), boxanyway: () => boxGo(true), boxcancel: () => { boxAsk = null; renderBox(); }, pw: savePw, files: showFiles, report: copyReport,
   toask: toAsk, mic: micToggle, pick: () => $("#pick").click(), picoff: picOff, picopen: picOpen,
-  asknew: askNew, newgo: newTalk, aloud: aloudTurn, again: aloudAgain, aloudset: aloudSet,
+  asknew: askNew, newgo: newTalk, readold: readOld, aloud: aloudTurn, again: aloudAgain, aloudset: aloudSet,
   retire: retireMate, bringback: bringBack, askdelete: askDelete, delgo: deleteMate, delcancel: closeDialog,
   knowedit: e => knowOpen(e, false), knowarm: e => knowOpen(e, true), knowsave: knowSave, knowgo: knowGo, knowcancel: knowClose,
   tolearn: toLearn, totalk: () => helpPart("#help-talk"), clip: turnClip, sharedarm: sharedOpen, sharedgo: sharedGo, sharedcancel: sharedClose, websearch: setWebsearch,
@@ -7012,6 +7351,7 @@ document.addEventListener("change", ev => {
   const e = ev.target;
   if (e.dataset.harness) { e.blur(); setH(e.dataset.harness, e.value); }
   else if (e.dataset.mmodel) { e.blur(); setMateModel(e.dataset.mmodel, e.value); }
+  else if (e.dataset.kindof) setKind(e);
   else if (e.dataset.model !== undefined) { e.blur(); setModel(e.dataset.model, e.value); }
   else if (e.id === "pick") { addPics(e.files); e.value = ""; }
   else if (e.id === "cap") saveCap();
@@ -7021,7 +7361,7 @@ function fitSay() { const e = $("#say"), m = $("#msgs"); if (!e) return; const n
   e.style.height = "auto"; e.style.height = Math.min(e.scrollHeight + 3, 180) + "px"; if (near) m.scrollTop = m.scrollHeight; }
 document.addEventListener("input", ev => {
   if (ev.target.id === "refresh") $("#refresh-out").textContent = t("refresh_out", {n: ev.target.value});
-  else if (ev.target.id === "say") { micTyped(); fitSay(); }
+  else if (ev.target.id === "say") { micCede(); micTyped(); fitSay(); }
   else if (ev.target.id === "knew") fitNew();
 });
 document.addEventListener("submit", ev => { if (ev.target.id === "composer") { ev.preventDefault(); say(cur); } else if (ev.target.id === "knowadd") { ev.preventDefault(); knowAdd(); } });
@@ -7120,7 +7460,7 @@ function famTurn() {
   if (S && (view === "start" || view === "helfer" || !mayView(view))) go(mayView(view) ? view : "start", null, false);
 }
 function forgetAll() {
-  S = FAM = KNOWN = SHARED = VINE = FEW = SK = SENT = null; PICS = {n: "", list: [], err: ""}; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: []}; POST.clear(); stateShown = stateAsked + 1; ALOUD.known = {}; ALOUD.now = ALOUD.later = null;
+  S = FAM = KNOWN = SHARED = VINE = FEW = SK = SENT = null; PICS = {n: "", list: [], err: ""}; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: [], earlier: []}; oldOpen = false; POST.clear(); stateShown = stateAsked + 1; ALOUD.known = {}; ALOUD.now = ALOUD.later = null;
   Object.assign(FV, {who: "", add: false, draft: null, all: false}); Object.assign(FK, {who: "", open: "", mode: "", err: "", level: "mine"});
   ["#chips", "#scene-wide", "#scene-stack", "#hlist", "#retired", "#steps", "#v-helfer", "#v-familie", "#v-tuer", "#know", "#know3", "#shared", "#vine", "#keys", "#harnesses", "#versions", "#ts", "#fam-wish", "#fam-me", "#costline", "#langname", "#rep-text"].forEach(q => { const e = $(q); if (e) { e.innerHTML = ""; e._h = null; e.value = ""; } });
   famTurn();
@@ -7165,6 +7505,80 @@ function renderMe() {   // who is at this device, on every view, with the way ou
 function meMenu(on) { if (meOpen === on) return; meOpen = on; renderMe(); const e = $(on ? "#fam-chip .memenu a" : "#fam-chip .mechip"); if (e) e.focus(); }
 document.addEventListener("click", ev => { if (meOpen && !ev.target.closest('[data-act="memenu"]')) { meOpen = false; renderMe(); } });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && meOpen) { ev.stopPropagation(); meMenu(false); } }, true);
+
+// ---------- a game, and the time for playing (ticket 45) ----------
+// A Mate marks what it makes as a game, as something to learn with, or as something else, and the admin can change the mark. A game
+// of somebody who has a time for playing is opened here, in a frame: /?play=<its address>. This page counts while it can be seen,
+// tells the box every ten seconds, and closes the game when its time or the day's is over. What a child learns with opens the same
+// way, without an end: only its time is counted, for the admin. The game lies in a sandbox and reaches nothing of it. What the game keeps for itself (STAND_IN in den.py) is held for it here, until the page is closed.
+const PLAYS = (() => { const x = new URLSearchParams(location.search).get("play") || ""; return /^\/m\/[^\/\\]/.test(x) ? x : ""; })();
+const PLAY_SAYS = 10, PLAY_LOW = 30;   // seconds: how often the box is told, and from when on the time is shown in red
+let PLAY = null;
+const playClock = n => { n = Math.max(0, Math.ceil(n)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); };
+const playKeep = () => "den-play:" + S.me.who + ":" + PLAYS;
+async function playStart() {
+  if (!PLAYS || !fam()) return;
+  if (PLAY) { if (PLAY.over && Date.now() - PLAY.asked > 10000) playAgain(); return; }
+  const mine = PLAY = {r: null, left: 0, seen: 0, at: 0, over: false, asked: Date.now()};
+  let r = null; try { r = await api("/api/play?page=" + encodeURIComponent(PLAYS)); } catch (e) {}
+  if (!r) { if (PLAY === mine) PLAY = null; return; }   // the box did not answer: asked again with the next look at the state
+  if (!r.error && r.left == null && !r.src) return leaveTo(PLAYS);   // nothing of it is counted: opened as a page
+  mine.r = r; document.documentElement.classList.add("atplay"); document.title = (r.title || t("pl_view")) + " · " + t("w_product");
+  const el = $("#play"); el.hidden = false; el.setAttribute("aria-label", t(r.kind === "learn" ? "pl_k_learn" : "pl_view"));
+  el.innerHTML = `<div class="pl-bar"><a class="btn small" id="pl-back" href="${r.mate ? `/?view=helfer&h=${encodeURIComponent(r.mate)}` : "/"}">${IC.back}${t("pl_back")}</a><h1>${esc(r.title || "")}</h1><span class="pl-time" id="pl-time" role="timer"></span></div><div class="pl-stage" id="pl-stage"></div>`;
+  if (r.error) { mine.over = true; mine.asked = Infinity; $("#pl-stage").innerHTML = `<div class="pl-end"><h2>${t("pl_gone")}</h2></div>`; return; }
+  if (r.src) playGo(); else playOver(r);
+}
+function playGo() {
+  const f = document.createElement("iframe"), p = PLAY; let kept = ""; try { kept = sessionStorage.getItem(playKeep()) || ""; } catch (e) {}
+  Object.assign(p, {over: false, free: p.r.left == null, left: p.r.left, by: p.r.by, seen: 0, at: performance.now()});
+  f.title = p.r.title || t("pl_view"); f.allow = "fullscreen; autoplay; gamepad; accelerometer; gyroscope"; f.src = p.r.src + (kept.startsWith("#~") ? kept : "");
+  f.addEventListener("load", () => f.focus());
+  $("#pl-stage").replaceChildren(f); clearInterval(p.timer); p.timer = setInterval(playTick, 500); playTick();
+}
+function playTick() {
+  const p = PLAY, now = performance.now(), d = Math.min(now - p.at, 2000) / 1000; p.at = now;   // a device that slept did not play
+  if (p.over) return;
+  if (!document.hidden) { p.seen += d; p.left -= d; }
+  const e = $("#pl-time"), w = p.free ? "" : t("pl_left", {t: playClock(p.left)}); if (e.textContent !== w) e.textContent = w; e.classList.toggle("low", !p.free && p.left <= PLAY_LOW);
+  if (!p.free && p.left <= 0) playEnd(); else if (p.seen >= PLAY_SAYS && !p.saying) playSay();
+}
+async function playSay() {   // what could be seen since the last time; the box answers what is left. When it does not answer, this page goes on counting
+  const p = PLAY, secs = Math.round(p.seen * 10) / 10; if (secs <= 0) return null; p.seen -= secs; p.saying = true; let r = null;
+  try { r = await (await fetch("/api/play", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json", "X-Den": "1"}, body: JSON.stringify({page: PLAYS, secs})})).json(); } catch (e) {}
+  p.saying = false; if (!r || r.error) { p.seen += secs; return null; }
+  p.free = r.left == null; if (!p.free) { p.left = r.left - Math.max(0, p.seen); p.by = r.by; }
+  return r;
+}
+async function playEnd() {
+  const p = PLAY; p.over = true; p.asked = Date.now(); clearInterval(p.timer); $("#pl-stage").replaceChildren(); $("#pl-time").textContent = "";
+  while (p.saying) await new Promise(r => setTimeout(r, 100));
+  const r = await playSay(); if (r && (r.left == null || r.left > 3)) return playAgain(true);   // the admin gave more in the last seconds
+  playOver({by: p.by});
+}
+function playOver(r) {
+  const p = PLAY, day = r.by === "day"; p.over = true; p.asked = Date.now();
+  $("#pl-stage").innerHTML = `<form class="pl-end" id="pl-form"><h2 tabindex="-1">${t(day ? "pl_over_day" : "pl_over_game")}</h2>${p.r.mine ? `<p>${t(day ? "pl_over_day_p" : "pl_over_game_p")}</p>
+    <textarea id="pl-wish" rows="3" maxlength="4000" aria-label="${esc(t(day ? "pl_over_day_p" : "pl_over_game_p"))}" placeholder="${esc(t("pl_ph"))}"></textarea><p class="err" role="alert" id="pl-err"></p><div class="row"><button class="btn primary" type="submit">${esc(t("pl_send", {name: disp(p.r.mate)}))}</button></div>`
+    : `<p>${t("pl_over_other")}</p>`}<div class="row" id="pl-more"></div></form>`;
+  const h = $("#pl-stage h2"); if (h) h.focus({preventScroll: true});
+}
+async function playAgain(now) {   // the admin can give more minutes, and the Mate may have made a better version meanwhile
+  const p = PLAY; if (!p.r || p.r.error) return; p.asked = Date.now(); let r = null; try { r = await api("/api/play?page=" + encodeURIComponent(PLAYS)); } catch (e) {}
+  if (!r || r.error || !p.over) return; if (r.left == null && !r.src) return leaveTo(PLAYS);
+  if (r.src) { p.r = r; if (now) return playGo(); const e = $("#pl-more"); if (e && !e.firstChild) e.innerHTML = `<button class="btn" type="button" data-act="playgo">${t("pl_again")}</button>`; } else if (now) playOver(r);
+}
+async function playWish() {
+  const p = PLAY, e = $("#pl-wish"), text = e ? e.value.trim() : ""; if (!text) { if (e) e.focus(); return; }
+  const b = $('#pl-form [type="submit"]'); b.disabled = true; let r = null;
+  try { r = await api(`/api/agents/${pathOf(p.r.mate)}/message`, {text: t("pl_msg", {title: p.r.title, file: p.r.file}) + text}); } catch (x) {}
+  if (r && r.id) return leaveTo("/?view=helfer&h=" + encodeURIComponent(p.r.mate));
+  b.disabled = false; $("#pl-err").textContent = t(r && r.error === "day" ? "fm_too_many" : "pl_err");
+}
+window.addEventListener("message", ev => { const f = $("#pl-stage iframe"), d = ev.data; if (f && ev.source === f.contentWindow && d && d.den === "keep" && typeof d.hash === "string" && d.hash.startsWith("#~") && d.hash.length < 60001) try { sessionStorage.setItem(playKeep(), d.hash); } catch (e) {} });
+document.addEventListener("visibilitychange", () => { if (PLAY && PLAY.timer && !PLAY.over && document.hidden && !PLAY.saying) playSay(); });
+window.addEventListener("pagehide", () => { if (PLAY && PLAY.timer && !PLAY.over) playSay(); });
+document.addEventListener("submit", ev => { if (ev.target.id === "pl-form") { ev.preventDefault(); playWish(); } });
 
 // ---------- "who are you?": a door for each person, then the PIN ----------
 // The box names the persons to whoever opens the page, and nothing else (GET /api/who). A PIN has 4 to 6 digits, so it is the
@@ -7405,7 +7819,8 @@ const FV = {who: "", add: false, kind: "child", draft: null, all: false, err: ""
 const famKind = p => p.admin ? t("fm_admin") : p.kind === "child" ? t("fm_child") : p.kind === "family" ? t("fm_everyone") : t("fm_adult");
 const matesOf = p => S.agents.filter(a => placeOf(a.name) === p.place).length;
 const nMates = n => t(n === 1 ? "fm_mates_1" : "fm_mates_n", {n});
-const STEPS_DAY = [0, 5, 10, 15, 20, 30, 40, 60, 80, 100, 150, 200, 300, 500, 1000];
+const STEPS = {messages: [0, 5, 10, 15, 20, 30, 40, 60, 80, 100, 150, 200, 300, 500, 1000], play: [0, 5, 10, 15, 20, 30, 45, 60, 90, 120], play_each: [0, 1, 2, 3, 5, 10, 15, 20, 30]};   // 0: no limit
+const stepOf = (key, now, words) => `<div class="step"><button class="btn" type="button" data-fstep="${key}" data-d="-1" aria-label="${esc(t("fm_less"))}"${now === 0 ? " disabled" : ""}>−</button><span aria-live="polite">${words}</span><button class="btn" type="button" data-fstep="${key}" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>`;
 const segOf = (key, now, list, label) => `<div class="seg" role="group" aria-label="${esc(label)}">${list.map(([v, w]) => `<button type="button" data-fset="${key}" data-v="${esc(String(v))}" aria-pressed="${v === now}">${esc(w)}</button>`).join("")}</div>`;
 function famModels() {   // every model the box offers, by its service: [service, its name, [model, its words] ...]; "" is the service's own choice
   return Object.entries(S.harnesses).filter(([, h]) => h.installed).map(([h, x]) => [h, x.title, [["", t("model_own")]].concat(((h === "opencode" ? (S.opencode || {}).models : ((S.models || {})[h] || {}).list) || []).map(m => [m, modelLabel(m, h)]))]);
@@ -7443,7 +7858,9 @@ function renderFamilie(force) {
       ${house || own ? "" : rz(esc(t("fm_sees", {name: p.name})), segOf("sees", p.sees, LOOK === "c" ? [["own", t("fm_sees_own_c")], ["all", t("fm_sees_all_c")]] : [["own", t("fm_sees_own_d")], ["all", t("fm_sees_all_d")]], t("fm_sees", {name: p.name})) + `<small>${esc(t("fm_sees_p", {name: p.name}))}</small>`)}
       ${rz(esc(t("fm_doors", {of: ofName(p.name)})), segOf("doors", p.doors, [["none", t("fm_doors_none")], ["mine", t("fm_doors_mine", {of: ofName(p.name)})], ["all", t("fm_doors_all")]], t("fm_doors", {of: ofName(p.name)})) + `<small>${own || house ? t("fm_doors_p_own") : esc(t("fm_doors_p", {name: p.name}))}</small>`)}
       ${house || own ? "" : rz(t("fm_new"), segOf("new", typeof p.new === "number" ? "n" : p.new, [["no", t("fm_no")], ["ask", t("fm_new_ask", {name: p.name})], ["n", t("fm_new_n", {n: typeof p.new === "number" ? p.new : 3})]], t("fm_new")) + (typeof p.new === "number" ? `<div class="step"><button class="btn" type="button" data-fstep="new" data-d="-1" aria-label="${esc(t("fm_less"))}"${p.new <= 1 ? " disabled" : ""}>−</button><span aria-live="polite">${nMates(p.new)}</span><button class="btn" type="button" data-fstep="new" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>` : ""))}
-      ${house || own ? "" : rz(t("fm_day_h"), `<div class="step"><button class="btn" type="button" data-fstep="messages" data-d="-1" aria-label="${esc(t("fm_less"))}"${day === 0 ? " disabled" : ""}>−</button><span aria-live="polite">${day ? t("fm_msgs", {n: day}) : t("fm_msgs_0")}</span><button class="btn" type="button" data-fstep="messages" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>${p.used != null ? `<small>${t("fm_used", {n: p.used})}</small>` : ""}`)}
+      ${house || own ? "" : rz(t("fm_day_h"), stepOf("messages", day, day ? t("fm_msgs", {n: day}) : t("fm_msgs_0")) + `${p.used != null ? `<small>${t("fm_used", {n: p.used})}</small>` : ""}`)}
+      ${house || own ? "" : rz(t("fm_play"), stepOf("play", p.play, p.play ? t("fm_play_day", {n: p.play}) : t("fm_play_day_0")) + " " + stepOf("play_each", p.play_each, p.play_each ? t(p.play_each === 1 ? "fm_play_each_1" : "fm_play_each", {n: p.play_each}) : t("fm_play_each_0")) +
+        (p.play || p.play_each ? `<small>${t("fm_play_p")}</small>` : "") + famSpent(p) + (p.play || p.play_each ? `<div class="row"><button class="btn small" type="button" data-act="fammore">${t("fm_play_more")}</button></div>` : ""), " up")}
       ${house ? "" : rz(t("fm_short"), segOf("short", p.short, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_short")) + (p.short ? `<small>${esc(t("fm_short_p", {name: p.name}))}</small>` : ""))}
       ${house ? "" : rz(t("fm_aloud"), segOf("aloud", p.aloud, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_aloud")) + (p.aloud ? `<small>${esc(t("fm_aloud_p", {name: p.name}))}</small>` : ""))}
       ${house || own ? "" : rz(`<label for="fv-words">${esc(t("fm_words", {name: p.name}))}</label>`, `<textarea id="fv-words" rows="4" maxlength="4000" placeholder="${esc(t("fm_words_ph"))}">${esc(FV.draft != null ? FV.draft : p.words || "")}</textarea><div class="row"><button class="btn small" type="button" data-act="famwords">${t("save")}</button></div>`, " up")}
@@ -7456,8 +7873,8 @@ function renderFamilie(force) {
     <div class="famv${FV.open ? " one" : ""}"><div class="plist">${list}</div><div class="pview"><button class="back" type="button" data-act="famlist">${IC.back}${t("fm_nav")}</button>${body}</div></div>`;
   if (el._h !== html) { const f = a && el.contains(a) && a.dataset ? Object.entries(a.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join("") : ""; el._h = html; el.innerHTML = html; if (f) { const b = $("#v-familie " + f); if (b) b.focus({preventScroll: true}); } }
 }
-async function famSet(body) {   // one thing of the frame, kept at once
-  const who = FV.who, ask = ++famAsk; FV.err = ""; let r = null; try { r = await api(`/api/family/${who}/change`, body); } catch (e) {}
+async function famSet(body, what) {   // one thing of the frame, kept at once
+  const who = FV.who, ask = ++famAsk; FV.err = ""; let r = null; try { r = await api(`/api/family/${who}/${what || "change"}`, body); } catch (e) {}
   if (ask === famAsk && r && r.persons) FAM = r;
   FV.err = r && r.ok ? "" : famSays(r); FV.say = r && r.ok ? t("saved") : ""; clearTimeout(FV.t); FV.t = setTimeout(() => { FV.say = ""; const e = $("#fv-say"); if (e) e.textContent = ""; if ($("#v-familie")) $("#v-familie")._h = null; }, 2500);
   renderFamilie(true); refresh(); return !!(r && r.ok);
@@ -7465,9 +7882,15 @@ async function famSet(body) {   // one thing of the frame, kept at once
 function famStep(e) {
   const p = FAM.persons[FV.who], d = Number(e.dataset.d); if (!p) return;
   if (e.dataset.fstep === "new") { famSet({new: Math.min(100, Math.max(1, p.new + d))}); return; }
-  const l = STEPS_DAY, i = d > 0 ? l.findIndex(x => x > p.messages) : l.length - 1 - l.slice().reverse().findIndex(x => x < p.messages);
-  if (d > 0 && i < 0) return; famSet({messages: l[Math.max(0, i)]});
+  const k = e.dataset.fstep, l = STEPS[k], i = d > 0 ? l.findIndex(x => x > p[k]) : l.length - 1 - l.slice().reverse().findIndex(x => x < p[k]);
+  if (d > 0 && i < 0) return; famSet({[k]: l[Math.max(0, i)]});
 }
+const famTime = n => { n = n > 0 ? Math.max(1, Math.round(n / 60)) : 0; return n < 60 ? n + " min" : Math.floor(n / 60) + " h" + (n % 60 ? " " + n % 60 + " min" : ""); };
+function famSpent(p) {   // how long this person played and learned with what Mates made: today, by page, and in seven days
+  const x = p.spent; if (!x) return ""; const both = o => ({p: famTime(o.play), l: famTime(o.learn)});
+  return `<small id="fv-spent"><b>${t("fm_played", both(x))}</b>${p.play_more ? " " + t("fm_play_given", {n: p.play_more}) : ""}${x.pages.length ? "<br>" + x.pages.map(y => `<a ${goAttrs(y.mate)}>${esc(y.title)}</a> ${famTime(y.secs)}${y.kind === "learn" ? ` (${t("pl_k_learn")})` : ""}`).join(", ") : ""}<br>${t("fm_played_week", both(x.week))}</small>`;
+}
+function famMore() { return famSet({minutes: 10}, "more"); }   // for today only
 function famModel(k) {
   const p = FAM.persons[FV.who]; if (!p) return;
   if (!k) { if (p.models.length) famSet({models: []}); return; }
@@ -7648,7 +8071,7 @@ function famHelp() {   // the help's part on the family: only in one
   if (!fam()) return "";
   const P = x => `<p>${x}</p>`, part = (h, ...b) => `<div class="hs"><h3>${h}</h3>${b.join("")}</div>`, b = esc(chief());
   return `<div class="card panel wide" id="help-family"><h2>${t("fm_help_h")}</h2><p>${t("fm_help_p")}</p><div class="hsgrid">` +
-    part(t("fm_help_a_h"), P(LOOK === "c" ? t("fm_help_a_c") : t("fm_help_a_d"))) + part(t("fm_help_b_h"), P(S.me.admin ? t("fm_help_b_a") : t("fm_help_b", {boss: b}))) +
+    part(t("fm_help_a_h"), P(LOOK === "c" ? t("fm_help_a_c") : t("fm_help_a_d"))) + part(t("fm_help_b_h"), P(S.me.admin ? t("fm_help_b_a", {n: S.me.keeps}) : t("fm_help_b", {boss: b, n: S.me.keeps}))) +
     part(t("fm_help_c_h"), P(t("fm_help_c"))) + part(t("fm_help_d_h"), P(t("fm_help_d")), P(t("fm_help_d2"))) +
     (S.me.admin ? part(t("fm_help_e_h"), P(t("fm_help_e")), P(t("fm_help_e2") + `<br><code class="cmd">docker exec -it den-box den-family</code>`)) + part(t("good_h"), P(t("fm_setup_why")), P(t("fm_words_1")), P(t("fm_words_2"))) : part(t("fm_help_e_h"), P(t("fm_pin_new", {boss: b})))) + "</div></div>";
 }
@@ -7661,6 +8084,7 @@ function renderFam() {   // everything of a family that the page's own look at t
 }
 
 Object.assign(ACTS, {
+  playgo: () => playGo(), fammore: famMore,
   memenu: () => meMenu(!meOpen), signout: signOut, pindel: () => pinKey(""), pingo: pinGo, pinother: () => pickDoor(""), pinshow: pinShow,
   towish: () => { const e = $("#fam-wish"); if (e) e.scrollIntoView({block: "center", behavior: still() ? "auto" : "smooth"}); const b = $("#fam-wish button"); if (b) b.focus({preventScroll: true}); }, wishyes: e => answerWish(e, true), wishno: e => answerWish(e, false),
   famadd: () => famAddForm(""), famback: e => famAddForm(e.dataset.name), famcancel: () => { Object.assign(FV, {add: false, err: "", open: false}); renderFamilie(true); }, famlist: () => { FV.open = false; FV.add = false; renderFamilie(true); const b = $("#v-familie .person"); if (b) b.focus({preventScroll: true}); },

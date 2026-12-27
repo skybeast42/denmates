@@ -34,7 +34,7 @@ Everybody in a family gets, beside what is named below:
 
 | Key | What |
 |---|---|
-| `me` | `{who, name, kind, admin, place, models, internet, sees, doors, new, messages, used}`: the person at this device and its frame. `used`: how many of today's `messages` are used up: what it wrote and what its Mates asked other persons' Mates, or how often its Mates ran, whichever is more |
+| `me` | `{who, name, kind, admin, place, models, internet, sees, doors, new, messages, used}`: the person at this device and its frame. `used`: how many of today's `messages` are used up: what it wrote and what its Mates asked other persons' Mates, or how often its Mates ran, whichever is more. `keeps`: for how many days the admin can read what stood in a window that a child emptied |
 | `reads` | the names of those who can read everything here (the admin): for the line "... can read along". `[]` for the admin |
 | `persons` | `[{who, name, kind, place}]`: the signs in the picture. A Mate's address begins with its person's `place`: `@Mia/schule` |
 | `others` | `[{name, works}]`: the Mates of the others that this person sees, and whether they work. The animal follows from the name. `[]` where the frame says `sees: "own"`, and for the admin, who has every Mate in `agents` |
@@ -50,10 +50,27 @@ Everybody in a family gets, beside what is named below:
 | `instead` | null, or `{harness, model}`: what it runs on, since what it is set to (`harness`, `mine`) is not in its person's frame. `model: ""`: the service's own choice |
 | `state` | two more: `frame`: nothing that its frame names is offered here, so it does not run; `day`: a message waits, since the person's messages of today are used up. Tomorrow, by the box's clock, it goes on by itself, or at once when the admin gives more |
 
-The admin gets the whole state as before. **Another person gets only** `me`, `reads`, `persons`, `others`, `wishes`, `settings` (these two), `version`,
+The admin gets the whole state as before; in `retired` also `earlier`, how many conversations are kept of that Mate. **Another person gets only** `me`, `reads`, `persons`, `others`, `wishes`, `settings` (these two), `version`,
 `keeper`, `min_window`, `skills`, `know`, `agents`, `retired` and `grapevine` of its own Mates, and
 `models: {claude, vibe, opencode: {title, list, names}}`: what it may choose for a Mate (`""`: the service's own choice). Its `agents` have no
 `paid`, no `waits_free` and no `last.usd`. There are no `harnesses`, `costs`, `keys`, `network`, `update`.
+
+## A time for playing (ticket 45)
+
+What a page counts as is `game`, `learn` or `other`. Its Mate says it in the page's head, `<meta name="den-kind" content="game">`; a page without that
+mark counts as a game when it has a script and a child's Mate made it, else as `other`. The admin's word for a page stands above the mark. Only a
+game has a time that ends, that of whoever plays it. What a child learns with is counted too, without an end, so that the admin sees how long it was.
+
+| Address | Who | Request | Answer |
+|---|---|---|---|
+| `GET /m/<Mate>/<game>` | whoever may open the page | | a game for somebody with a time for playing, and what a child plays or learns with: 302 to `/?play=<that address>`; the page then shows the game in a frame. Else as before |
+| `GET /api/play?page=<address>` | the same | | `{mate, file, title, kind, mine, each, day, left, by, src}`. `left`: seconds, null: nothing ends it. `by`: what ends it, `game` or `day`. `src`: the frame's address, missing when nothing is left; with `left` null too, nothing is counted: open the address itself. `mine`: this person can write to that Mate |
+| `POST /api/play` | the same | `{page, secs}`: so many seconds it could be seen since the last time, every ten seconds and when it goes out of sight | `{left, by}`. No more is counted than went by |
+| `POST /api/agents/<Mate>/kind` | the admin | `{file, kind}`, as in `pages`; `kind` null: as its Mate marked it | `{ok, pages}`; 400 `kind`; 404 |
+
+In a family `GET /api/agents/<Mate>/pages` says of each page `as`, what it counts as; for the admin `marked`, what it would count as without the admin's word; and of a game,
+for somebody with a time for playing, `left` and `by`. A game's address answers in a frame only, and only while the page around it says that it is played.
+What a game keeps with `localStorage` it also hands to the page around it, `postMessage({den: "keep", hash})`, which lays it behind the address the next time.
 
 ## A person's own Mates
 
@@ -71,6 +88,15 @@ In `talk`, beside what is named at the end:
 | `by` | the name of who wrote it, when that is not the person the Mate belongs to: in a `common` Mate always, else the admin. For everybody who reads the talk. The box puts it there, and above the message as the Mate reads it, whatever was typed: nothing is sent in somebody else's name |
 | `held` | true: it waits for the next day |
 | `wish`, `yes` | with `from: "box"`: the admin's answer to the wish for a new Mate of this name. `q` is written for the Mate, in English: the page says it in its own words |
+
+A child that begins a new conversation (`.../anew`) empties its window as a grown-up does, and the box keeps what stood there for `me.keeps` days, for the admin alone.
+It goes earlier when the admin empties that window or the Mate is deleted, which a child cannot do for good (403, `admin`). For the admin `talk` then has `earlier`: `[{id, at, n}]`, the newest first: when the window was
+emptied, in seconds, and how many messages stood in it.
+
+| Address | Who | Request | Answer |
+|---|---|---|---|
+| `GET /api/agents/<Mate>/earlier?id=` | the admin | | `{id, at, n, talk, sent}`, as `talk` had it. Of each picture `path` is its name here (null: it was not kept) and `named` the path it had; 404 |
+| `GET /api/agents/<Mate>/earlier?id=&picture=<path>` | the admin | | the picture itself; 404 |
 
 | Address | Request | Answer |
 |---|---|---|
@@ -101,6 +127,7 @@ else's Mates; "" for the person's own word (and at `all` for what the box does n
 | `POST /api/family/<who>/change` | any of `name`, `kind`, `<frame>` | `{ok}` and what `GET` answers |
 | `POST /api/family/<who>/pin` | `{pin}` | the same. Signs out every device of that person; the admin's own device goes on |
 | `POST /api/family/<who>/remove` | `{}` | the same. Its folder stays, its Mates rest; added again under its name it is back with them |
+| `POST /api/family/<who>/more` | `{minutes}`, 1 to 240 | the same. So many more minutes for playing, today: for the day, and for each game. `GET` says in `play_more` how many were given today, in `played` how many were played (minutes). `spent`, in seconds: `{play, learn, pages: [{mate, title, kind, secs}], week: {play, learn}}`, today and in seven days with today |
 | `POST /api/family/wish` | `{id, yes}` | `{ok}`: the Mate is made (it takes a second or two), or not; the one that asked is told. 404 `wish`: not there any more; 409 `taken`: the person has one of that name meanwhile, only no is left; 500 `keeper` |
 
 `<frame>`, each part by itself; what is not sent begins as the table says (`FRAME` in `den.py`):
@@ -117,6 +144,8 @@ else's Mates; "" for the person's own word (and at `all` for what the box does n
 | `words` | the admin's words, at most 4000 letters: handed to each of its Mates at a fresh start and when they change | | |
 | `short` | true, false: its Mates answer in at most three short, simple sentences. Told like `words`. A Mate of the whole family answers those so for whom it is set | false | true |
 | `aloud` | true, false: the page reads the new answers of its Mates out, with the browser's voice. Also in the person's own `me` of `/api/state`. Nothing of it reaches a Mate | false | true |
+| `play` | minutes a day for all games that Mates made, 0 to 1440; 0: no limit. Also in the person's own `me`, with `played` (minutes of today) | 0 | 30 |
+| `play_each` | minutes for each game, and anew for each version of it; 0: no limit. Also in `me` | 0 | 3 |
 
 | `error` | Code | When |
 |---|---|---|
@@ -139,6 +168,8 @@ loaded again, scripts of the kind `module` and typefaces from files do not load,
 
 ## The rest, as in a box with one person
 
+One person's `/api/state` has `apart`: `""` where the Mates' runs are kept from the sign-ins and keys; else why not: `closed`, `keeper`.
+
 In a family all of these are the admin's, but for the first row and what is named above; `/api/know` and `/api/shared` are there as above. `{ok}`: `{"ok": true}`.
 
 | Address | Request | Answer |
@@ -151,7 +182,7 @@ In a family all of these are the admin's, but for the first row and what is name
 | `POST /api/agents/<Mate>/message`, `/harness`, `/model`, `/start`, `/stop` | `{text, pictures}`, `{harness}`, `{model}` (`""`: its service's), `{}` | `{ok}`, for a message with `id`. `pictures`: up to four in base64, PNG, JPEG, WebP or GIF, 1.8 MB each; one of the two may be missing. `pictures` as `error`: 400 or 413, `why` (`many`, `large`, `kind`) and `n`, which one. A Mate that is away: `away` (`moving`, `retired`, `deleted`) |
 | `POST /api/box/look`, `/renew` | `{}`, `{now}` | the box's own version. `{ok, box}`; `{ok}` and it begins, or 409 with `error`: `working` (`names`: the Mates at work; with `now: true` their runs are ended), `none`, `busy`. `box`, also in `/api/state`: `{version, own, looked, step, problem, failed, newer, way, news}`. `step`: `look`, `fetch`, `start`; `way`: `button` or `installer`; `failed`: a version that did not come up; `problem`: `look`, `net`, `sum`, `broken`, `disk`, `image`, `none`, `start` |
 | `POST /api/agents/<Mate>/halt` | `{}` | `{ok, was}`: ends the run that is going; its messages, and what the person wrote meanwhile, are answered with one line of the box, so nothing of it begins again. Between two runs the message that waits is answered so. `was`: there was something to stop. `still`: it has not ended yet, and will. Whoever may write to the Mate may do it. `/stop` is something else, the pause |
-| `POST /api/agents/<Mate>/anew` | `{notes: true or false}` | `{ok}`: a new conversation. The messages and answers are gone, with them the history of the Mate's folder and the records of its runs, and with `notes` what the Mate noted for itself; what it made stays, and so does another Mate's question that waits for its answer. A run that goes is ended first. Else `code`: `running`, `busy`, `left`; 403 `admin` for a child, whose window only the admin empties |
+| `POST /api/agents/<Mate>/anew` | `{notes: true or false}` | `{ok}`: a new conversation. The messages and answers are gone, with them the history of the Mate's folder and the records of its runs, and with `notes` what the Mate noted for itself; what it made stays, and so does another Mate's question that waits for its answer. A run that goes is ended first. Else `code`: `running`, `busy`, `left`. What stood in a child's window is kept for the admin when the child empties it (see "A person's own Mates"); 403 `admin` for a child that says `notes: true` |
 | `POST /api/agents/<Mate>/retire`, `/restore`, `/delete` | `{}`; to delete `{name, where: "here"` or `"archive"}` | `{ok}`, with `already` when it was done before; else `code` |
 | `GET /api/grapevine?n=` | | `{exchanges, more, max_hops, stamp}` |
 | `GET`, `POST /api/know` | `{add}`, `{id, text}` or `{id, remove}` | `{entries, left_out, where, max, stamp}` |

@@ -96,14 +96,14 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 | Path | What |
 |---|---|
 | `server/den.py` | the box's server, Python standard library only: page, sign-in terminals, keys, chat, agent loops, cost cap |
-| `server/keeper.py` | the one part of the box that stays root: starts the runs of a family's Mates as their person's user, kept to that person's folder, with or without internet, and ends them. Idle in a box with one person |
+| `server/keeper.py` | the one part of the box that stays root: starts the Mates' runs as another user than the box's own, a family's each as its person's, kept to that person's folder, with or without internet, and ends them |
 | `server/renew.py` | the box brings itself up to date: root's part, run by the keeper. It fetches the newest release's `denmates-app.tar.gz`, checks it, lays it beside the version that runs and turns the link |
-| `server/inside.py` | how the server and the tools name a file in a person's folder of a family: a path that is opened step by step, follows no link and reads nothing without a bound. Not used in a box with one person |
+| `server/inside.py` | how the server and the tools name a file in a person's folder of a family: a path that is opened step by step, follows no link and reads nothing without a bound. For the Mates of one person too, where their runs are another user's |
 | `server/API.md` | the server's addresses with their requests and answers, for whoever builds the page: what a family adds and what is otherwise there |
 | `server/static/index.html` | the page: one file, five views (Start, Mates, Einstellungen, Hilfe, Netzwerk) and two reached from Start (what all Mates know about the person; what the Mates write to each other), no request to another host. Looks: see below |
 | `template/` | the Mates' template (template 4; tickets 06 and 14): `AGENTS.md` (the keystone, 7 KB, about 1,800 tokens), `CLAUDE.md` imports it, `MASTERPLAN.md`, `STATE.md`, `DECISIONS.md`, `TODOLIST.md`, `guidance/person.md`, `talk/`, `work/`, six skills in `.agents/skills/` (`.claude/skills` links there) |
 | `beasts/<name>/` | what the shipped agents add on top of the template: the concierge (skill `spawn`) and nutrition, the weekly planner (kitchen rules, an ingredient catalog in which every number names its source, `tools/portions.py` that computes every amount, `tools/pages.py` that writes the week, a recipe page per dish and the shopping list to tick, four skills) |
-| `bin/` | `den-spawn` (new Mate from the template), `den-send` and `den-team` (messages between Mates), `den-ask` (in a family these commands ask the box at a door, by it), `den-know` (a note about the person or the family, shared by all Mates), `den-link` (the address of a file a Mate made), `den-pdf` (an A4 PDF from an HTML file), `den-picture` (a changed copy of a picture: cut, turned, brightened, written on and more; Pillow, which comes with the PDF tool), `den-upgrade-beasts` (the box's files in existing Mates kept current, a Mate's own changes kept); `den-away` (where a Mate is that is not here: retired or deleted; the names of the archive and of the record; the moves the server runs for the page); `den-skills` (a Mate's own skills and what all Mates share: list, share, take back, learn from another Mate, whether it can search the web); `den-family` (a new PIN for the admin of a family, called by the person as root) |
+| `bin/` | `den-spawn` (new Mate from the template), `den-send` and `den-team` (messages between Mates), `den-ask` (in a run these commands ask the box at a door, by it), `den-know` (a note about the person or the family, shared by all Mates), `den-link` (the address of a file a Mate made), `den-pdf` (an A4 PDF from an HTML file), `den-picture` (a changed copy of a picture: cut, turned, brightened, written on and more; Pillow, which comes with the PDF tool), `den-upgrade-beasts` (the box's files in existing Mates kept current, a Mate's own changes kept); `den-away` (where a Mate is that is not here: retired or deleted; the names of the archive and of the record; the moves the server runs for the page); `den-skills` (a Mate's own skills and what all Mates share: list, share, take back, learn from another Mate, whether it can search the web); `den-family` (a new PIN for the admin of a family, called by the person as root) |
 | `image/` | `start.sh` (the first program of the box; goes back when a new version does not come up), entrypoint, harness installer, `BASE` (the number of what an update from the page cannot exchange) |
 | `NEWS.json` | what is new in each version, in five languages, for the page |
 | `Dockerfile`, `image/`, `build-image.sh`, `compose.yml`, `compose.dev.yml`, `compose.mac.yml` | the image, its pinned parts, the script that builds it once per version, and how to start it (the second compose file builds from the folder, for work on the box; the third gives the box on a Mac the right to mount, for a family) |
@@ -123,11 +123,14 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 | `tests/check_installers.sh` | the installers and uninstallers: every text in five languages, a run per language in a scratch home with a stand-in `docker` (Linux and macOS), the language's name written into `.env`, nothing that the Mac's bash 3.2 lacks, and that a run which sends the person to Docker Desktop says once that no account at Docker is needed, in the words `README.txt` and the download page use; this version over the real old ones, 0.2.0-e33e8f2 and 0.3.1, when their small archives lie in `dist/` |
 | `tests/check_know.sh` | what the box knows, shared by all Mates: two Mates writing at once, the hand-over at a fresh start and at a resume, the person's change and removal, the limits, what is refused, a file changed by hand, the history |
 | `tests/check_mates.py` | in a family: who may write to whom, what a day holds, the model of a run, wishes for new Mates, the three levels, that nobody writes in another's name; with a pretend keeper |
-| `tests/check_family.sh` | a family's persons kept apart, in throwaway boxes with stand-in programs (needs Docker): another's files, sign-ins, programs and environment, the internet when it is closed, also after a restart and an update, what a run leaves behind, the keeper's door with bad requests; that the server follows no link a Mate lays, also one that comes and goes, and is held up by no pipe and no huge file; two Mates of one name; the page's door; the step to a family on the page while a Mate works, and killed in the middle; the forgotten PIN as root; imitated too: rights on files that are not kept, a kernel without Landlock; and a box with one person, where none of it does anything |
+| `tests/check_family.sh` | a family's persons kept apart, in throwaway boxes with stand-in programs (needs Docker): another's files, sign-ins, programs and environment, the internet when it is closed, also after a restart and an update, what a run leaves behind, the keeper's door with bad requests; that the server follows no link a Mate lays, also one that comes and goes, and is held up by no pipe and no huge file; two Mates of one name; the page's door; the step to a family on the page while a Mate works, and killed in the middle; the forgotten PIN as root; imitated too: rights on files that are not kept, a kernel without Landlock; and a box with one person: what its Mates' runs cannot get at, and that they do among themselves what they always did, also where only the other user keeps them apart, without the keeper, and in a box from before |
 | `tests/check_anew.py` | a new conversation: the window emptied through the server's handler, what stays, the notes only when asked for, a run that is going, what is refused |
+| `tests/check_earlier.py`, `tests/check_earlier_page.py` | a child's new conversation: its window emptied, what stood there kept for the admin and for nobody else, after 60 days, with the Mate or by the admin gone, a full disk. The second with the real page against the real server in a browser, in one language and look per run. That no Mate's run gets at it: `tests/check_family.sh` |
 | `tests/check_pictures.py`, `tests/check_picture_page.py` | pictures in the conversation. Without a browser: what is taken and refused, what a run is handed, which model can see, what an answer shows, what the page gets for an address, `den-picture`. With one: the real page against the real server, pasted, chosen, dropped, sent, shown, opened large, in one language and look per run |
 | `tests/check_turned.js` | the screen is turned: a child's and a grown-up's page, upright, on its side, with a keyboard that takes room; is the field to write in on the screen? Needs Chrome and Python |
 | `tests/check_aloud_page.py` | answers read aloud, on the real page against the real server with a stand-in for the browser's voice: off from the start, what is read and what is not, again, stop, quiet, the first tap, the microphone, a device without a voice. In a family: `tests/page_stub.py --family=child` |
+| `tests/check_play_page.py` | the time for playing, on the real page against the real server with a family: a game in its frame, the time, the end and the wish to the Mate, a new version, the day, more minutes, what the admin sees and sets. Who may do what, and the counting: `tests/check_persons.py`, part 10b |
+| `tests/check_programs.py` | a newer version of an AI program coming in, with pretend makers and without a network: a good one taken, a bad one held and said, a refusal that holds nothing, that a trial sees nothing of the person and costs nothing, a stop at any moment, no Mate interrupted |
 | `tests/check_renew.py`, `tests/check_renew.sh <image>` | the box's own update. The first without a box: what is fetched, what is refused with nothing exchanged, what the page is told. The second in a real box, where Docker is: to a good version, back from one whose server ends at once and from one that never shows its page, a restart, a new container |
 | `tests/check_retire.py` | a Mate retired, brought back and deleted through the server's handler on a scratch folder: whole in the archive and as it was on return, the concierge refused, names that are none refused, a run ended first, two requests at once, what the box forgets and keeps, the box's start and `den-upgrade-beasts` leaving it so, `den-spawn`, `den-send` |
 | `tests/check_skills.py` | skills and what a Mate learns, and web search for Mates on OpenCode: the one list of the box's skills, what the page reads of a Mate (broken and huge files, links), the shared folder (two at once, its name, no Mate), what a run is handed, learning from another Mate, retiring and deleting, taking back, OpenCode's settings file, a run with a cancelled form |
@@ -216,6 +219,12 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
   nutrition` says `none`. `den-spawn` refuses a retired name and takes a deleted one; `den-spawn --shipped`
   lists the box's ready-made Mates that are not in the box. One request per Mate at a time (409 `busy`); a
   rename that fails moves nothing (500 `move`).
+- A new conversation (ticket 39): the window is emptied, and with it go the session, the records of the runs and the history of
+  the Mate's folder; what it made stays, its notes too unless they were ticked. When a child does it, the box first lays what
+  stood there, words and pictures, into its own folder, `~/.config/den/earlier/<Mate>/<when>-<letters>-<messages>/` (`put_aside`
+  in `server/den.py`): no run has a right there, and the page gives it to the admin alone. It goes after 60 days
+  (`EARLIER_DAYS`), with the Mate, or when the admin empties that window. Neither the child's day nor its time for playing
+  begins anew by it.
 - Pictures in the conversation (ticket 38): the page draws each anew, at most 2048 pixels wide or high, so what a
   camera wrote beside a photo stays on the person's device. The box lays it into `talk/pictures/`, named after its
   message, and ends the message with a line that names the file: every program's own tool for reading gives its model
@@ -243,12 +252,25 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 - Sign-in: the page starts the harness's login in a terminal inside the box, shows the link it prints, and sends
   the code the person pastes back. Claude also offers a long-lived token. API keys are kept in
   `~/.config/den/keys.env` (mode 600) in the home volume.
-- Updates: the harnesses live in the `den-home` volume, not in the image. Once a day, while no agent works, the
-  box runs `image/update-harnesses.sh` (`claude update`, `opencode upgrade`, Vibe via uv or its installer); the
-  page shows the versions and has an "Update now" button. Each agent run is a new process, so the next run uses
-  the new version; nothing has to restart. A new image is only needed for the box's own code.
+- Updates: the harnesses live in the `den-home` volume, not in the image. `image/programs.txt` names the version of each
+  that Denmates was tried with; the first start installs those (`server/programs.py first`). Once a day, and on the page's
+  button, the box asks the makers for a newer one and lays it beside the one that runs, with the maker's own installer.
+  `server/trial.py` then has it do what a Mate does, with the box's own command line and reader and a pretend service on
+  localhost in place of the maker's: no key, sign-in or allowance is used. A version that passes is put in place by turning a
+  link, at a moment when no Mate works; the one before stays until the next look. One that fails twice, while the one that
+  runs passes, is held: a still newer one is tried, and the page says so. The programs' own updates are off
+  (`image/entrypoint.sh`). A new image is only needed for the box's own code.
+- Before a release: `python3 server/programs.py newest`, use those versions in a box, then write them into `image/programs.txt`.
 - Storage: sign-ins, keys and harness programs in the `den-home` volume; the agents in a host folder (`~/DENMATES`).
   The entrypoint gives the user `den` the owner id of that folder, so the files belong to the person on the host.
+- One person (ticket 17, row A5; "One person" in `server/den.py`): the Mates lie right in `DENMATES`, and every run of theirs goes
+  through the keeper as the user `p1`, for whom the keeper knows that place as `.`, only while no family is recorded there. So a
+  run gets at no sign-in, key, setting or cost, and not at the server or its page (`Page.verify_request`); it is handed the one key or pass
+  of its program. OpenCode's connections (ChatGPT, Copilot) are handed over by its own `auth export` and `auth import`, and
+  cleared from its database after the run. Where Landlock or the right to mount is there it writes in its own Mate's folder only;
+  it reads the others'. What it wants of the others and of the box it asks at the Mates' door, without a question to the person.
+  What the box needs for it is only that another user gets to work in `DENMATES`. Where that fails, or the keeper is not
+  there, the runs go as the user `den` as before, and the page says so under Settings (`apart` in `/api/state`).
 - A family (ticket 29; `server/keeper.py`, "a family" in `server/den.py`; no page yet): each person is a user of the box, `p0` (the family itself), `p1`, `p2`, with a folder
   `DENMATES/@<name>` and a home in the volume, `/home/den/.homes/<user>`. The `@` keeps `@Tom` from being a Mate's
   folder on a disk that does not tell capitals apart. The persons stand in `DENMATES/_family/persons.json`. Every run
@@ -333,6 +355,10 @@ https://docs.github.com/en/repositories/releasing-projects-on-github/about-relea
 - The chat (ticket 15): it scrolls in its own area and opens at the newest message; the field to write in
   stays in reach. A microphone beside the send button uses the browser's own speech recognition where the
   browser has one and the address is secure; the words go into the field and the box's server gets nothing.
+  It stays open until it is stopped, or for two minutes without a word; where the browser ends a stretch by itself the page
+  begins the next one. On Android a stretch is one sentence, since Chrome there gives every sentence twice in its lasting
+  mode. On an iPhone or iPad the lasting mode is used (`micApple`), and what ends or stays deaf by itself is said: Apple's
+  recognition can be open and hear nothing (WebKit bug 321436), with iOS 27 mostly from the second opening on.
   On send, a working bubble with a moving sign appears at once. The switch "Ruhig" is gone; the device's own
   setting for less motion is followed, and `?ruhig=1` holds the page still for the checks.
 - One state per Mate (ticket 12): `mate_state` in `server/den.py` decides it, in this order: limit, wait, work,

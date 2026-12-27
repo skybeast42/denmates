@@ -66,6 +66,7 @@ class Conn:
 
 
 WAY, PLACES = {"way": "landlock", "why": "", "rights": True}, {}
+FORGOTTEN = []   # the conversations of which Mate, and of whose, it was to take away
 
 
 def keeper(req, fds=()):
@@ -84,6 +85,8 @@ def keeper(req, fds=()):
         if not re.fullmatch(r"[a-z][a-z0-9]{1,30}|_archive", req["mate"]) or src.is_symlink() or not src.is_dir() or os.path.lexists(dst):
             raise den.NotKept("the keeper: there is no such Mate, or the person has one of that name")
         os.rename(src, dst)
+    elif req["do"] == "forget":
+        FORGOTTEN.append((who, req["mate"]))
     else:
         raise AssertionError("the pretend keeper starts no run")
     return {}, Conn(), None
@@ -505,19 +508,20 @@ SAMPLE = {   # who may use it, as the contract has it -> the row -> what is aske
     "all": {"GET /": ("/", None), "GET /index.html": ("/index.html", None), "GET /icon.svg": ("/icon.svg", None), "GET /favicon.ico": ("/favicon.ico", None), "GET /fonts/*": (FONT, None),
             "GET /api/who": ("/api/who", None), "POST /api/signin": ("/api/signin", {"who": "p4", "pin": PIN["p4"]}), "POST /api/signout": ("/api/signout", {})},
     "person": {"GET /api/state": ("/api/state", None), "GET /api/grapevine": ("/api/grapevine", None), "POST /api/me": ("/api/me", {"look": "d"}), "GET /api/know": ("/api/know", None),
-               "POST /api/know": ("/api/know", {"add": "We have a dog {n}."}), "GET /api/shared": ("/api/shared", None), "POST /api/shared": ("/api/shared", {"kind": "skill", "name": "x", "remove": True, "level": "mine"})},
+               "POST /api/know": ("/api/know", {"add": "We have a dog {n}."}), "GET /api/shared": ("/api/shared", None), "POST /api/shared": ("/api/shared", {"kind": "skill", "name": "x", "remove": True, "level": "mine"}),
+               "GET /api/play": ("/api/play?page=/m/@Mia/schule/plan/", None), "POST /api/play": ("/api/play", {"page": "/m/@Mia/schule/plan/", "secs": 0})},
     "talk": {"GET /api/agents/*/talk": (M + "talk", None), "GET /api/agents/*/picture": (M + "picture?path=work/plan/a.png", None), "POST /api/agents/*/message": (M + "message", {"text": "hello"}), "POST /api/agents/*/halt": (M + "halt", {})},
     "mate": {"GET /api/agents/*/files": (M + "files", None), "GET /api/agents/*/skills": (M + "skills", None), "POST /api/agents/*/harness": (M + "harness", {"harness": "vibe"}), "POST /api/agents/*/model": (M + "model", {"model": "mistral-5-0-flash"}), "POST /api/agents/*/settings": (M + "settings", {"door": "none"}),
              "POST /api/agents/*/start": (M + "start", {}), "POST /api/agents/*/stop": (M + "stop", {}), "POST /api/agents/*/anew": (M + "anew", {"notes": False}), "POST /api/agents/*/retire": (M + "retire", {}), "POST /api/agents/*/restore": (M + "restore", {}),
              "POST /api/agents/*/delete": ("/api/agents/@Mia/{n}/delete", {"name": "@Mia/{n}", "where": "here"})},
     "pages": {"GET /m/*": ("/m/@Mia/schule/plan/", None), "GET /api/agents/*/pages": (M + "pages", None)},
-    "admin": {"GET /design/*": ("/design/a.html", None), "GET /api/family": ("/api/family", None), "POST /api/family/*": ("/api/family/p4/change", {"messages": 5}), "GET /api/report": ("/api/report", None),
+    "admin": {"GET /design/*": ("/design/a.html", None), "GET /api/agents/*/earlier": (M + "earlier?id=20260101T000000Z-0000-1", None), "POST /api/agents/*/kind": (M + "kind", {"file": "plan/index.html", "kind": None}), "GET /api/family": ("/api/family", None), "POST /api/family/*": ("/api/family/p4/change", {"messages": 5}), "GET /api/report": ("/api/report", None),
               "GET /api/login/*": ("/api/login/claude", None), "POST /api/login/*": ("/api/login/claude", {}), "POST /api/network/*": ("/api/network/tailscale/off", {}), "POST /api/keys": ("/api/keys", {"MISTRAL_API_KEY": "x"}),
               "POST /api/update": ("/api/update", {}), "POST /api/box/look": ("/api/box/look", {}), "POST /api/box/renew": ("/api/box/renew", {}), "POST /api/settings": ("/api/settings", {"daily_cap_usd": 5}), "POST /api/test/*": ("/api/test/claude", {})}}
 ok({k: set(v) for k, v in SAMPLE.items()} == {k: set(v) for k, v in den.MAY.items()}, "the table says of each address what the contract says", [(k, set(den.MAY.get(k, ())) ^ set(v)) for k, v in SAMPLE.items() if set(den.MAY.get(k, ())) != set(v)])
 who_asks = {"the admin": paul, "the person it belongs to": mia, "another person": tom, "nobody": nobody, "a wrong word": wrong_word}
 good = {"all": set(who_asks), "person": {"the admin", "the person it belongs to", "another person"}, "mate": {"the admin", "the person it belongs to"}, "talk": {"the admin", "the person it belongs to"}, "pages": {"the admin", "the person it belongs to"}, "admin": {"the admin"}}
-served = {"POST /api/box/renew": 409, "POST /api/shared": 409, "GET /m/*": 302}   # 409: there is nothing of that name to take back, says who may ask
+served = {"POST /api/box/renew": 409, "POST /api/shared": 409, "GET /m/*": 302, "GET /api/agents/*/earlier": 404}   # 409, 404: there is nothing of that name, says who may ask
 wrongly, wrote, n = [], [], 0
 for right, row in rows:
     path, body = SAMPLE[right].get(row) or ("/", None)
@@ -528,12 +532,14 @@ for right, row in rows:
             mate(f"@Mia/weg{n}")
         if row in ("POST /api/signin", "POST /api/signout") and w in (paul, mia, tom):    # it ends what the device was before
             w = signed(den.remember, {paul: "p1", mia: "p2", tom: "p3"}[w])
-        may = asks in good[right]
+        may = asks in good[right] and not (row.endswith("/delete") and w == mia)   # a child does not delete for good, not even its own
         was = None if may else tree()
         r = ask(row.split()[0], p, b, w)
         want = served.get(row, 200) if may else (302 if row == "GET /m/*" else 401) if w in (nobody, wrong_word) else 403 if right == "admin" else 404
-        if row == "POST /api/agents/*/anew" and asks == "the person it belongs to":
-            want = 403   # Mia is a child: her window only the admin empties (ticket 39)
+        if row.endswith("/api/play") and asks == "another person":
+            want = 404   # the address is for everybody, the page in it is not
+        if row.endswith("/delete") and w == mia:
+            want = 403
         said = (r[1] or {}).get("error")
         if r[0] != want or not may and want != 302 and said not in ("signin", "admin", "no such agent", "not found"):
             wrongly.append((row, asks, r[0], want, said))
@@ -714,8 +720,8 @@ secret.write_text("not to be touched")
 (scratch / "hers" / "note.md").write_text("not to be touched either")
 (beasts / "@Mia/neu/.git").symlink_to(scratch / "hers")     # a Mate can put a link in the place of its history
 was = tree()
-r = [post(A + "anew", {"notes": False}, w)[:2] for w in (mia, tom, "")]
-ok([x[0] for x in r] == [403, 404, 401] and r[0][1]["error"] == "admin" and tree() == was, "a child does not empty its own window, nor does another person, nor who has not signed in: nothing changed", r)
+r = [post(A + "anew", {"notes": w == mia}, w)[:2] for w in (mia, tom, "")]
+ok([x[0] for x in r] == [403, 404, 401] and r[0][1]["error"] == "admin" and tree() == was, "a child does not clear its Mate's notes, and another person or who has not signed in empties nothing: nothing changed (what a child empties: tests/check_earlier.py)", r)
 r = post(A + "anew", {"notes": True}, paul)[:2]
 ok(r == (200, {"ok": True}) and [p.name for p in inbox.glob("*.md") if not p.is_symlink()] == ["20261226T100001Z-c001.md"] and not list((beasts / "@Mia/neu/talk/outbox").glob("*.md")),
    "the admin does: hers and his messages are gone, the question of another Mate that waits stays", (r, list(inbox.iterdir())))
@@ -804,15 +810,16 @@ r = [post(f"/api/agents/@Mia/schule/{w}", b, mia)[:2] for w, b in (("harness", {
 ok([x[0] for x in r] == [403, 200, 403, 403, 200] and r[0][1] == {"error": "frame", "which": "models"}, "a person chooses among the models its frame names", r)
 m = get("/api/state", mia)[1]["models"]
 ok({h: x["list"] for h, x in m.items()} == {"claude": ["sonnet"], "vibe": [""], "opencode": []} and m["claude"]["names"]["sonnet"] == "Sonnet 5.6", "and its page is told which", m)
-r = post("/api/family/p2/change", {"models": [], "internet": True, "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "signin": "own", "kind": "adult"}, paul)
-ok({k: r[1]["persons"]["p2"][k] for k in den.FRAME} == {"models": [], "internet": True, "signin": "own", "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False} and r[1]["persons"]["p2"]["kind"] == "adult", "the admin sets every part of a frame, and it is given back")
+r = post("/api/family/p2/change", {"models": [], "internet": True, "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5, "signin": "own", "kind": "adult"}, paul)
+ok({k: r[1]["persons"]["p2"][k] for k in den.FRAME} == {"models": [], "internet": True, "signin": "own", "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5} and r[1]["persons"]["p2"]["kind"] == "adult", "the admin sets every part of a frame, and it is given back")
 before = den.FAMILY.read_bytes()
 r = [post("/api/family/p2/change", b, paul)[1] for b in ({"internet": False, "messages": "many"}, {"kind": "family"}, {"name": "", "internet": False})] + [post("/api/family/p0/change", {"kind": "child"}, paul)[1]]
 ok([x["error"] for x in r] == ["frame", "kind", "name", "kind"] and den.FAMILY.read_bytes() == before, "one wrong value and nothing of it is taken", r)
 post("/api/family/p2/change", {"kind": "child"}, paul)
 old = json.loads(den.FAMILY.read_text())
-den.write_file(den.FAMILY, json.dumps({w: {k: v for k, v in p.items() if k not in ("short", "aloud")} for w, p in old.items()}))
+den.write_file(den.FAMILY, json.dumps({w: {k: v for k, v in p.items() if k not in ("short", "aloud", "play", "play_each")} for w, p in old.items()}))
 ok(all({w: p[k] for w, p in den.persons().items() if w in ("p1", "p2", "p3")} == {"p1": False, "p2": True, "p3": False} for k in ("short", "aloud")), "a record from before there were short answers and reading aloud: on for a child, off for a grown-up")
+ok([(p["play"], p["play_each"]) for w, p in den.persons().items() if w in ("p1", "p2", "p3")] == [(0, 0), (30, 3), (0, 0)], "nor a time for playing: thirty minutes and three for a child, none for a grown-up")
 ok(get("/api/state", mia)[1]["me"]["aloud"] is True and get("/api/state", tom)[1]["me"]["aloud"] is False, "and the page of each is told whether it reads aloud")
 den.write_file(den.FAMILY, json.dumps(old), 0o600)
 post("/api/me", {"language": "Español", "look": "c"}, mia)
@@ -831,8 +838,8 @@ for a in ("@Mia/schule", "@Tom/reisen"):
 ok("Español" in tasks[0] and "Deutsch" in tasks[1], "and a person's Mates answer in its language", [t[-120:] for t in tasks])
 r = post("/api/agents/@Mia/geschichten/retire", {}, mia)[0], [x["name"] for x in get("/api/state", mia)[1]["retired"]], get("/api/state", tom)[1]["retired"], post("/api/agents/@Mia/geschichten/restore", {}, mia)[0]
 ok(r == (200, ["@Mia/geschichten"], [], 200), "a person retires a Mate of its own and brings it back; the others are not told", r)
-r = [post("/api/agents/@Mia/geschichten/delete", {"name": "@Mia/geschichten", "where": "here"}, mia)[:2] for _ in range(2)]
-ok(r == [(200, {"ok": True}), (200, {"ok": True, "already": True})] and "@Mia/geschichten" not in den.mates(), "deleted, it is off the list", r)
+r = [post("/api/agents/@Mia/geschichten/delete", {"name": "@Mia/geschichten", "where": "here"}, paul)[:2] for _ in range(2)]
+ok(r == [(200, {"ok": True}), (200, {"ok": True, "already": True})] and "@Mia/geschichten" not in den.mates() and ("p2", "geschichten") in FORGOTTEN, "deleted, it is off the list, and the keeper takes its program's conversations away", (r, FORGOTTEN))
 
 # ---------- 10. a Mate's pages ----------
 print("\n10. a Mate's pages")
@@ -866,6 +873,118 @@ theirs = get("/m/@Mia/schule/plan/", gone)[2]["location"]
 was = get(theirs)[0]
 post("/api/signout", {}, gone)
 ok(was == 200 and get(theirs)[0] == 302 and get(key)[0] == 200, "signed out, that device's address is dead, another's goes on", (was, get(theirs)[:3]))
+
+# ---------- 10b. a time for playing ----------
+print("\n10b. a time for playing (ticket 45)")
+post("/api/family/p2/change", {"play": 30, "play_each": 3}, paul)
+W, G = beasts / "@Mia/schule/work", "/m/@Mia/schule/"
+head = lambda k: f'<!doctype html><html><head><meta name="den-kind" content="{k}"><title>Spiel {k}</title></head>'
+for n_, t_ in {"schlange": head("game") + "<script>1</script>", "rechnen": head("learn") + "<script>2</script>", "liste": head("other") + "<script>3</script>", "alt": "<title>Alt</title><script>4</script>", "text": "<title>Text</title>only words on scripts",
+               "knopf": "<button onclick='x()'>", "andersrum": "<meta content='learning' name=den-kind><script>5</script>", "falsch": "<meta name='den-kind' content='toy'><script>6</script>", "anderes": "<meta name='kind' content='learn'><script>7</script>"}.items():
+    (W / n_).mkdir()
+    (W / n_ / "index.html").write_text(t_)
+as_ = lambda who, m="@Mia/schule": {x["folder"]: x.get("as") for x in get(f"/api/agents/{m}/pages", who)[1]["pages"]}
+kinds_ = as_(mia)
+ok({k: kinds_[k] for k in ("schlange", "rechnen", "liste", "alt", "text", "knopf", "andersrum", "falsch", "anderes")} == dict(schlange="game", rechnen="learn", liste="other", alt="game", text="other", knopf="game", andersrum="learn", falsch="game", anderes="game"),
+   "a page counts as its Mate marked it; without a mark one with a script by a child's Mate is a game, one without is none", kinds_)
+(beasts / "@Tom/reisen/work/packen").mkdir()
+(beasts / "@Tom/reisen/work/packen/index.html").write_text("<script>8</script>")
+ok(as_(tom, "@Tom/reisen")["packen"] == "other", "and by a grown-up's Mate it is none")
+x = {y["folder"]: y for y in get("/api/agents/@Mia/schule/pages", mia)[1]["pages"]}
+y = {y["folder"]: y for y in get("/api/agents/@Mia/schule/pages", paul)[1]["pages"]}
+ok(x["schlange"]["left"] == 180 and x["schlange"]["by"] == "game" and "left" not in x["rechnen"] and "marked" not in x["alt"] and y["alt"]["marked"] == "game" and "left" not in y["alt"], "the child's list says how long a game has, the admin's how it was marked", (x["schlange"], y["alt"]))
+
+r = get(G + "schlange/", mia), get(G + "rechnen/", mia), get(G + "schlange/", paul), get(G + "schlange/index.html?a=1", mia)
+ok([z[2].get("location", "")[:7] for z in r] == ["/?play=", "/?play=", "/m/~" + r[2][2]["location"][4:7], "/?play="] and get(G + "liste/", mia)[2]["location"].startswith("/m/~") and r[0][2]["location"] == "/?play=%2Fm%2F%2540Mia%2Fschule%2Fschlange%2Findex.html", "what a child plays or learns with opens inside the box's page; a list, and the admin's look, as before", [z[2].get("location") for z in r])
+play = lambda n_="schlange", who=mia: get(f"/api/play?page={G}{n_}/", who)[1]
+say_ = lambda secs, n_="schlange", who=mia: post("/api/play", {"page": f"{G}{n_}/index.html", "secs": secs}, who)
+key_ = get(G + "liste/", mia)[2]["location"].replace("liste/", "schlange/index.html")
+ok(get(key_)[0] == 302 and get(key_)[2]["location"].startswith("/?play="), "its own address, guessed from another page's, shows it to nobody who has not opened it there", get(key_)[:3])
+o = play()
+ok((o["left"], o["by"], o["kind"], o["mine"], o["mate"], o["file"], o["title"], o["each"], o["day"]) == (180, "game", "game", True, "@Mia/schule", "schlange/index.html", "Spiel game", 3, 30), "opened there, the page is told what it needs", o)
+r = [get(o["src"], head={"Sec-Fetch-Dest": d_} if d_ else {}) for d_ in ("iframe", None, "document")]
+ok([z[0] for z in r] == [200, 200, 302] and "sandbox" in r[0][2]["content-security-policy"] and b'den:"keep"' in r[0][3], "the game is shown in the frame, in its sandbox, and not beside it", [z[:1] + (z[2],) for z in r])
+r = say_(10)
+ok(r[0] == 200 and 177.5 <= r[1]["left"] <= 180, "no more counts than went by since the page was opened", r[:2])
+back = lambda secs, n_="schlange": den.SITTING.update({k: (v[0] - secs, *v[1:]) for k, v in den.SITTING.items() if k[2].startswith(n_ + "/")})
+back(100)
+r = say_(100)
+ok(75 <= r[1]["left"] <= 80 and r[1]["by"] == "game", "a hundred seconds seen are a hundred less", r[1])
+ok([say_(v)[0] for v in (True, -1, "5", None, 1e9, float("nan"))] == [400] * 6 and say_(5, "rechnen/../../../x")[0] == 404 and post("/api/play", {"secs": 5}, mia)[0] == 404, "what is no number of seconds, and a page that is not there, is refused")
+back(100)
+r = say_(90)
+ok(r[1] == {"left": 0, "by": "game"} and "src" not in play() and play()["left"] == 0 and get(o["src"], head={"Sec-Fetch-Dest": "iframe"})[0] == 302, "three minutes: over, and the game is not shown any more", (r[1], play()))
+(W / "kopie").mkdir()
+shutil.copy(W / "schlange/index.html", W / "kopie/index.html")
+ok(play("kopie")["left"] == 0 and play("alt")["left"] == 180, "the same game under another name has no new minutes, another game has its own", (play("kopie"), play("alt")))
+(W / "schlange/index.html").write_text(head("game") + "<script>1; points()</script>")
+ok(play()["left"] == 180 and "src" in play(), "a new version has fresh minutes")
+(W / "schlange/spiel.js").write_text("a")
+a_ = den.page_at(G + "schlange/")
+m1 = den.print_of(a_[1], a_[2], a_[4])
+(W / "schlange/spiel.js").write_text("b")
+m2 = den.print_of(a_[1], a_[2], a_[4])
+(W / "schlange/js").mkdir()
+(W / "schlange/js/mehr.js").write_text("c")
+ok(len({m1, m2, den.print_of(a_[1], a_[2], a_[4])}) == 3, "also when only its script in a file beside it, or in a folder below, is another one")
+all_ = den.played("p2")["all"]
+with den.playing("p2") as mine_:
+    mine_["all"] = 1795
+r = play()
+ok(170 <= all_ <= 200 and (r["left"], r["by"]) == (5, "day") and get("/api/state", mia)[1]["me"]["played"] == 29, "the day's thirty minutes end what a game would still have", (all_, r))
+back(20)
+r = say_(8)
+ok(r[1] == {"left": 0, "by": "day"} and play("alt")["left"] == 0 and play("rechnen")["left"] is None and "src" in play("rechnen"), "then no game has any, and learning goes on", r[1])
+with den.playing("p2") as mine_:
+    mine_["games"][den.print_of(*(den.page_at(G + "alt/")[i] for i in (1, 2, 4)))] = 900
+ok(play("alt")["by"] == "day", "where both are over it is the day that is named: a better version would not help", play("alt"))
+with den.playing("p2") as mine_:
+    mine_["games"].popitem()
+r = post("/api/family/p2/more", {"minutes": 10}, mia)[0], post("/api/family/p2/more", {"minutes": 10}, paul), [post("/api/family/p2/more", {"minutes": v}, paul)[0] for v in (0, True, "x", 999)]
+ok(r[0] == 403 and r[1][1]["persons"]["p2"]["play_more"] == 10 and r[2] == [400] * 4 and 590 <= play("alt")["left"] <= 600 and play("alt")["by"] == "day", "the admin gives ten minutes more for today, the child cannot", (r[0], r[2], play("alt")))
+o = play("rechnen")
+back(300, "rechnen")
+r = say_(290, "rechnen")
+x = get("/api/family", paul)[1]["persons"]["p2"]["spent"]
+ok(r[1] == {"left": None, "by": None} and get(o["src"], head={"Sec-Fetch-Dest": "iframe"})[0] == 200 and x["learn"] == 290 and x["play"] == round(den.played("p2")["all"]) == x["week"]["play"] and x["pages"][0] == {"mate": "@Mia/schule", "title": "Spiel learn", "kind": "learn", "secs": 290}
+   and {y["title"]: y["kind"] for y in x["pages"]}["Spiel game"] == "game", "learning is counted beside it, ends never, and takes nothing of the time for playing; the admin sees both, page by page", (r[1], x))
+rec = json.loads((den.CONF / "play.json").read_text())
+day_ = lambda n: str(den.today() - den.datetime.timedelta(days=n))
+den.write_file(den.CONF / "play.json", json.dumps(dict(rec, day=day_(1), past={day_(6): {"p2": [60, 120]}, day_(7): {"p2": [5000, 5000]}, day_(3): {"p3": [7, 7]}})))
+y = get("/api/family", paul)[1]["persons"]["p2"]["spent"]
+ok((y["play"], y["learn"], y["pages"]) == (0, 0, []) and y["week"] == {"play": x["play"] + 60, "learn": 410}, "the next day today is empty, and the seven days hold yesterday and the sixth before, not the seventh", y)
+play("rechnen"), back(100, "rechnen"), say_(30, "rechnen")
+y = get("/api/family", paul)[1]["persons"]["p2"]["spent"]
+ok(y["learn"] == 30 and y["week"]["learn"] == 440 and set(json.loads((den.CONF / "play.json").read_text())["past"]) == {day_(n) for n in (1, 3, 6, 7)}, "with the first page of the new day the day before is laid to the others", y)
+ok("spent" not in json.dumps(get("/api/state", mia)[1]), "the child's page is not told of it")
+den.write_file(den.CONF / "play.json", json.dumps(rec))
+kind = lambda file, k, who=paul: post("/api/agents/@Mia/schule/kind", {"file": file, "kind": k}, who)
+r = kind("alt/index.html", "learn")
+ok(r[0] == 200 and as_(mia)["alt"] == "learn" and play("alt")["left"] is None and "src" in play("alt"), "the admin says that a page is one to learn with: it opens without an end", r[:2])
+(W / "alt/index.html").write_text(head("game") + "<script>4b</script>")
+ok(as_(mia)["alt"] == "learn" and kind("alt/index.html", None)[0] == 200 and as_(mia)["alt"] == "game", "that holds whatever the Mate marks later, until the admin takes it back")
+ok([kind("alt/index.html", "learn", mia)[0], kind("alt/index.html", "toy")[0], kind("nix.html", "learn")[0], kind("../ROLE.md", "learn")[0], kind(7, "learn")[0]] == [403, 400, 404, 404, 404], "not the child, no other word, no page that is not there")
+post(D, {"pages": "family"}, mia)
+r = get(G + "schlange/", tom)[2]["location"], post("/api/family/p3/change", {"play_each": 2}, paul)[0], get(G + "schlange/", tom)[2]["location"], play(who=tom)
+ok(r[0].startswith("/m/~") and r[2].startswith("/?play=") and get(G + "rechnen/", tom)[2]["location"].startswith("/m/~") and r[3]["left"] == 120 and not r[3]["mine"], "whoever plays, it is that person's own time; a grown-up has none until the admin sets it", r)
+post("/api/family/p3/change", {"play_each": 0}, paul)
+post(D, {"pages": "me"}, mia)
+ok(play(who=tom).get("error") == "not found", "and nobody learns of a page that is not open to them")
+post("/api/family/p2/change", {"play": 0, "play_each": 0}, paul)
+ok(play()["left"] is None and "src" in play() and say_(5)[1] == {"left": None, "by": None}, "both numbers without a limit: nothing ends a game, and a child's time is still counted")
+post("/api/family/p2/change", {"play": 30, "play_each": 3}, paul)
+den.write_file(den.CONF / "play.json", json.dumps(dict(json.loads((den.CONF / "play.json").read_text()), day="2020-01-01")))
+ok(play()["left"] == 180 and den.played("p2") == {"all": 0, "more": 0, "games": {}, "learn": 0, "pages": {}}, "the next day begins anew")
+d_ = den.agent_dir("@Mia/schule")
+first, mark_ = den.frame_words(d_, None)
+ok("3 minutes for each game" in first and "30 minutes a day" in first and 'name="den-kind"' in first and den.frame_words(d_, mark_)[0] == "", "a child's Mate is told of the time and of the mark, once", first[-700:])
+old_ = mark_.partition("*")[0]
+r = den.frame_words(d_, old_)[0]
+ok("time for playing" in r and "short" not in r.replace(den.play_words(den.persons()["p2"]), ""), "a conversation from before there was a time is told only that", r)
+post("/api/family/p2/change", {"play": 0, "play_each": 0}, paul)
+r = den.frame_words(d_, mark_)
+ok("holds no longer" in r[0] and "*" not in r[1] and den.frame_words(d_, r[1])[0] == "", "and when it is taken away, that too, once", r)
+post("/api/family/p2/change", {"play": 30, "play_each": 3}, paul)
 
 # ---------- 11. the records, and den-family ----------
 print("\n11. records that cannot be read, and a forgotten PIN")

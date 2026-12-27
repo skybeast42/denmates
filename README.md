@@ -44,6 +44,7 @@ You set it up on the box's page, under Settings. A box for one person alone stay
 - **On your phone, too.** With Tailscale, which is in the box and optional, the page opens on your phone and your tablet, at the kitchen table and on the train. It runs a private line between your devices, and only they can reach the page. You need an account with Tailscale, free for personal use, and Tailscale then knows your devices.
 - **Speak in place of typing.** In Chrome, Edge and Safari. Your browser may send the sound to its maker, who turns it into text.
 - **Have the answers read to you.** The page reads new answers aloud, with your browser's voice. On for children from the start, for others when you turn it on. Some browsers send the text to their maker for it.
+- **A time for playing.** Children love to have a Mate build them games. In a family you set how many minutes a day they play them, and how many each; a child begins with 30 and 3. A better version of a game has fresh minutes. What they learn with has no limit: the Mate marks what it makes as a game or as learning, and you can change that. You see how long your child played and learned.
 - **They remember you, and you can look.** What a Mate learns about you it notes for the others, too. You read these notes on the page, and change or remove what is wrong.
 - **Show them a picture.** Paste a photo into the chat. A Mate looks at it, cuts it, turns it, brightens it or writes on it. It draws plans and charts, too. It does not make photos or paintings.
 - **Pages, lists and PDFs.** A plan to open on the phone, a list to tick, a letter to print.
@@ -57,7 +58,7 @@ The help in the box says how.
 
 ## What the Mates can get at
 
-They work in a box of their own, and of your computer they get one folder. In there they work without asking before each step. If you use Denmates alone, they can also get at the sign-ins and API keys that lie in the box; in a family a Mate gets only the one it runs on. So give it only the accounts and files you are willing to trust it with.
+They work in a box of their own, and of your computer they get one folder. In there they work without asking before each step. Of the sign-ins and API keys in the box each gets only the one it runs on. What they read can mislead them, a web page for example. So give them only the accounts and files you are willing to trust them with.
 
 ## Install it
 
@@ -274,6 +275,21 @@ Las sumas de comprobación, la lista de las partes hechas por otros con sus lice
 Denmates es gratuito y de código abierto, bajo la licencia AGPL. Es una versión temprana para probar y viene tal cual, sin garantía.
 
 </details>
+
+## In your home network
+
+Only the computer Denmates runs on opens its page. For your other devices Tailscale is the simple way, at home as well: the help in the box leads you there. If you want to do without it:
+
+1. Set a password first: on the page, under Network. Everybody in your network can open the page then. In a family each person has a PIN instead.
+2. Open the file `.env` in the folder of the installed box: `~/.local/share/den` on Linux and on a Mac, `%LOCALAPPDATA%\DEN` on Windows. Add two lines, the second with your computer's name or address in your network:
+
+   ```
+   DEN_ADDRESS=0.0.0.0
+   DEN_HOSTS=192.168.1.20
+   ```
+3. In that folder run `docker compose -p den-box up -d`. Then open `http://192.168.1.20:7300` on the other device.
+
+An update keeps the two lines. This way there is no HTTPS: what you write goes through your network unencrypted, and the browser does not let you speak in place of typing. Never open the port to the internet.
 
 ## Why we made it
 

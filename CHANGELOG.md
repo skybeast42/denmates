@@ -4,6 +4,38 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.7.0 (2026-12-27)
+
+Your Mates no longer get at your sign-ins and keys, also when you use Denmates alone.
+
+- Each Mate gets only the sign-in or key of the program it runs on. In a family it was so already.
+- Your Mates keep everything they have and know. Each begins its conversation anew once, from its notes.
+- If your computer does not allow this, Settings says so, and your Mates work as before.
+- A long job on Vibe is no longer cut off after 15 minutes. Not tried with a real account yet.
+- The help answers "Is it safe?", and `README.md` says how to open the page in your home network without Tailscale.
+
+A time for playing, for the games children have their Mates build.
+
+- Under Family you set for each person how many minutes a day it plays games that Mates made, and how many each game has. A child begins with 30 and 3, a grown-up without a limit. "10 more minutes today" gives more for one day.
+- When a game's time is up it closes, and the page asks what the next version should be able to do. The answer goes to the Mate. A new version has fresh minutes, until the day is used up.
+- Learning does not count. A Mate marks each page it makes as a game, as learning or as something else. You can change the mark in the view of a child's Mate, beside the page, and your word holds. A page with a program in it that a child's Mate made earlier, without a mark, counts as a game.
+- You see how long a child played and how long it learned: today, page by page, and in the last seven days.
+- The time runs only while the page can be seen. Games on other websites are not counted.
+
+A new conversation for a child, and the microphone on an iPhone.
+
+- A child can begin a new conversation too. Its window is empty and its Mate begins fresh. In the view of that Mate, above the conversation, you can go on reading for 60 days what stood there. The page tells the child so before. The Mate's notes stay, only you can delete them, and the messages and minutes of the day do not begin anew.
+- When you empty that window yourself or delete the Mate, the earlier conversations go too. A child cannot delete a Mate for good.
+- On an iPhone and an iPad the microphone stays open when you pause, and after Send too, until you tap it again. Where answers are read aloud, Send ends it. It goes off after two minutes of silence.
+- On an iPhone it can happen that the microphone hears nothing when you open it a second time. That is a fault in Apple's browser engine (WebKit bug 321436). The page says so after 15 seconds. The microphone on the iPhone's own keyboard works: tap the field and use that one.
+- When the microphone stops by itself, the page says so.
+
+The three AI programs are tried before your Mates work with a new version.
+
+- A new version of Claude Code, Vibe or OpenCode has to pass a trial in your box first. The trial costs nothing and uses neither your sign-in nor your allowance. Your Mates go on working meanwhile.
+- When a version does not pass, your Mates stay with the one they have. The page says so, and the box tries the next one by itself.
+- A new box starts with the versions of the three programs that Denmates was tried with.
+
 ## 0.6.2 (2026-12-27)
 
 A Mate says what it waits for.

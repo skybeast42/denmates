@@ -6,11 +6,12 @@
 # ends at once, 0.99.2, then one that starts and never shows its page, 0.99.3. What must hold: the box comes up as 0.99.1 with the
 # same Mates, settings and messages; it goes back to 0.99.1 from each of the two others and says which one failed; a restart keeps
 # 0.99.1; a new container from the image begins with the image's version. No AI program runs, nothing is fetched from outside.
-# It makes the containers den-renew-box and den-renew-web, the network and the volume den-renew, a folder from mktemp, and takes them away.
+# DEN_RENEW_FROM names an older image that the box begins from: then it goes over to this one's version by the button, and what the Mates noted and made is compared.
+# It makes the containers den-renew-box and den-renew-web, the network and the volume den-renew (DEN_RENEW_NAME: another name), a folder from mktemp, and takes them away.
 # It takes about six minutes: a version that does not come up has three minutes. Required at the end: "check_renew: 0 problems".
 set -u
 image="${1:?usage: bash tests/check_renew.sh <image>}"
-box=den-renew-box; web=den-renew-web; net=den-renew; port="${DEN_RENEW_PORT:-7345}"
+from="${DEN_RENEW_FROM:-$image}"; net="${DEN_RENEW_NAME:-den-renew}"; box="$net-box"; web="$net-web"; port="${DEN_RENEW_PORT:-7345}"
 tmp="$(mktemp -d)"; p=0
 ok()  { echo "ok: $*"; }
 bad() { echo "PROBLEM: $*"; p=$((p + 1)); }
@@ -43,7 +44,7 @@ offer() {
 start_box() {
   docker run -d --name "$box" --network "$net" --restart unless-stopped --cap-add NET_ADMIN -p "127.0.0.1:$port:7300" \
     -e DEN_HARNESSES=none -e DEN_AUTO_UPDATE=0 -e DEN_LANGUAGE=English -e DEN_RELEASES="http://$web:8000" \
-    -v "$net:/home/den" -v "$tmp/mates:/den/beasts" "$image" >/dev/null
+    -v "$net:/home/den" -v "$tmp/mates:/den/beasts" "$from" >/dev/null
 }
 ask()   { curl -s -m 20 "http://127.0.0.1:$port$1"; }
 press() { curl -s -m 30 -H 'Content-Type: application/json' -H 'X-Den: 1' -d "$2" "http://127.0.0.1:$port$1"; }
@@ -54,7 +55,8 @@ print(b.get(sys.argv[1], ""))' "$1"; }
 version() { ask /api/state | field version; }
 # until_is <what> <value> <seconds>
 until_is() { local t0=$SECONDS; while [ $((SECONDS - t0)) -lt "$3" ]; do [ "$(ask /api/state | field "$1")" = "$2" ] && return 0; sleep 2; done; return 1; }
-kept() { docker exec "$box" bash -c 'cd /den/beasts && find . -type f ! -path "*/.git/*" -exec sha256sum {} + | sort -k2; cat /home/den/.config/den/settings.json' | sha256sum; }
+what='.*'; [ "$from" = "$image" ] || what='\./[a-z]*/\(talk\|work\|guidance\|STATE.md\|DECISIONS.md\|TODOLIST.md\).*'     # the box's own files in a Mate are the new version's
+kept() { docker exec -e WHAT="$what" "$box" bash -c 'cd /den/beasts && find . -type f ! -path "*/.git/*" -regex "$WHAT" -exec sha256sum {} + | sort -k2; cat /home/den/.config/den/settings.json' | sha256sum; }
 
 docker network create "$net" >/dev/null
 docker run -d --name "$web" --network "$net" --user 0 --entrypoint python3 -v "$tmp/web:/web:ro" "$image" -m http.server 8000 --directory /web >/dev/null
@@ -74,6 +76,7 @@ if [ "$(echo "$said" | field newer) $(echo "$said" | field way)" = "0.99.1 butto
 t0=$SECONDS; said="$(press /api/box/renew '{"now": true}')"
 if until_is version 0.99.1 120; then ok "it runs as 0.99.1, $((SECONDS - t0)) s after the click"; else bad "it is $(version) after two minutes: $said $(ask /api/state | field problem)"; docker logs --tail 20 "$box"; fi
 if [ "$(kept)" = "$was" ]; then ok "the Mates, the message and the settings are as they were"; else bad "something of the Mates or the settings changed"; fi
+if [ "$(ask /api/state | python3 -I -c 'import json, sys; print(repr(json.load(sys.stdin).get("apart")))')" = "''" ]; then ok "its Mates are kept apart from the sign-ins and keys"; else bad "its Mates are not kept apart: $(docker logs --tail 5 "$box" 2>&1)"; fi
 sleep 20
 if docker exec "$box" test ! -e /den/trying && [ "$(ask /api/state | field failed)" = "" ]; then ok "it has shown itself, and nothing is being tried any more"; else bad "it still counts as tried"; fi
 docker exec "$box" bash -c 'cmp /etc/claude-code/managed-settings.json /den/app/image/claude-managed-settings.json && [ "$(stat -c "%U %a" /den/app/server/den.py)" = "root 644" ] && [ "$(stat -c "%U" /den/app /den/new-0.99.1)" = "root
