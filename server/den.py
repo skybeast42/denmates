@@ -1357,11 +1357,16 @@ def fresh_pass(harness, links):
     last 30 seconds, and a new pass may itself be shorter than the longest run. So after asking, the run gets the time that
     is left; and only where that is hardly any, the box waits until the pass has run out and asks again."""
     left = lambda: read_pass(harness, links)[2] - time.time()
-    with PASSES[harness]:
+    if not PASSES[harness].acquire(blocking=False):   # another run has it renewed just now
+        run_waits(harness)
+        while not PASSES[harness].acquire(timeout=1):
+            stopped_here()
+    try:
         for again in (False, True):
             ends = read_pass(harness, links)[2]
             if left() > RUN_TIMEOUT or (left() > SHORT and (again or ASKED.get(harness) == ends)):
                 break   # after asking, any pass that lasts will do: Vibe's lasts 15 minutes when it is new
+            run_waits(harness)
             until = time.time() + max(0, left()) + 1 if again else 0
             while time.time() < until:
                 time.sleep(min(1, max(0.01, until - time.time())))
@@ -1376,6 +1381,9 @@ def fresh_pass(harness, links):
             ASKED[harness] = ends
             stopped_here()
         env, files, ends = read_pass(harness, links)
+    finally:
+        PASSES[harness].release()
+        run_waits("")
     if ends - time.time() < SHORT:
         raise NotKept(f"the box's sign-in of {HARNESSES[harness]['title']} has run out and could not be renewed")
     return env, files, min(RUN_TIMEOUT, ends - time.time() - 10)
@@ -1864,7 +1872,7 @@ FAIL = {
            "today": " Il reprend aujourd'hui à {time}.", "day": " Il reprend le {d} {m} à {time}.",
            "months": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre",
            "error": "Cela n'a pas fonctionné : l'exécution s'est arrêtée. Renvoyez-moi le message, s'il vous plaît. "
-                    "Voici ce que la box signale :"},
+                    "Voici ce que la boîte signale :"},
     "es": {"limit": "El modelo gratuito ha llegado a su límite por ahora.{wait} Envíame entonces tu mensaje otra vez. "
                     "Para seguir ya, conecta un servicio en Ajustes.",
            "busy": "El servicio no acepta más peticiones por ahora.{wait} Envíame entonces tu mensaje otra vez.",
@@ -1873,7 +1881,7 @@ FAIL = {
            "today": " Vuelve hoy a las {time}.", "day": " Vuelve el {d} de {m} a las {time}.",
            "months": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre",
            "error": "No ha funcionado: la ejecución se ha parado. Envíame el mensaje otra vez, por favor. "
-                    "Esto es lo que indica la box:"},
+                    "Esto es lo que indica la caja:"},
     "it": {"limit": "Il modello gratuito per ora ha raggiunto il suo limite.{wait} Più tardi mandami di nuovo il messaggio. "
                     "Per continuare subito, collega un servizio in Impostazioni.",
            "busy": "Il servizio per ora non accetta altre richieste.{wait} Più tardi mandami di nuovo il messaggio.",
@@ -2204,7 +2212,7 @@ def open_messages(d):
 RUNS = {}  # agent -> dict(running, last, now): the last run that ended, and what the run that is going is doing
 STEPS = threading.Lock()   # a run's steps come from several threads: the run itself, the program's output, the look for the answer
 STEPS_KEEP, STEPS_SHOWN = 40, 3   # steps kept of a run; of them the page gets the box's own last three and the program's last three
-BOX_STEPS = ("ask", "limit", "slow", "again")
+BOX_STEPS = ("ask", "limit", "slow", "again", "pass")
 # A Mate the person retires, brings back or deletes (ticket 24; mate_away below). While that goes on the Mate is
 # named in MOVING, and nothing of the box writes into its folder or starts a run for it: a folder that moves must
 # not be made anew by a write that comes a moment late.
@@ -2222,7 +2230,22 @@ def run_begin(name):
     with STEPS:
         RUNS[name] = {"running": True, "last": (RUNS.get(name) or {}).get("last"),
                       "now": {"t0": time.time(), "since": now().isoformat(timespec="seconds"), "model": "", "free": False,
-                              "fresh": None, "steps": []}}
+                              "fresh": None, "waits": "", "steps": []}}
+
+
+def run_waits(harness):
+    """The run of this thread waits for the box's sign-in of this program, before the program is started; "" when it is there.
+    Said once: the page then says so in place of "working"."""
+    name = getattr(RUNNER, "mate", None)
+    now_ = (RUNS.get(name) or {}).get("now") if name else None
+    if not now_ or (now_.get("waits") or "") == harness:
+        return
+    if harness:
+        return run_step(name, "pass", head={"waits": harness}, svc=harness)
+    with STEPS:
+        cur = RUNS.get(name) or {}
+        if cur.get("now"):
+            RUNS[name] = dict(cur, now=dict(cur["now"], waits=""))
 
 
 def run_step(name, kind, head=None, **what):
@@ -2245,8 +2268,9 @@ def run_step(name, kind, head=None, **what):
 
 def run_view(name):
     """What a running Mate is doing, as the page gets it: since when, the seconds so far, the model asked, whether
-    the conversation is new, and the last steps. Each step: t (seconds into the run), kind, and what belongs to it.
-    The box's own steps: ask (model, svc, free, fresh), limit (model, until), slow (model, secs), again. The
+    the conversation is new, for which program's sign-in it still waits (waits, "" when it does not), and the last
+    steps. Each step: t (seconds into the run), kind, and what belongs to it.
+    The box's own steps: ask (model, svc, free, fresh), limit (model, until), slow (model, secs), again, pass (svc). The
     program's steps as far as its output tells them (program_steps). Of each of the two the last three are
     given, in the order they happened: which model is asked stays in sight however many files a program reads.
     None when no run is going."""
@@ -2258,7 +2282,7 @@ def run_view(name):
     box = [i for i, x in enumerate(steps) if x.get("kind") in BOX_STEPS][-STEPS_SHOWN:]
     prog = [i for i, x in enumerate(steps) if x.get("kind") not in BOX_STEPS][-STEPS_SHOWN:]
     return {"since": rec["since"], "secs": max(0, round(time.time() - rec["t0"])), "model": rec.get("model") or "",
-            "free": bool(rec.get("free")), "fresh": rec.get("fresh"), "steps": [steps[i] for i in sorted(box + prog)]}
+            "free": bool(rec.get("free")), "fresh": rec.get("fresh"), "waits": rec.get("waits") or "", "steps": [steps[i] for i in sorted(box + prog)]}
 
 
 # A Mate's question to the person (ticket 15). A Mate that cannot go on without the person's answer ends its answer

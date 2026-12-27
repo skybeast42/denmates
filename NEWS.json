@@ -1,4 +1,11 @@
 {
+ "0.6.2": {
+  "de": ["Wartet ein Mate noch auf die Anmeldung beim KI-Dienst, steht das jetzt da. Bisher hieß es schon „Arbeitet“."],
+  "en": ["When a Mate still waits for the sign-in at the AI service, the page says so. Until now it already said “Working”."],
+  "fr": ["Quand un Mate attend encore la connexion au service d'IA, la page le dit. Jusqu'ici, elle affichait déjà « Au travail »."],
+  "it": ["Se un Mate aspetta ancora l'accesso al servizio IA, ora la pagina lo dice. Finora c'era già scritto «Al lavoro»."],
+  "es": ["Si un Mate todavía espera el inicio de sesión en el servicio de IA, la página lo dice. Hasta ahora ya ponía «Trabajando»."]
+ },
  "0.6.1": {
   "de": ["Die Seite liest neue Antworten deiner Mates vor. Für Kinder ist das von Anfang an eingeschaltet, für alle anderen aus.",
          "Du stellst es unter Einstellungen ein, in einer Familie unter Familie für jeden einzeln.",

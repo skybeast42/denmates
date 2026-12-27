@@ -91,7 +91,7 @@ Look: add ?shot=1 to the address and nothing is touched after loading; ?view=sta
   look (the choice of the look at the first start) or report (the help with the report for whoever helps) opens
   that part. Ticket 22: shot=tech the help with the part for the technically curious open (not scrolled: take a
   high window). shot=run shows the concierge's conversation with a run going (the steps under the open message),
-  shot=nofree the same conversation when no free model answers. Ticket 15: shot=ask a Mate with a marked question
+  shot=nofree the same conversation when no free model answers, shot=signin a run that waits for a sign-in. Ticket 15: shot=ask a Mate with a marked question
   (with ?view=start the start page, else its own view), shot=long a chat of forty messages, shot=anew the question before a new conversation, shot=model a Mate with
   a model of its own (with ?view=einstellungen the services' cards), shot=sent a message just sent, shot=mic the
   field with the microphone, shot=listen the same while it listens. On a phone the chat comes first and is as
@@ -816,6 +816,10 @@ RUN_JS = r"""
         go("wissen", null, false); await wait(80);
         $("#knew").value = "Sonntags essen wir bei Oma."; fitNew();
       }
+      if (shot === "signin") {   // ticket 44: the run waits until the box has renewed a sign-in; with ?view=start the card
+        var pm = B.state.agents[0]; pm.busy = true; pm.harness = "vibe"; pm.run = {since: "2026-12-26T19:26:00+00:00", secs: 6, model: "", free: false, fresh: false, waits: "vibe", steps: [{t: 0, kind: "ask", svc: "vibe", model: "", free: false, fresh: false}, {t: 0, kind: "pass", svc: "vibe"}]};
+        await refresh(); if (q.get("view") !== "start") await showAgent(pm.name, "talk"); await wait(80);
+      }
       if (shot === "run" || shot === "nofree") {   // the concierge's conversation: a run going, or no free model answers
         var shotMate = B.state.agents[0];
         if (shot === "run") { shotMate.busy = true; shotMate.run = {since: "2026-12-24T17:53:46+00:00", secs: 47, model: "opencode/flint-v1.1-free", free: true, fresh: false, steps: [
@@ -1291,6 +1295,13 @@ RUN_JS = r"""
         ok(!$("#msgs .msg.wait .runsteps b") && $("#msgs .msg.wait .runsteps").getAttribute("aria-label") === t("steps_label", {name: who}), "a file's name is shown as text, and the list has a name");
         ba.run.secs = 150; await loadTalk(false); ok(headLine() === t("run_m", {name: who, n: 2}), "after two minutes it counts in minutes: " + headLine());
         ba.run.secs = 1; await loadTalk(false); ok(headLine() === t("works_on", {name: who}), "in the first second it says the plain sentence");
+        // ticket 44: the run has begun, but its program is not started before the box has renewed a sign-in
+        ba.run.secs = 6; ba.run.waits = "vibe"; ba.run.steps = [{t: 0, kind: "ask", svc: "vibe", model: "", free: false, fresh: false}, {t: 0, kind: "pass", svc: "vibe"}]; await refresh(); await loadTalk(false);
+        var vmP = vm(S.agents.find(function (x) { return x.name === ba.name; }));
+        ok(headLine() === t("run_pass", {name: who, svc: "Vibe"}) && stepLines()[1] === t("step_pass", {svc: "Vibe"}) && $("#msgs .busyword").textContent === t("st_pass"), "while the box renews a sign-in the conversation says that the Mate waits for it: " + headLine());
+        ok(vmP.state === "work" && vmP.word === t("st_pass") && vmP.detail === t("d_pass", {svc: "Vibe"}) && vmP.link.indexOf(t("st_work")) < 0, "and its card does not say that it works: " + vmP.word + ", " + vmP.detail);
+        ba.run.waits = ""; ba.run.secs = 9; await refresh(); await loadTalk(false);
+        ok(headLine() === t("run_s", {name: who, n: 9}) && vm(S.agents.find(function (x) { return x.name === ba.name; })).word === t("st_work"), "with the sign-in there it works, and the seconds go on");
         ba.run.secs = 8; ba.run.steps = [{t: 0, kind: "ask", svc: "claude", model: "sonnet", free: false, fresh: true}, {t: 1, kind: "ask", svc: "vibe", model: "", free: false, fresh: false},
           {t: 2, kind: "again"}, {t: 3, kind: "write", file: ""}, {t: 3, kind: "read", file: ""}, {t: 4, kind: "write", file: "STATE.md"}, {t: 5, kind: "commit"}, {t: 6, kind: "find"},
           {t: 6, kind: "web"}, {t: 7, kind: "skill"}, {t: 7, kind: "tool"}, {t: 8, kind: "something new"}];
@@ -2534,7 +2545,8 @@ RUN_JS = r"""
           ok(!!note && $$(".post").length === 1 && note.querySelectorAll(".p-go").length === 1 && note.querySelectorAll(".p-step").length > 2 && note.getAttribute("aria-hidden") === "true" && getComputedStyle(note).pointerEvents === "none", "look " + LOOK + ": a new message is on its way in the picture that shows, and nowhere else");
           ok(!!note && note.getAnimations({subtree: true}).length > 6, "it moves"); fits("a message on its way, look " + LOOK);
           var t19 = POST.get(key19).t0; await refresh(); ok(post19() === note, "another look at the box leaves it alone");
-          var la = B.state.agents[N - 1], kept = JSON.stringify(la); la.busy = false; la.open = 0; la.loop = !la.loop; await refresh(); await wait(20);
+          var la = B.state.agents[N - 1], kept = JSON.stringify(la), was19 = stateOf(S.agents[N - 1]); la.busy = was19 !== "work"; la.open = la.busy ? 1 : 0; if (!la.busy) la.loop = false; await refresh(); await wait(20);   // to work or away from it: that shows in every picture
+          ok(stateOf(S.agents[N - 1]) !== was19, "the last Mate is in another state: " + was19 + ", " + stateOf(S.agents[N - 1]));
           ok(!!post19() && post19() !== note && POST.get(key19).t0 === t19, "the picture drawn anew (another state): the note goes on where it was"); Object.assign(la, JSON.parse(kept)); await refresh();
           ok(!!pic19().querySelector('[data-who="' + Z + '"]') && pic19().querySelector('[data-who="' + Z + '"]').getAnimations().length > 0 && !!post19().querySelector(".p-hop"), "whoever gets it notices");
           hold19(.04); var from19 = at19(); hold19(1); var to19 = at19();

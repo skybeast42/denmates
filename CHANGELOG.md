@@ -4,6 +4,14 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.6.2 (2026-12-27)
+
+A Mate says what it waits for.
+
+- Before a Mate starts, the box now and then has to renew the sign-in at the AI service. Until now the page said "Working" meanwhile. Now it says that the Mate is signing in and at which service: in the picture, on its card and in the conversation. There is nothing you need to do.
+- "Stop" works at once while a Mate waits for a sign-in that is being renewed for another one.
+- French and Spanish: when a run fails the message says "la boîte" and "la caja", as everywhere else.
+
 ## 0.6.1 (2026-12-27)
 
 Your Mates' answers read aloud, and a page that follows when you turn the screen.

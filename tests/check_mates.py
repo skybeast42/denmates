@@ -710,5 +710,43 @@ for left, lasts, wait, what in ((-1800, 900, 0, "a pass that has run out, and a 
     slept, may, asked = passes(left, lasts)
     ok(slept == wait and 500 < may <= den.RUN_TIMEOUT and (left < 7200 or not asked), what, (slept, may, asked))
 
+# While the box has a sign-in renewed the page says that the Mate waits for it, not that it works (ticket 44).
+def waits_told(left, taken=False):
+    """What run_view says of the Mate before, while and after its run waits: with a pass of `left` seconds, or while another run has it renewed."""
+    clock, ends, said = Clock(), [1e6 + left], []
+    look = lambda: said.append(den.run_view("@Mia/malen")["waits"])
+    def program(*a, **k):
+        look()
+        ends[0] = clock.now + 7200
+        return "", "", 0
+    kept = den.time, den.read_pass, den.run_program
+    den.run_begin("@Mia/malen")
+    den.RUNNER.mate = "@Mia/malen"
+    den.time, den.read_pass, den.run_program = clock, lambda h, links: ({}, {}, ends[0]), program
+    den.ASKED.clear()
+    look()
+    try:
+        if taken:
+            den.PASSES["vibe"].acquire()
+            def let_go():
+                time.sleep(0.4)
+                look()
+                den.PASSES["vibe"].release()
+            threading.Thread(target=let_go).start()
+        den.fresh_pass("vibe", False)
+        look()
+        return said, [x["kind"] for x in den.run_view("@Mia/malen")["steps"]]
+    finally:
+        den.time, den.read_pass, den.run_program = kept
+        den.ASKED.clear()
+        den.RUNS.pop("@Mia/malen", None)
+        den.RUNNER.mate = None
+
+
+ok(waits_told(-5) == (["", "vibe", ""], ["pass"]), "while a sign-in is renewed the run says that it waits, and for which; then no more", waits_told(-5))
+ok(waits_told(7200) == (["", ""], []), "with a sign-in that lasts nothing of it is said", waits_told(7200))
+ok(waits_told(7200, True) == (["", "vibe", ""], ["pass"]), "it is said too while another run has the sign-in renewed", waits_told(7200, True))
+ok(not den.PASSES["vibe"].locked(), "and the sign-in is free for the next run")
+
 print(f"\nchecks: {checks[0]}  problems: {len(bad)}")
 sys.exit(bool(bad))
