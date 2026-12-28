@@ -3,13 +3,15 @@
 """The keeper: the one part of the box that stays root (ticket 29). Standard library only.
 
 The box's server runs as the user den and cannot start a program as somebody else. It asks the keeper, which can do
-eight things and nothing else:
+nine things and nothing else:
   way      say how a run is kept to its Mate's folder on this computer ("" when no way holds: then no run starts)
   person   make a person's user, p0 to p99, with its home, its folder in DENMATES and the one for its Mates' door; and one more for
            each two persons of whom one lets the other write to a Mate (ticket 46): p1p3, for what the Mates of p1 do for p3
   move     give a Mate that lies right in DENMATES, or the archive there, to a person
   net      let that user reach the internet, or only this computer itself
   run      start one of the PROGRAMS as that user in the folder of one of its Mates, and end it with everything it started
+  serve    start a small program that a Mate made and that keeps running, as one more user of its own for each person, shut in more narrowly
+           than a run: it writes in its own folder `data`, has no sign-in, reaches nothing of the box, and only the server reaches its port (ticket 18)
   pass     lay a renewed sign-in into that user's home while such a run goes
   forget   take away the conversations that Claude Code and Grok keep there of a Mate that was deleted
   renew    get the newest version of Denmates, or let the box start again with it (server/renew.py; ticket 40)
@@ -24,11 +26,14 @@ is written HERE, for that user alone, and only while no family is recorded in DE
 known side by side. What such a run is kept from is the box's own home, with every sign-in, key and setting: that holds by its
 user alone. Where a way holds too, it writes in its own Mate's folder only, and reads the other Mates' as before.
 """
-import ctypes, fcntl, json, os, pwd, re, select, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time, urllib.parse
+import ctypes, errno, fcntl, json, os, pwd, re, resource, select, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time, urllib.parse
 
 SOCKET = "/run/den/keeper.sock"
 DOOR = "/run/den/door"   # in it a folder for each person, where the server lays the door for that person's Mates (server/den.py)
 FIRST_UID = 52000        # the user p7 has the number 52007: far from those a computer gives its people
+SERVES = 62200           # the user of p7's small programs has the number 62207. It is no run's: when a person's last run ends, all of that user ends, and in its home a sign-in lies
+PORTS = range(7400, 7500)     # those programs' ports, inside the box only
+NEAR = {"127.0.0.1": ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10", "224.0.0.0/4"), "::1": ("fc00::/7", "fe80::/10", "ff00::/8")}     # the computer the box runs on, the home network, a tailnet: no address of the internet
 OWNER = "/home/den"      # the home of the box's own user; of it a person's run reaches the programs only
 HOMES = f"{OWNER}/.homes"      # the persons' homes: in the box's volume, so that an update leaves them (entrypoint.sh keeps them theirs)
 PROGRAMS = {"claude": f"{OWNER}/.local/bin/claude", "vibe": f"{OWNER}/.local/bin/vibe", "grok": f"{OWNER}/.local/bin/grok",
@@ -48,9 +53,11 @@ ARCHIVE = "_archive"
 SIGN_IN = {"claude": (".claude/.credentials.json", ".claude.json"), "vibe": (".vibe/oidc_tokens.json", ".vibe/auth_mechanism.json"), "grok": (".grok/auth.json",),
            "antigravity": tuple(f".gemini/antigravity-cli/antigravity-oauth-token{x}" for x in ("", "-unified", "-unified-session")), "opencode": (".den-connection.json",)}
 CONNECTION, KEPT_BY = SIGN_IN["opencode"][0], ".local/share/opencode/opencode.db"     # OpenCode takes a connection by a command of its own, and keeps it in this file (connect)
+BOUNDS = {resource.RLIMIT_AS: 768 << 20, resource.RLIMIT_NPROC: 120, resource.RLIMIT_NOFILE: 256, resource.RLIMIT_FSIZE: 100 << 20, resource.RLIMIT_CORE: 0}     # what one small program gets (the processes: all of a person's together)
 GRACE = 6                # seconds a run's programs get to end by themselves
 ROOT, DEN = "", None     # DENMATES; the box's own user
 FOUND = {}               # what trying showed on this computer (look): the way, why there is none, whether another user gets to work in DENMATES at all, whether rights are kept
+COMPUTER = None          # where a container finds the computer it runs on (computer); None: not looked yet
 PLACES = {}              # which folder belongs to which user, as `person` said it: no other pair is taken
 WHY = {"closed": "nobody but its owner can enter the folder DENMATES", "none": "on this computer the box has no way to keep the persons apart"}
 LIBC = ctypes.CDLL(None, use_errno=True)
@@ -129,24 +136,33 @@ def beside(place):
     return [f for f in found if os.path.isdir(f"{ROOT}/{f}") and not os.path.islink(f"{ROOT}/{f}")]
 
 
-def shut_in(place, home):
+def fence(places, scope, port=None, connects=False):
     """Linux's Landlock: from here on this program and all it starts open nothing but what is named here, whatever the
-    rights on the files say. It needs no right. The numbers are the kernel's (linux/landlock.h)."""
+    rights on the files say. It needs no right. The numbers are the kernel's (linux/landlock.h). `places`: a path or an open folder, and whether
+    all may be done there or only reading. `scope`: 2, it ends no program from outside this fence; 1, nor does it reach a socket without a
+    file there. Since Linux 6.12. `port`: the only one it may take, and it connects to none but where `connects`. Since Linux 6.7."""
     abi = system(LIBC.syscall(444, None, 0, 1), "landlock")
     full = (1 << {1: 13, 2: 14, 3: 15, 4: 15}.get(abi, 16)) - 1
     read, one_file = 0b1101, 0b11 << 14 | 0b111     # execute, read a file, list a folder; what there is for a single file
-    handled = struct.pack("QQQ", full, 0, 0b10)     # the last: it ends no program of another run, though that one has the same user. Since Linux 6.12
-    rules = system(LIBC.syscall(444, handled, 24 if abi >= 6 else 8, 0), "landlock")
-    for paths, rights in (([f"{ROOT}/{place}", home, *DEVICES], full), ([f"{ROOT}/{f}" for f in beside(place)] + READS, read)):
-        for path in paths:
-            if not os.path.exists(path) or path.startswith(ROOT) and os.path.islink(path):
-                continue
-            fd = os.open(path, os.O_PATH)
-            rule = struct.pack("=Qi", rights & full & (-1 if os.path.isdir(path) else one_file), fd)
-            system(LIBC.syscall(445, rules, 1, rule, 0), "landlock")
+    net = port is not None and abi >= 4
+    rules = system(LIBC.syscall(444, struct.pack("QQQ", full, (0b01 if connects else 0b11) * net, scope), 24 if abi >= 6 else 16 if net else 8, 0), "landlock")
+    for path, everything in places:
+        fd = path if isinstance(path, int) else os.open(path, os.O_PATH)
+        rule = struct.pack("=Qi", (full if everything else read) & full & (-1 if stat.S_ISDIR(os.fstat(fd).st_mode) else one_file), fd)
+        system(LIBC.syscall(445, rules, 1, rule, 0), "landlock")
+        if fd is not path:
             os.close(fd)
+    if net:
+        system(LIBC.syscall(445, rules, 2, struct.pack("QQ", 0b01, port), 0), "landlock")
     system(LIBC.syscall(446, rules, 0), "landlock")
     os.close(rules)
+
+
+def shut_in(place, home):
+    """The fence of a run: its Mate's folder and its person's home, and to read what lies beside it and the programs. It ends no program of
+    another run, though that one has the same user."""
+    fence([(path, everything) for paths, everything in (([f"{ROOT}/{place}", home, *DEVICES], True), ([f"{ROOT}/{f}" for f in beside(place)] + READS, False))
+           for path in paths if os.path.exists(path) and not (path.startswith(ROOT) and os.path.islink(path))], 0b10)
 
 
 def mount(source, target, flags, kind=None):
@@ -304,7 +320,7 @@ def ask_person(req):
     who reads the answers, and to whom DENMATES belongs on the computer: so the person there can open and delete all."""
     (who, uid), name, home = user(req), place(req), f"{HOMES}/{req['who']}"
     if PLACES and (name == HERE) != (HERE in PLACES.values()):       # one person becomes a family, or that step was taken back
-        if any(anyone(number(w)) for w in PLACES):
+        if any(anyone(number(w)) or anyone(SERVES + number(w) - FIRST_UID) for w in PLACES):
             raise Refused("a run is still going")
         PLACES.clear()
     if PLACES.get(who, name) != name or any(w != who and n.casefold() == name.casefold() for w, n in PLACES.items()):
@@ -367,29 +383,117 @@ def ask_move(req):
     if FOUND["rights"]:
         hand_over(f"{ROOT}/{mate}", uid)
         hand_over(f"{ROOT}/{mate}", uid, number(ONE))      # it ran while one person lived here alone, or was the admin's until now
+        hand_over(f"{ROOT}/{mate}", uid, SERVES + number(ONE) - FIRST_UID)     # and what its small programs wrote then
     os.rename(f"{ROOT}/{mate}", f"{ROOT}/{name}/{mate}")
     if FOUND["rights"]:              # the server writes there before the Mate's first run has ended: its first message
         forked(put_right, uid, f"{ROOT}/{name}/{mate}")
     return {}
 
 
+def tables():
+    """iptables for each kind of address there is here, with this computer's own."""
+    return [("/usr/sbin/iptables", "127.0.0.1"), ("/usr/sbin/ip6tables", "::1")][:2 if os.path.exists("/proc/net/if_inet6") else 1]
+
+
+def rule(tool, how, *words):
+    return subprocess.run([tool, "-w", how, *words], capture_output=True).returncode == 0
+
+
+def den_alone():
+    """The rule by which only the box's server opens a connection to a small program. It stands first, every other one below it: the
+    one that lets a person without internet reach this computer would else let that person's runs through to these ports. Only the first
+    packet is asked, for a connection that is being closed has no owner any more."""
+    return ["OUTPUT", "-p", "tcp", "--dport", f"{PORTS[0]}:{PORTS[-1]}", "--syn", "-m", "owner", "!", "--uid-owner", str(DEN.pw_uid), "-j", "REJECT"]
+
+
+def closed(itself, uid):
+    """The two rules by which a user reaches this computer and nothing else."""
+    return [["-m", "owner", "--uid-owner", str(uid), *rest] for rest in (["-j", "REJECT"], ["-o", "lo", "-d", itself, "-j", "ACCEPT"])]     # each goes above the one before: the second is asked first
+
+
+def close_net(uid):
+    """Lay those rules where they are missing. Did it go?"""
+    return all(rule(tool, "-C", "OUTPUT", *words) or rule(tool, "-I", "OUTPUT", "2" if rule(tool, "-C", *den_alone()) else "1", *words)
+               for tool, itself in tables() for words in closed(itself, uid))
+
+
+def computer():
+    """The addresses at which a container finds the computer it runs on: where its way out begins, and on Windows and a Mac the names Docker gives it."""
+    global COMPUTER
+    if COMPUTER is None:
+        with open("/proc/net/route") as f:
+            found = {socket.inet_ntoa(struct.pack("=I", int(x[2], 16))) for x in map(str.split, f) if x[1:2] == ["00000000"] and x[2] != "00000000"}
+        try:
+            r = subprocess.run(["/usr/bin/getent", "ahosts", "host.docker.internal", "gateway.docker.internal"], capture_output=True, text=True, timeout=3)
+        except subprocess.TimeoutExpired:      # asked again with the next run
+            return found
+        COMPUTER = found | {line.split()[0] for line in r.stdout.splitlines() if line.strip()}
+    return {ip for ip in COMPUTER if not ip.startswith("127.") and ip != "::1"}
+
+
+def keep_from_computer(uid):
+    """A run with internet does not reach the computer the box runs on, but for a names' server there: from there it would come back to the box's
+    page, which refuses it from inside and could not tell it from the person then. The home network stays open to it. Where no rule can
+    be laid the run goes all the same, as it did before there was this one."""
+    for tool, itself in tables():
+        for ip in sorted(ip for ip in computer() if (":" in ip) == (itself == "::1")):
+            for rest in (["-j", "REJECT"], *(["-p", how, "--dport", "53", "-j", "ACCEPT"] for how in ("udp", "tcp"))):
+                words = ["OUTPUT", "-d", ip, "-m", "owner", "--uid-owner", str(uid), *rest]
+                if not rule(tool, "-C", *words):
+                    rule(tool, "-I", words[0], "2" if rule(tool, "-C", *den_alone()) else "1", *words[1:])
+
+
 def ask_net(req):
-    """Closed, the user reaches 127.0.0.1 and ::1 and nothing else, not even the names' server. Set only when it is not."""
+    """Closed, the user reaches 127.0.0.1 and ::1 and nothing else, not even the names' server. Set only when it is not. Open, everything but the computer the box runs on."""
     (who, uid), is_open = user(req), req.get("open")
     if not isinstance(is_open, bool):
         raise Refused("not a valid value: open")
-    for tool, itself in (("/usr/sbin/iptables", "127.0.0.1"), ("/usr/sbin/ip6tables", "::1")):
-        if itself == "::1" and not os.path.exists("/proc/net/if_inet6"):
-            continue
-        for rest in (["-j", "REJECT"], ["-o", "lo", "-d", itself, "-j", "ACCEPT"]):      # each goes on top: the second is asked first
-            def rule(how):
-                return subprocess.run([tool, "-w", how, "OUTPUT", "-m", "owner", "--uid-owner", str(uid), *rest], capture_output=True).returncode == 0
-            if is_open:
-                while rule("-D"):
+    if is_open:
+        for tool, itself in tables():
+            for words in closed(itself, uid):
+                while rule(tool, "-D", "OUTPUT", *words):
                     pass
-            if rule("-C") == is_open and (is_open or not rule("-I")):
-                raise Refused("the internet could not be " + ("opened" if is_open else "closed") + " for this person")
+                if rule(tool, "-C", "OUTPUT", *words):
+                    raise Refused("the internet could not be opened for this person")
+        keep_from_computer(uid)
+    elif not close_net(uid):
+        raise Refused("the internet could not be closed for this person")
     return {}
+
+
+def of_programs(itself, uid, is_open):
+    """The rules for the user of a person's small programs, the one that is asked last first. It answers the server. Closed, that is all.
+    Open, it reaches the internet, and of the box nothing but the names' server that Docker puts there in a network of its own (over UDP: the box's page
+    listens on every address, on that one too): neither the page nor a gate nor another program, by whatever address of the box. Nor what is near (NEAR), but
+    for a names' server there: over the computer the box runs on, which on Windows and a Mac each container finds as host.docker.internal, it would come back
+    to the box's page from outside, where nothing tells it from the person."""
+    answers = ["-o", "lo", "-d", itself, "-p", "tcp", "!", "--syn", "-j", "ACCEPT"]
+    names = [["-o", "lo", "-d", "127.0.0.11", "-p", "udp", "-j", "ACCEPT"]] if itself == "127.0.0.1" else []
+    return [["-m", "owner", "--uid-owner", str(uid), *rest] for rest in ([*(["-d", near, "-j", "REJECT"] for near in NEAR[itself]), *(["!", "-o", "lo", "-p", how, "--dport", "53", "-j", "ACCEPT"] for how in ("udp", "tcp")), ["-o", "lo", "-j", "REJECT"], *names, answers] if is_open else [["-j", "REJECT"], answers])]
+
+
+def close_ports(req):
+    """Before a small program starts: nobody but the server reaches these ports, from outside the box nobody at all, and the program's user
+    reaches the internet (`open`) or nothing. Where that has changed the other rules go first, so then none of that user may run."""
+    outside, uid, is_open = ["INPUT", "!", "-i", "lo", "-p", "tcp", "--dport", f"{PORTS[0]}:{PORTS[-1]}", "-j", "REJECT"], server_user(req), req.get("open")
+    if not isinstance(is_open, bool):
+        raise Refused("not a valid value: open")
+    for tool, _ in tables():
+        for chain, *words in (den_alone(), outside):
+            if not rule(tool, "-C", chain, *words) and not rule(tool, "-I", chain, "1", *words):
+                raise Refused("the ports of the small programs could not be closed")
+    lies_ = lambda tool, words: rule(tool, "-C", "OUTPUT", *words)
+    for tool, itself in tables():
+        now, other = of_programs(itself, uid, is_open), of_programs(itself, uid, not is_open)
+        if all(lies_(tool, w) for w in now) and not any(lies_(tool, w) for w in other if w not in now):
+            continue
+        if anyone(uid):
+            raise Refused("a small program of that person still runs with the other rules")
+        for words in now + other:
+            while rule(tool, "-D", "OUTPUT", *words):
+                pass
+        if not all([rule(tool, "-I", "OUTPUT", "2", *words) for words in now]):      # below den_alone; each goes above the one before
+            raise Refused("the small programs could not be kept from the box")
 
 
 # ---------- a run ----------
@@ -637,6 +741,206 @@ def ask_run(req, fds, conn):
     return {"code": code}
 
 
+# ---------- a small program that keeps running ----------
+# In a Mate's work/ a folder with a file of Python. It reads work/, and writes in `data` in that folder and nowhere else.
+
+ACCESS, NEW = "system.posix_acl_access", "system.posix_acl_default"     # the access list of a file or folder, and the one that is given to what is made in a folder
+
+
+def server_user(req):
+    """The user of a person's small programs, by its number only: it has no name and no home. A room of two persons has none (call h of ticket 18)."""
+    who, uid = user(req)
+    if re.fullmatch(WHO, who)[2]:
+        raise Refused("two persons have no small programs together")
+    return SERVES + uid - FIRST_UID
+
+
+def down(path, at=None):
+    """Open a folder step by step, through no link: a run of the Mate can lay one there at any moment. `at`: from this open folder on, else from DENMATES."""
+    fd = os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY) if at is None else os.dup(at)
+    for step in path.split("/"):
+        was, fd = fd, None
+        try:
+            fd = os.open(step, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=was)
+        finally:
+            os.close(was)
+    return fd
+
+
+def let(fd, users, which=ACCESS):
+    """Let these users (number: rights) into an open file or folder by its access list. What the list says of others stays, and nobody's rights are taken
+    away: the data of a person's other programs is written by the same user."""
+    try:
+        old = os.getxattr(fd, which)
+    except OSError:                  # none there yet: it begins as the rights say it
+        old = b""
+    nobody, st = 0xffffffff, os.fstat(fd)
+    has = {(tag, who): may for tag, may, who in struct.iter_unpack("<HHI", old[4:])}
+    if not has:
+        own, group, other = st.st_mode >> 6 & 7, st.st_mode >> 3 & 7, st.st_mode & 7
+        has = {(1, nobody): own, (4, nobody): group | own if st.st_gid == DEN.pw_gid else group, (32, nobody): other}      # den's group reads and changes all, as put_right has it
+    for who, may in users.items():
+        has[2, who] = has.get((2, who), 0) | may
+    has[16, nobody] = 0
+    for (tag, _), may in list(has.items()):
+        has[16, nobody] |= may if tag in (2, 4, 8) else 0
+    new = struct.pack("<I", 2) + b"".join(struct.pack("<HHI", tag, may, who) for (tag, who), may in sorted(has.items()))
+    if new != old:
+        os.setxattr(fd, which, new)
+
+
+def let_all(fd, users, deep=40):
+    """The same for all that lies in an open folder, and for what will be made there. Through no link, and to no file that has a second name:
+    that one may be lying somewhere else."""
+    let(fd, users)
+    let(fd, users, NEW)
+    for name in os.listdir(fd):
+        try:
+            f = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        except OSError:              # a link, a socket, or gone meanwhile
+            continue
+        try:
+            st = os.fstat(f)
+            if stat.S_ISDIR(st.st_mode) and deep:
+                let_all(f, users, deep - 1)
+            elif stat.S_ISREG(st.st_mode) and st.st_nlink == 1:
+                let(f, {who: may if st.st_mode & 0o100 else may & 6 for who, may in users.items()})
+        finally:
+            os.close(f)
+
+
+def open_folders(place, folder, uid, runs_as):
+    """Make `data` where it is missing, and let the program's user get to what is its. Where rights are not kept everybody gets
+    everywhere, and only the way it is kept in holds."""
+    work = down(f"{place}/work")
+    at = down(folder, work)
+    try:
+        os.mkdir("data", 0o770, dir_fd=at)
+    except FileExistsError:
+        pass
+    data = down("data", at)
+    os.close(at)
+    if FOUND["rights"]:
+        os.fchown(data, uid, DEN.pw_gid)
+        os.fchmod(data, 0o2770)
+    elif os.fstat(data).st_mode & 0o777 != 0o777:
+        os.fchmod(data, 0o777)
+    try:                             # what a program keeps is no part of the Mate's own record of its work
+        with open(os.open(".gitignore", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o664, dir_fd=data), "w") as f:
+            f.write("*\n")
+            if FOUND["rights"]:
+                os.fchown(f.fileno(), uid, DEN.pw_gid)
+    except FileExistsError:
+        pass
+    if FOUND["rights"]:
+        try:
+            for n in range(1, len(steps := place.split("/")) + 1):      # through the person's folder and the Mate's, and no more than through
+                fd = down("/".join(steps[:n]))
+                let(fd, {runs_as: 1})
+                os.close(fd)
+            let_all(work, {runs_as: 5})
+            let_all(data, {runs_as: 7, uid: 7})
+        except OSError as e:
+            if e.errno == errno.EOPNOTSUPP:
+                raise Refused("this disk keeps no access lists")
+            raise
+    return work, data
+
+
+def program_view(place, folder):
+    """As own_view, for a small program: in place of DENMATES the way to its Mate's work/, to read, and in it its `data`, which stands also in place of
+    each folder everybody may write in. What others run, and with which words, it does not see: /proc is empty."""
+    bind, private, read_only, view = 0x1000, 0x44000, 0x1021, "/run/den/view"
+    system(LIBC.unshare(0x20000), "unshare")
+    mount("none", "/", private)
+    work = down(f"{place}/work")     # opened only now: a folder that was opened before belongs to the view that was left
+    data = down(f"{folder}/data", work)
+    os.makedirs(view, exist_ok=True)
+    mount("tmpfs", view, 0, b"tmpfs")
+    os.chmod(view, 0o755)
+    os.umask(0o022)
+    os.makedirs(at := f"{view}/{place}/work")
+    mount(f"/proc/self/fd/{work}", at, bind)
+    mount("none", at, read_only)
+    there = os.open(at, os.O_RDONLY | os.O_DIRECTORY)
+    mount(f"/proc/self/fd/{data}", f"/proc/self/fd/{down(f'{folder}/data', there)}", bind)
+    mount(view, ROOT, bind | 0x4000)
+    system(LIBC.umount2(view.encode(), 2), "umount")
+    for path in filter(os.path.isdir, ("/tmp", "/var/tmp", "/dev/shm", "/run/lock")):
+        mount(f"/proc/self/fd/{data}", path, bind)
+    mount("tmpfs", "/proc", 1, b"tmpfs")      # last: the lines above go through it
+
+
+def small_program(fds, runs_as, place, folder, file, port, env, is_open):
+    """In the new program: be the one the Mate made, with that user, kept in."""
+    os.setsid()
+    for i, fd in enumerate(fds):
+        os.dup2(fd, i)
+    os.closerange(3, 4096)
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    try:
+        if FOUND["way"] == "mount":
+            program_view(place, folder)
+        for what, much in BOUNDS.items():
+            resource.setrlimit(what, (much, much))
+        os.nice(10)
+        work = down(f"{place}/work") if FOUND["way"] == "landlock" else None
+        as_user(runs_as, runs_as)
+        system(LIBC.prctl(38, ctypes.c_ulong(1), ctypes.c_ulong(0), ctypes.c_ulong(0), ctypes.c_ulong(0)), "prctl")
+        if work is not None:
+            fence([(down(f"{folder}/data", work), True), (work, False), *((p, True) for p in DEVICES[:5]), *((p, False) for p in READS[:7] if os.path.exists(p))], 0b11, port, is_open)      # open, the rules of close_ports say where it connects to
+        os.umask(0o002)
+        os.chdir(f"{ROOT}/{place}/work/{folder}")
+        os.closerange(3, 4096)
+        os.execve("/usr/bin/python3", ["python3", "-I", "-B", "-u", file], env)
+    except BaseException as e:
+        os.write(2, f"the program could not be started: {type(e).__name__} {getattr(e, 'strerror', '') or ''}\n".encode())
+        return 126
+
+
+def ask_serve(req, fds, conn):
+    """Start a small program and stay until it ends. The connection is its life, as with a run (ask_run). `folder`: its folder below the
+    Mate's work/, `file`: the file of Python there, `port`: where it has to listen, `base`: the path of its address, `tz`: the box's time zone, `open`: with the internet (close_ports)."""
+    name = r"\w[\w .-]{0,60}"
+    (who, uid, lives), runs_as, port = known(req), server_user(req), req.get("port")
+    place, folder, file = lies(lives, value(req, "mate", MATE)), value(req, "folder", rf"{name}(/{name}){{0,3}}"), value(req, "file", rf"{name}\.py")
+    base, tz = value(req, "base", r"/s/[\w@.~/%-]{1,300}/"), value(req, "tz", r"[A-Za-z0-9_+/-]{0,64}")
+    if len(fds) != 3 or type(port) is not int or port not in PORTS or "data" in folder.split("/"):
+        raise Refused("not a valid program")
+    if not FOUND["way"]:
+        raise Refused(WHY[FOUND["why"]])
+    try:
+        for fd in open_folders(place, folder, uid, runs_as):
+            os.close(fd)
+    except (FileNotFoundError, NotADirectoryError):
+        raise Refused("there is no such folder")
+    if forked(close_home):
+        raise Refused("the home of the box could not be closed")
+    at = f"{ROOT}/{place}/work/{folder}"
+    env = {"PORT": str(port), "BASE_PATH": base, "DEN_DATA": f"{at}/data", "HOME": f"{at}/data", "TMPDIR": f"{at}/data", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
+           "MALLOC_ARENA_MAX": "2", **({"TZ": tz} if tz else {})}
+    system(LIBC.prctl(36, ctypes.c_ulong(1), ctypes.c_ulong(0), ctypes.c_ulong(0), ctypes.c_ulong(0)), "prctl")
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os._exit(small_program(fds, runs_as, place, folder, file, port, env, req["open"]))
+        finally:
+            os._exit(126)
+    while fds:
+        os.close(fds.pop())
+    tell(conn, {"ok": True, "pid": pid, "uid": runs_as})
+    ended = os.pidfd_open(pid)
+    select.select([conn, ended], [], [])
+    end_all()                        # always: a program it started would keep its port
+    code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    try:                             # a file it made for itself alone: the Mate and the box read it from now on
+        for fd in open_folders(place, folder, uid, runs_as):
+            os.close(fd)
+    except (OSError, Refused):       # the Mate, or its folder, went meanwhile
+        pass
+    return {"code": code}
+
+
 def ask_pass(req):
     """The sign-in that a run was given ends before the run does, and the box has a new one: it takes the place of the old one,
     in the home of a person for whom such a run goes at this moment, and nowhere else."""
@@ -721,15 +1025,15 @@ def answer(conn):
                 pass                 # then trying shows that nobody can enter
         if not FOUND.get("way") and not (FOUND.get("enters") and req.get("place") == HERE):
             FOUND = look()           # not before somebody asks. Where no way was found it is looked for again: something may have been opened meanwhile
-        if req.get("do") != "run":
+        if req.get("do") not in ("run", "serve"):
             said = {"way": ask_way, "person": ask_person, "move": ask_move, "net": ask_net, "pass": ask_pass, "forget": ask_forget}[req.get("do")](req)
             return tell(conn, {"ok": True, **said})
         known(req)
-        ask_net(req)                 # with every run, for the rule is gone after a restart of the container; one request after the other
-        if os.fork() == 0:           # a run has a program of its own that stays with it
+        ask_net(req) if req["do"] == "run" else close_ports(req)      # with every start, for the rules are gone after a restart of the container; one request after the other
+        if os.fork() == 0:           # a run has a program of its own that stays with it, and so has a small program
             conn.settimeout(None)
             try:
-                tell(conn, ask_run(req, fds, conn))
+                tell(conn, (ask_run if req["do"] == "run" else ask_serve)(req, fds, conn))
             except Refused as e:
                 tell(conn, {"error": str(e)})
             except Exception as e:

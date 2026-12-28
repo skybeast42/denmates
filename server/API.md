@@ -16,8 +16,8 @@ address answers as in 0.4.1; of the new ones only `POST /api/family/add` is ther
 | 413 | `large` | more than ten million letters, or ten thousand at an address for everybody |
 | 404 | `no such agent`, `not found` | not there, or not this person's: the box does not say which |
 
-An address below `/m/` that is opened without having signed in leads to `/?then=<address>`. Sign in, or find that `/api/state` answers
-(a link from another program brings no cookie the first time), then go to `then`, only if it begins with `/m/`.
+An address below `/m/` or `/s/` that is opened without having signed in leads to `/?then=<address>`. Sign in, or find that `/api/state` answers
+(a link from another program brings no cookie the first time), then go to `then`, only if it begins with `/m/` or `/s/`.
 
 | Address | Who | Request | Answer |
 |---|---|---|---|
@@ -67,8 +67,9 @@ game has a time that ends, that of whoever plays it. What a child learns with is
 |---|---|---|---|
 | `GET /m/<Mate>/<game>` | whoever may open the page | | a game for somebody with a time for playing, and what a child plays or learns with: 302 to `/?play=<that address>`; the page then shows the game in a frame. Else as before |
 | `GET /api/play?page=<address>` | the same | | `{mate, file, title, kind, mine, each, day, left, by, src}`. `left`: seconds, null: nothing ends it. `by`: what ends it, `game` or `day`. `src`: the frame's address, missing when nothing is left; with `left` null too, nothing is counted: open the address itself. `mine`: this person can write to that Mate |
+| both, for a small program | | its address, `/s/<Mate>/<name>/` | the same; `file` is `/<name>`. 409 `stopped`: it does not run now, so there is no `src` |
 | `POST /api/play` | the same | `{page, secs}`: so many seconds it could be seen since the last time, every ten seconds and when it goes out of sight | `{left, by}`. No more is counted than went by |
-| `POST /api/agents/<Mate>/kind` | the admin | `{file, kind}`, as in `pages`; `kind` null: as its Mate marked it | `{ok, pages}`; 400 `kind`; 404 |
+| `POST /api/agents/<Mate>/kind` | the admin | `{file, kind}`, as in `pages` or in `programs` (`/liste`); `kind` null: as its Mate marked it | `{ok, pages, programs}`; 400 `kind`; 404 |
 
 In a family `GET /api/agents/<Mate>/pages` says of each page `as`, what it counts as; for the admin `marked`, what it would count as without the admin's word; and of a game,
 for somebody with a time for playing, `left` and `by`. A game's address answers in a frame only, and only while the page around it says that it is played.
@@ -149,6 +150,7 @@ Without a room, in the conversation itself: what the admin's Mates ask, since th
 |---|---|---|
 | `models` | what stands in both; where one of the two has every one, the other's. The Mate's own model if it is in it, else the first that is offered | nothing in both: no run, `state` says `frame` |
 | `internet` | true only when both have it | the room has a user of its own in the system, so it takes the internet from no other run and gets it from none |
+| `programs_internet` | false | no small program runs in a room |
 | `signin` | `box` only when both have `box` | nobody's own sign-in is lent, and the box's not to somebody who is to have its own: else no run |
 | `sees`, `doors`, `new` | `own`, `none`, `no` | from a room the Mate sees no other, writes to none, learns from none, makes none, and notes nothing for the others |
 | `messages` | the writer's | its messages, and the runs for them, count for its day alone |
@@ -190,6 +192,7 @@ else's Mates; "" for the person's own word (and at `all` for what the box does n
 |---|---|---|---|
 | `models` | a list of `"<claude, vibe, grok, antigravity or opencode>:<model>"`; nothing behind the colon: the service's own choice; an empty list: every one | `[]` | `[]` |
 | `internet` | true, false | true | false |
+| `programs_internet` | true, false: do the small programs that this person's Mates made reach the internet. By itself, whatever `internet` says of the Mates. When it changes, the running ones of this person end and begin anew | true | true |
 | `signin` | `box` (the sign-in the box holds), `own` | `box` | `box` |
 | `sees` | `all`, `own` | `all` | `own` |
 | `doors` | `all`, `mine`, `none`: how far its Mates' doors open at most | `all` | `mine` |
@@ -220,6 +223,35 @@ In a family the box answers with an address that holds a key for this device and
 before and let the browser follow. The page runs in a sandbox without an address of its own: ticks and what is typed last until it is closed or
 loaded again, scripts of the kind `module` and typefaces from files do not load, and it reaches nothing of the box.
 
+## Small programs that a Mate made (`/s/<Mate>/<name>/...`, ticket 18)
+
+A Mate writes one and tells the box (`den-serve`); the box keeps it running and hands on to it what is asked at its address. All of this is there in a box with one person too.
+
+| Address | Who | Request | Answer |
+|---|---|---|---|
+| `GET /api/agents/<Mate>/pages` | whoever may open the pages | | beside `pages` also `programs: [{name, what, title, url, file, path, state}]`. `what`: what it is for, in the Mate's words. `url`: link to it as it is. `path`: its file, for the Mate's person. `file`: its name for `/kind`. In a family also `as`, for the admin `marked`, and of a game `left` and `by`, as for a page. In a room: `[]` |
+| `GET /api/agents/<Mate>/program?name=` | the person whose Mate it is, and the admin | | one of them, with `out`: its last output, up to 20,000 letters, for a program that runs or stands as failed; `""`: it printed nothing. 404 |
+| `POST /api/agents/<Mate>/program` | the same | `{name, do: "start"` or `"stop"}`; `start` begins a running one anew | `{ok, program}`, as `GET` has it. It ends before the answer comes, which takes up to a few seconds; begun it is `starts`: ask again. 400 `what`; 404; 503 `running`: it did not end in time |
+| `GET /api/made` | everybody who has signed in | | `{made: [{mate, programs, pages}]}`: all there is to open for this person, by Mate, those that have nothing left out. A room of this person's (`@Tom/garten~p3`) stands there by itself. It looks through every folder: ask when somebody opens that view, not with the state |
+
+| `state` | What |
+|---|---|
+| `runs` | it answers |
+| `starts` | it was begun and does not listen yet |
+| `waits` | it fell, and is begun again after 5, 30 and 120 seconds |
+| `failed` | it fell once more after that: it stays so, also when the box starts again, until its Mate or the person starts it. Its Mate got a message |
+| `stopped` | its Mate or its person stopped it |
+
+In `talk` that message to the Mate has `from: "box"` and `program`, its name; `q` is written for the Mate, in English: the page says it in its own words.
+
+**Its address.** `GET /s/<Mate>/<name>/...` leads to `/s/~<key>/<Mate>/<name>/...`, a key for this device, this Mate and this one program, and there every method goes to the program: link to `/s/<Mate>/<name>/`, never to the address with the key. Somebody who opens it while it does not run is sent to `/?view=gemacht`:
+the view of all there is to open (`/api/made`). A game, and what a child learns with, leads to `/?play=<that address>`, as with a page; `/api/play` gives the frame's address.
+It is shown in a sandbox, may send forms, and reaches its own address and no other. After a restart of the box its key is dead: what it asks is answered with 503 until the small programs had their time to begin, then with 401 and `X-Den-Again: 1`, and a line that the box lays into its page then loads it anew; in a frame it says `postMessage({den: "again"})` to the page around it, which has to ask `/api/play` for a new `src`.
+What the box itself answers there: 401 `key`; 404 `not found`; 411 `length`, 413 `large` (over 10 MB); 503 `stopped`, `silent` (it runs and does not answer), `busy` (24 requests at once), with `Retry-After`; 502 `answer`.
+
+**What the program gets**: the path below its address, the body, what the browser says of the kind of answer and content it wants (`SERVE_ON` in `den.py`), and four lines that only the box writes: `X-Den-Who` (`p2`; in a box with one person `p1`; `p0`: nobody, the box looks at the first page itself),
+`X-Den-Name` (as in an address: `M%C3%AFa`), `X-Den-Admin`, `X-Den-Child` (`1` or `0`). No cookie, no password, no key. Of its answer `SERVE_BACK` comes back, and `Location` when it stays within its address.
+
 ## The rest, as in a box with one person
 
 One person's `/api/state` has `apart`: `""` where the Mates' runs are kept from the sign-ins and keys; else why not: `closed`, `keeper`.
@@ -232,9 +264,10 @@ In a family all of these are the admin's, but for the first row and what is name
 | `GET /api/agents/<Mate>/talk` | | `{talk: [{id, q, a, ask, from, re, at, done, pics, shows}], sent, open, mate}`. `pics`: the pictures that came with the message, `shows`: those below `work/` that its answer names, each `{path, mark}`; left out where there is none, and one that the box cannot show (yet: until the run has ended a program may keep it to itself). `mate.eyes`: can its model see a picture (true, false, null: not known) |
 | `GET /api/agents/<Mate>/picture?path=` | | the picture itself, from `talk/pictures/` or `work/`; 404 for anything else. `mark` behind it (`&v=`) lets the browser keep it |
 | `GET /api/agents/<Mate>/files?path=` | | `{path, entries}` or `{path, text}`; `error`: `outside`, `not found` |
-| `GET /api/agents/<Mate>/pages`, `/skills` | | `{pages: [{file, folder, first, kind, url, title}]}`, `{skills, fields}` |
+| `GET /api/agents/<Mate>/pages`, `/skills` | | `{pages: [{file, folder, first, kind, url, title}], programs}` (the part before this one), `{skills, fields, routines}` (routines: the part on them) |
 | `POST /api/agents/<Mate>/message`, `/harness`, `/model`, `/start`, `/stop` | `{text, pictures}`, `{harness}`, `{model}` (`""`: its service's), `{}` | `{ok}`, for a message with `id`. `pictures`: up to four in base64, PNG, JPEG, WebP or GIF, 1.8 MB each; one of the two may be missing. `pictures` as `error`: 400 or 413, `why` (`many`, `large`, `kind`) and `n`, which one. A Mate that is away: `away` (`moving`, `retired`, `deleted`) |
 | `POST /api/box/look`, `/renew` | `{}`, `{now}` | the box's own version. `{ok, box}`; `{ok}` and it begins, or 409 with `error`: `working` (`names`: the Mates at work; with `now: true` their runs are ended), `none`, `busy`. `box`, also in `/api/state`: `{version, own, looked, step, problem, failed, newer, way, news}`. `step`: `look`, `fetch`, `start`; `way`: `button` or `installer`; `failed`: a version that did not come up; `problem`: `look`, `net`, `sum`, `broken`, `disk`, `image`, `none`, `start` |
+| `GET /api/agents/<Mate>/routines`, `POST /api/agents/<Mate>/routine` | the part on routines | |
 | `POST /api/agents/<Mate>/halt` | `{}` | `{ok, was}`: ends the run that is going; its messages, and what the person wrote meanwhile, are answered with one line of the box, so nothing of it begins again. Between two runs the message that waits is answered so. `was`: there was something to stop. `still`: it has not ended yet, and will. Whoever may write to the Mate may do it. `/stop` is something else, the pause |
 | `POST /api/agents/<Mate>/anew` | `{notes: true or false}` | `{ok}`: a new conversation. The messages and answers are gone, with them the history of the Mate's folder and the records of its runs, and with `notes` what the Mate noted for itself; what it made stays, and so does another Mate's question that waits for its answer. A run that goes is ended first. Else `code`: `running`, `busy`, `left`. What stood in a child's window is kept for the admin when the child empties it (see "A person's own Mates"); 403 `admin` for a child that says `notes: true` |
 | `POST /api/agents/<Mate>/retire`, `/restore`, `/delete` | `{}`; to delete `{name, where: "here"` or `"archive"}` | `{ok}`, with `already` when it was done before; else `code` |
@@ -258,3 +291,19 @@ In a family all of these are the admin's, but for the first row and what is name
 | `GET /api/who` with `last` | the person this device was signed in as before, so that its door stands first. Only when the cookie says it; without a cookie nothing |
 | The doors of the others | `others[]` says nothing about how far a door is open. The page draws a tunnel only where `talks` of one's own Mates names the other, and else a closed door without any |
 | A wish written on the page | the page leads to one's own concierge with the sentence begun; the Mate asks for it (`den-spawn`). An address of its own is not needed |
+
+## Routines: jobs of several steps
+
+A routine is a file of the Mate, `.agents/routines/<name>/ROUTINE.md`; where one stands lies in `talk/routines.json` of its folder. `bin/den-routine` holds the form of both and says what each step is; a Mate reports a step with it. The page calls it "Ablauf" in German. Whoever may write to the Mate may use the addresses, in a room too; whoever has to ask first may not (403, `ask`).
+
+| | | |
+|---|---|---|
+| `GET /api/agents/<Mate>/routines` | | `{routines: [{name, title, what, ready, last, steps: [{title, kind}]}]}`: those the Mate has. `ready`: its file can be used. `last`: when one of it ended last, in seconds. `kind`: whose turn a step is: `""` the Mate's; `ask`, `yes`, `person` the person's (an answer in words; a yes, or a change; it does something itself) |
+| `POST /api/agents/<Mate>/routine` | `{do: "start", name, text}` | begins one. `text`: what then stands in the conversation as the person's words |
+| | `{do: "yes", name, at, text}` | the step `at`, which is the person's, is done. 409, `step`: it does not stand there (any more) |
+| | `{do: "go", name}` | sends a Mate on that stands still at a step of its own |
+| | `{do: "stop", name}` | ends it. What was made stays |
+
+The answer: `{ok, routines}`, else `error`: `missing` 404; `file`, `going` (it goes already), `many` (five go), `step` 409; `what` 400; for a message also what `/message` says.
+
+`routines` of a Mate in `/api/state` and in `mate` of `/talk`: those that are going: `{name, title, at, steps, kind, since, began, stands}`. `at`: the step, from 1; `kind`: whose turn it is; `since`: when this step began, in seconds; `stands`: a step of the Mate's own is open and nothing is under way that goes on with it. `question.routine`: the Mate wrote no question, and this routine waits for the person. A message of the box that sends the Mate on has `routine: {title, at, of}` in `talk`.

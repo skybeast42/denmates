@@ -250,7 +250,7 @@ a = of(FM, mia)
 ok(a and (a["how"], a["of"], a["job"], a["asked"], a["whole"], a["state"], a["harness"]) == ("write", "Paul", "JOB-OF-finanzen.", 0, False, "rest", "claude") and [p["name"] for p in get("/api/state", mia)[1]["persons"]] == ["Familie", "Paul", "Mia"],
    "it stands among her Mates, with whose it is and what it is for", a)
 ok(get("/api/state", ben)[1]["agents"][-1]["name"] == P and "Paul" not in str(get("/api/state", ben)[1]["persons"]), "Ben is told nothing of it")
-ok(get(AT(FM, "talk"), mia)[1]["talk"] == [] and get(AT(FM, "talk"), mia)[1]["mate"]["state"] == "rest" and get(AT(FM, "pages"), mia) == (200, {"pages": []}) and not (beasts / "_rooms").exists(), "before she writes its window is empty and there is no room yet")
+ok(get(AT(FM, "talk"), mia)[1]["talk"] == [] and get(AT(FM, "talk"), mia)[1]["mate"]["state"] == "rest" and get(AT(FM, "pages"), mia) == (200, {"pages": [], "programs": []}) and not (beasts / "_rooms").exists(), "before she writes its window is empty and there is no room yet")
 r = say(FM, "Was hat Papa dich gefragt?", mia)
 ok(r[0] == 200 and set(r[1]) == {"ok", "id"} and (beasts / "_rooms/p1p2/finanzen/AGENTS.md").exists() and of(FM, mia)["state"] == "work", "she writes, and the room is made", r)
 look()

@@ -2,7 +2,8 @@
 
 Writes, beside week.json: index.html (the week), recipe-<n>.html (one per dish) and shopping.html (the list by
 aisle, with boxes to tick; the ticks stay on the device). Every page is complete in itself: no file from the
-internet, no call to any server. Made for a phone first; a computer gets a grid for the week and two columns for
+internet, no call to any server. The same list with the ticks of all phones is a small program (tools/share.py,
+tools/shopping_app.py): it shows this very page. Made for a phone first; a computer gets a grid for the week and two columns for
 a recipe. Dark when the device asks for it. Standard library only.
 """
 import datetime, html, json, re
@@ -28,7 +29,7 @@ TEXT = {
            "shopping": "Einkaufsliste", "things": ("{n} Ding", "{n} Dinge"), "home_n": "{n} schon zu Hause",
            "per_adult": "Pro Erwachsenem", "protein": "Eiweiß", "carbs": "Kohlenhydrate", "carbs_short": "Kohlenh.",
            "fat": "Fett", "target": "Richtwert für ein Abendessen: {kcal} kcal, {p} g Eiweiß.",
-           "ingredients": "Zutaten", "steps": "So geht es", "to_week": "Zur Woche", "to_list": "Zur Einkaufsliste",
+           "ingredients": "Zutaten", "steps": "So geht es", "to_week": "Zur Woche", "to_list": "Zur Einkaufsliste", "shared": "Zur gemeinsamen Liste",
            "of": "{a} von {b} im Wagen", "clear": "Alle Haken entfernen", "stay": "Die Haken bleiben auf diesem Gerät.", "stay_open": "Die Haken bleiben, solange diese Seite offen ist.",
            "each": "pro Erw.", "about": "ca.", "nothing": "Es ist alles im Haus.",
            "veg": "vegetarisch", "with": "mit {names}", "guests": ("{n} Gast", "{n} Gäste"), "without": "ohne {names}",
@@ -43,7 +44,7 @@ TEXT = {
            "per_adult": "Per adult", "protein": "protein", "carbs": "carbohydrates", "carbs_short": "carbs",
            "fat": "fat", "target": "Guide for one dinner: {kcal} kcal, {p} g protein.",
            "ingredients": "Ingredients", "steps": "How to cook it", "to_week": "To the week",
-           "to_list": "To the shopping list", "of": "{a} of {b} in the trolley", "clear": "Clear all ticks",
+           "to_list": "To the shopping list", "shared": "To the shared list", "of": "{a} of {b} in the trolley", "clear": "Clear all ticks",
            "stay": "The ticks stay on this device.", "stay_open": "The ticks stay as long as this page is open.", "each": "per adult", "about": "about",
            "nothing": "Everything is in the house.",
            "veg": "vegetarian", "with": "with {names}", "guests": ("{n} guest", "{n} guests"), "without": "without {names}",
@@ -58,7 +59,7 @@ TEXT = {
            "per_adult": "Par adulte", "protein": "protéines", "carbs": "glucides", "carbs_short": "glucides",
            "fat": "lipides", "target": "Repère pour un dîner : {kcal} kcal, {p} g de protéines.",
            "ingredients": "Ingrédients", "steps": "Préparation", "to_week": "Vers la semaine",
-           "to_list": "Vers la liste de courses", "of": "{a} sur {b} dans le chariot", "clear": "Tout décocher",
+           "to_list": "Vers la liste de courses", "shared": "Vers la liste commune", "of": "{a} sur {b} dans le chariot", "clear": "Tout décocher",
            "stay": "Les coches restent sur cet appareil.", "stay_open": "Les coches restent tant que cette page est ouverte.", "each": "par adulte", "about": "env.",
            "nothing": "Tout est déjà à la maison.",
            "veg": "végétarien", "with": "avec {names}", "guests": ("{n} invité", "{n} invités"), "without": "sans {names}",
@@ -73,7 +74,7 @@ TEXT = {
            "per_adult": "Por adulto", "protein": "proteínas", "carbs": "hidratos de carbono", "carbs_short": "hidratos",
            "fat": "grasas", "target": "Referencia para una cena: {kcal} kcal, {p} g de proteínas.",
            "ingredients": "Ingredientes", "steps": "Preparación", "to_week": "A la semana",
-           "to_list": "A la lista de la compra", "of": "{a} de {b} en el carro", "clear": "Quitar todas las marcas",
+           "to_list": "A la lista de la compra", "shared": "A la lista común", "of": "{a} de {b} en el carro", "clear": "Quitar todas las marcas",
            "stay": "Las marcas se quedan en este dispositivo.", "stay_open": "Las marcas se quedan mientras esta página esté abierta.", "each": "por adulto", "about": "aprox.",
            "nothing": "Todo está ya en casa.",
            "veg": "vegetariano", "with": "con {names}", "guests": ("{n} invitado", "{n} invitados"), "without": "sin {names}",
@@ -88,7 +89,7 @@ TEXT = {
            "per_adult": "Per adulto", "protein": "proteine", "carbs": "carboidrati", "carbs_short": "carboidr.",
            "fat": "grassi", "target": "Riferimento per una cena: {kcal} kcal, {p} g di proteine.",
            "ingredients": "Ingredienti", "steps": "Come si fa", "to_week": "Alla settimana",
-           "to_list": "Alla lista della spesa", "of": "{a} su {b} nel carrello", "clear": "Togli tutte le spunte",
+           "to_list": "Alla lista della spesa", "shared": "Alla lista comune", "of": "{a} su {b} nel carrello", "clear": "Togli tutte le spunte",
            "stay": "Le spunte restano su questo dispositivo.", "stay_open": "Le spunte restano finché questa pagina è aperta.", "each": "per adulto", "about": "circa",
            "nothing": "In casa c'è già tutto.",
            "veg": "vegetariano", "with": "con {names}", "guests": ("{n} ospite", "{n} ospiti"), "without": "senza {names}",
@@ -154,7 +155,7 @@ p{margin:6px 0}a{color:inherit}
 .facts span:first-child{display:block;color:var(--ink)}
 .facts a{text-decoration:underline;text-underline-offset:3px}
 .go{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 8px;padding:16px 18px;background:var(--go);color:var(--go-ink);border-radius:14px;text-decoration:none;font-weight:700;font-size:19px}
-.go small{font-weight:500;font-size:15px;white-space:nowrap}
+.go small{font-weight:500;font-size:15px;white-space:nowrap}.go[hidden]{display:none}
 .days{display:grid;gap:10px;margin-top:16px}
 .day{position:relative;display:block;padding:14px 40px 15px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-decoration:none}
 a.day:after{content:"›";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:26px;line-height:1;color:var(--done)}
@@ -388,7 +389,7 @@ def eaters(m, lang):
 def page(title, body, lang, script=""):
     return (f'<!doctype html>\n<html lang="{lang}"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<meta name="color-scheme" content="light dark"><title>{e(title)}</title><style>{CSS}</style></head><body>\n{body}\n'
+            f'<meta name="color-scheme" content="light dark"><meta name="den-kind" content="other"><title>{e(title)}</title><style>{CSS}</style></head><body>\n{body}\n'
             + (f"<script>\n{script}\n</script>" if script else "") + "</body></html>\n")
 
 
@@ -414,8 +415,9 @@ def row(name, big, small=(), under=(), tick=None, stack=False):
     return "<li>%s</li>" % inner
 
 
-def write(out, result, lang):
-    """Write the pages into the folder `out` from the script's result. Returns the file names."""
+def write(out, result, lang, shared=""):
+    """Write the pages into the folder `out` from the script's result. Returns the file names. `shared`: the name of the small
+    program that shows this list with the ticks of all phones, while the box runs it: the page shows the way there."""
     T = TEXT[lang]
     span = span_of(result, lang)
     cooked = [m for m in result["meals"] if not m.get("off")]
@@ -480,7 +482,8 @@ def write(out, result, lang):
         head += '<span><a href="#home">%s</a></span>' % e(T["home_n"].format(n=len(at_home)))
     body = (f'<a class="top" href="./">&larr; {e(T["to_week"])}</a>'
             f'<header class="head"><div>{shop}'
-            f'<h1>{e(T["shopping"])}</h1><p class="facts">{head}</p></div></header>'
+            f'<h1>{e(T["shopping"])}</h1><p class="facts">{head}</p></div>'
+            + (f'<a class="go" id="shared" hidden><span>{e(T["shared"])}</span><small>&rarr;</small></a>' if shared else "") + "</header>"
             + (f'<p class="bar" aria-live="polite"><span id="bar"></span><i id="fill"></i></p>'
                f'<div class="aisles">{"".join(parts)}</div>' if parts else f'<p>{e(T["nothing"])}</p>')
             + (f'<section class="home" id="home"><h2>{e(T["home"])}</h2><p class="soft">{e(T["home_hint"])}</p><ul class="rows">'
@@ -508,5 +511,10 @@ document.getElementById("clear").addEventListener("click", function () {
 });
 show();
 """ % (js(result["week_of"]), js(T["of"]))) if parts else ""
+    if shared:   # the address of this page names the Mate: /m/<key>/<Mate>/<week>/shopping.html. In the shared list itself there is nothing to show
+        script += """
+var to = document.getElementById("shared"), at = location.pathname.match(/^\\/m\\/(?:~[^\\/]+\\/)?([^~]+)\\/([^\\/]+)\\/shopping\\.html$/);
+if (at) { to.href = "/s/" + at[1] + "/" + %s + "/" + at[2] + "/shopping.html"; to.hidden = false; }
+""" % js(shared)
     (out / "shopping.html").write_text(page(f'{T["shopping"]}, {span}', body, lang, script), encoding="utf-8")
     return ["index.html"] + made + ["shopping.html"]

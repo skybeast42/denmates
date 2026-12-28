@@ -1,11 +1,12 @@
 # Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
 """Try the planner's tools the way a Mate runs them: the example week, and a family's week with guests on two
 days, a day without cooking, things at home and things to buy that belong to no dish. Checks the numbers and
-the files, the ones `bench_models.py` (task de-meals) looks for among them.
+the files, the ones `bench_models.py` (task de-meals) looks for among them. Then the list as a small program (tools/share.py,
+tools/shopping_app.py), with a stand-in for den-serve; in a browser and with the box's own server: check_serve_page.py.
 usage: check_planner.py <apps/den folder> <empty scratch folder>
 The weeks stay in <scratch folder>/nutrition/work/, so the pages can be opened and looked at.
 """
-import csv, json, math, re, shutil, subprocess, sys
+import csv, hashlib, http.client, json, math, os, re, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
 app, scratch = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
@@ -407,7 +408,146 @@ def part_6():
        + (f' (but not on: {", ".join(differ)})' if differ else ""))
 
 
-for fn in (part_1, part_2, part_3, part_4, part_5, part_6):
+def part_7():
+    """the list as a small program"""
+    stub, state = scratch / "bin", scratch / "serve.json"
+    stub.mkdir(exist_ok=True)
+    # what den-serve says, by the box's own words (server/den.py, at_serve); "mode" none: this computer can keep no program, full: the Mate has three
+    (stub / "den-serve").write_text(f"""#!{sys.executable}
+import json, sys
+f, w = {str(state)!r}, sys.argv[1:]
+s = json.load(open(f)); s["calls"].append(w[0]); out, code = "", 0
+if s["mode"] == "none": out, code = "", 3
+elif w[0] == "list": out = "\\n".join([f"{{n}}: {{x['state']}}, /s/%40Familie/nutrition/{{n}}/, {{x['path']}}: {{x['what']}}" for n, x in s["programs"].items()] + ["The whole family can open it."]) if s["programs"] else "You have no small program yet."
+elif w[0] == "add" and s["mode"] == "full": code = 3
+elif w[0] == "add": s["programs"][w[1]] = {{"state": "it runs", "what": w[2], "path": w[3]}}; out = "ready: " + w[1]
+elif w[0] == "start": s["programs"][w[1]]["state"] = "it runs"; out = "begun anew: " + w[1]
+json.dump(s, open(f, "w")); print(out); sys.exit(code)
+""")
+    (stub / "den-serve").chmod(0o755)
+
+    def box(mode="", **programs):
+        state.write_text(json.dumps({"mode": mode, "programs": programs, "calls": []}))
+
+    def calls():
+        return json.loads(state.read_text())["calls"]
+
+    def tool(*words):
+        r = subprocess.run([sys.executable, "tools/share.py", *words], cwd=mate, capture_output=True, text=True, env={**os.environ, "PATH": f"{stub}:{app / 'bin'}:{os.environ['PATH']}", "DEN_AGENT": "@Familie/nutrition"})
+        return r.returncode, r.stdout + r.stderr
+
+    laid, week, S = mate / "work/shopping-list/app.py", "2026-12-28_week", "/s/%40Familie/nutrition/shopping/"
+    for d in (mate / "work").iterdir():        # of the other parts' weeks the two real ones stay
+        if d.name not in (week, "2027-01-04_week"):
+            shutil.rmtree(d)
+    before = {p.name: p.read_bytes() for p in (mate / "work" / week).iterdir()}
+    box("none")
+    code, said = tool(f"work/{week}")
+    ok(code == 0 and "The shopping list: /m/%40Familie/nutrition/2026-12-28_week/shopping.html".replace("%40", "@") in said.replace("%40", "@") and "Each phone has its own ticks there." in said and not laid.exists()
+       and {p.name: p.read_bytes() for p in (mate / "work" / week).iterdir()} == before, "where the box can keep no program: the addresses of the pages, which stay as they are: " + " ".join(said.split())[:200])
+    box("full")
+    code, said = tool(f"work/{week}/")
+    ok(code == 0 and "/shopping.html" in said and "/s/" not in said, "the same when the Mate has three programs already")
+    box()
+    code, said = tool(f"work/{week}")
+    newest = "2027-01-04_week"
+    ok(code == 0 and f"The shopping list: {S}{week}/shopping.html" in said and f"{S}{week}/\n" in said and "The whole family can open it." in said and laid.read_bytes() == (src / "tools/shopping_app.py").read_bytes(),
+       "else the box runs the list, and the script says its address and who can open it: " + " ".join(said.split())[:260])
+    code, said = tool(f"work/{newest}")
+    ok(f"The shopping list: {S}\n" in said and calls().count("add") == 1 and "start" not in calls(), "the newest week has the address without a week; a second week adds no program and begins none anew")
+    page = text(mate / "work" / week, "shopping.html")
+    ok('id="shared" hidden' in page and "Zur gemeinsamen Liste" in page and {n: b for n, b in before.items() if n != "shopping.html"} == {p.name: p.read_bytes() for p in (mate / "work" / week).iterdir() if p.name != "shopping.html"},
+       "the page of the list shows the way there, and nothing else of the week has changed")
+    st = json.loads(state.read_text())
+    box(shopping=dict(st["programs"]["shopping"], state="stopped"))
+    code, said = tool(f"work/{week}")
+    ok("/m/" in said and calls() == ["list"] and text(mate / "work" / week, "shopping.html").encode() == before["shopping.html"], "stopped by the person it stays stopped, and the page is the one from before")
+    box(shopping={"state": "it fell again and again, and is not begun any more", "what": "x", "path": "work/shopping-list/app.py"})
+    code, said = tool(f"work/{week}")
+    ok(calls()[:2] == ["list", "start"] and S in said, "one that fell is begun once more")
+    (mate / "tools/shopping_app.py").write_text((src / "tools/shopping_app.py").read_text() + "# a newer one\n")
+    box(**st["programs"])
+    tool(f"work/{week}")
+    ok(calls()[:2] == ["list", "start"] and laid.read_text().endswith("# a newer one\n"), "a changed tool, by the box's update or by the Mate, is laid and begun anew")
+    laid.write_text(laid.read_text() + "# by hand\n")
+    (mate / "tools/shopping_app.py").write_bytes((src / "tools/shopping_app.py").read_bytes())
+    box(**st["programs"])
+    tool(f"work/{week}")
+    ok(calls() == ["list", "list"] and laid.read_text().endswith("# by hand\n"), "what was changed by hand where it runs stays")
+    box(shopping={"state": "it runs", "what": "their own list", "path": "work/2026-12-01_ours/app.py"})
+    laid.write_bytes((src / "tools/shopping_app.py").read_bytes())
+    code, said = tool(f"work/{week}")
+    ok("/s/%40Familie/nutrition/shopping-list/" in said and json.loads(state.read_text())["programs"]["shopping"]["what"] == "their own list" and '"/" + "shopping-list" + "/"' in text(mate / "work" / week, "shopping.html"),
+       "a list the Mate made for itself under that name stays, this one gets another")
+    own = (mate / "tools/pages.py").read_text()
+    (mate / "tools/pages.py").write_text(own.replace(', shared=""):', "):"))
+    box(**st["programs"])
+    code, said = tool(f"work/{newest}")
+    ok(code == 0 and S in said, "a planner that has changed tools/pages.py and knows no such list gets it all the same")
+    (mate / "tools/pages.py").write_text(own)
+    ok(tool()[0] == 2 and tool("work/2030-01-01_week")[0] == 2, "no week, or one that is not there, stops with a sentence")
+
+    # the program itself, as the box begins it
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        port = s.getsockname()[1]
+    data = laid.parent / "data"
+    data.mkdir()
+    p = subprocess.Popen([sys.executable, "-I", "-B", "-u", "app.py"], cwd=laid.parent, env={"PORT": str(port), "DEN_DATA": str(data), "BASE_PATH": S, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+    try:
+        def ask(path, body=None, method=None, **head):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            c.request(method or ("GET" if body is None else "POST"), path, body if body is None or isinstance(body, str) else json.dumps(body), head)
+            r = c.getresponse()
+            return r.status, r.read().decode(), r.headers
+        for _ in range(100):
+            try:
+                ask("/")
+                break
+            except OSError:
+                time.sleep(0.05)
+        r = ask("/")
+        ok(r[0] == 302 and r[2]["Location"] == f"{newest}/shopping.html", "its first address leads to the newest week's list")
+        r = ask("/", **{"X-Den-Who": "p0"})
+        ok(r[0] == 200 and "<title>Einkaufsliste</title>" in r[1] and 'name="den-kind" content="other"' in r[1], "to the box it says its name without a week, and what it counts as")
+        r = ask(f"/{week}/shopping.html")
+        ok(r[1].replace("\r", "").startswith(text(mate / "work" / week, "shopping.html")[:3000]) and f'href="../{newest}/shopping.html"' in r[1] and "sehen dieselben Haken" in r[1], "it shows the page as it lies there, with the ticks of all and the way to the other weeks")
+        ok(ask(f"/{week}/")[1] == text(mate / "work" / week, "index.html") and ask(f"/{week}/recipe-1.html")[0] == 200, "and the week and its recipes")
+        gone = ("/ticks", f"/{week}/week.json", f"/{week}/../../ROLE.md", "/..%2F..%2FROLE.md", f"/{week}%2F..%2F..%2FROLE.md", f"/{week}/recipe-99.html", "/2030-01-01_week/shopping.html", "/shopping-list/app.py")
+        ok([ask(x)[0] for x in gone] == [404] * len(gone), "and nothing else of the Mate's")
+        ids = [x["id"] for x in json.loads(text(mate / "work" / week, "result.json"))["shopping"]]
+        r = ask(f"/{week}/ticks", {ids[0]: True, ids[1]: True, "nothing": True}, **{"X-Den-Name": "J%C3%BCrg"})
+        ok(sorted(json.loads(r[1])) == sorted(ids[:2]) and json.loads(ask(f"/{week}/ticks")[1]) == json.loads(r[1]) and json.loads(ask(f"/{newest}/ticks")[1]) == [], "ticked off, it holds for everybody and for this week alone; what is not on the list cannot be ticked")
+        r = ask(f"/{week}/ticks", {ids[1]: False, ids[2]: True})
+        kept = json.loads((data / f"{week}.json").read_text(encoding="utf-8"))
+        ok(sorted(kept) == sorted([ids[0], ids[2]]) and kept[ids[0]]["by"] == "Jürg" and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d", kept[ids[0]]["at"]) is not None, "a tick taken back is gone, the others stay, with who and when")
+        ok([ask(f"/{week}/ticks", x)[0] for x in ("[1]", "{", '"x"')] == [400] * 3 and ask("/x", {"a": True})[0] == 404 and sorted(json.loads(ask(f"/{week}/ticks")[1])) == sorted(kept), "nonsense changes nothing")
+        names = [json.loads(text(mate / "work" / week, "result.json"))["shopping"][k]["name"] for k in (0, 2)]
+        code, said = tool("bought", f"work/{week}")
+        head, _, rest = said.partition("Not ticked off:")
+        ok(code == 0 and f"2 of {len(ids)} ticked off" in said and all(n in head for n in names) and rest.count("\n- ") == len(ids) - 2, "the planner reads what was ticked off and what was not: " + said.splitlines()[0])
+        ok("Nothing was ticked off" in tool("bought")[1] and newest in tool("bought")[1], "and of a list nobody used, that it says nothing about what was bought")
+        res = json.loads(text(mate / "work" / week, "result.json"))
+        res["shopping"][0]["name"] = "Something else"
+        (mate / "work" / week / "result.json").write_text(json.dumps(res), encoding="utf-8")
+        ok(json.loads(ask(f"/{week}/ticks")[1]) == [ids[2]] and "1 of" in tool("bought", f"work/{week}")[1], "a week planned again, with another thing under the same id: its old tick does not count")
+        # a week from before there was this program: its page knows nothing of it
+        old = mate / "work/2026-12-14_week"
+        old.mkdir()
+        (old / "shopping.html").write_text('<!doctype html>\n<html lang="fr"><head><title>Liste de courses, 14 au 20</title></head><body><ul class="shop"><li><label><input type="checkbox" id="a"></label></li></ul></body></html>', encoding="utf-8")
+        r = ask("/2026-12-14_week/shopping.html")
+        ok("voient les mêmes coches" in r[1] and 'content="other"' in r[1] and json.loads(ask("/2026-12-14_week/ticks", {"a": True})[1]) == ["a"], "a week from before opens there too, in its language, with ticks for all")
+    finally:
+        p.kill()
+        p.wait()
+    app_words = re.search(r"WORDS = (\{.*?\n\})", (src / "tools/shopping_app.py").read_text(encoding="utf-8"), re.S)[1]
+    words = eval(re.sub(r"(?m)^(WORDS = \{).*", r"\1", app_words))     # the program's own table
+    ok(set(words) == {"de", "en", "fr", "es", "it"} and all(len(w) == 2 for w in words.values()), "its words exist in five languages")
+    role, skills = text(src, "ROLE.md"), {n: text(src / ".agents/skills" / n, "SKILL.md") for n in ("plan-week", "shopping-list")}
+    ok("tools/shopping_app.py" in role and "skill `server`" in role and all("tools/share.py work/<first day>_week" in x for x in skills.values()) and "share.py bought" in skills["plan-week"] and "den-link" not in "".join(skills.values()),
+       "the role names it as the example, and the skills run the script")
+
+
+for fn in (part_1, part_2, part_3, part_4, part_5, part_6, part_7):
     part(fn)
 
 print(f"\nchecks: {count}  problems: {len(bad)}")

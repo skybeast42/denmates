@@ -173,10 +173,11 @@ button.hask:hover{border-color:var(--st-need)}
 .files h2{font-size:20px}
 .files ul{list-style:none;margin:10px 0 0;padding:0}
 .files li{border-top:1px solid var(--line)}
-.files li button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 0;border:0;background:none;text-align:left;cursor:pointer;font-size:15px;font-weight:700;border-radius:8px}
+.files li button:not(.btn){display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 0;border:0;background:none;text-align:left;cursor:pointer;font-size:15px;font-weight:700;border-radius:8px}
 .files li a{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 0;text-decoration:none;color:inherit;font-size:15px;font-weight:700;border-radius:8px}
-.files li button:hover,.files li a:hover{background:var(--inset)}
+.files li button:not(.btn):hover,.files li a:hover{background:var(--inset)}
 .files .what{font-size:14.5px;color:var(--ink-2);margin-top:6px}
+.files .opens{margin-top:16px} .files .opens a{display:inline-block;padding:3px 0}
 #harnesses .who,#harnesses .own{font-size:14px;color:var(--ink-2);margin-top:8px}
 #harnesses .own:empty{display:none}
 #harnesses .row .t{margin:0;flex:1;min-width:0}
@@ -188,6 +189,27 @@ button.hask:hover{border-color:var(--st-need)}
 .files li small{font-size:13.5px;font-weight:400;color:var(--ink-2);white-space:nowrap}
 .files .path{font-size:13.5px;color:var(--ink-2);margin-top:10px;overflow-wrap:anywhere}
 .files .ftext{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--inset);font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
+/* a small program that a Mate made: its name opens it while it runs, below it how it is and what can be done with it (ticket 18) */
+.files h2+ul,.files .what+ul{margin-top:10px}
+.files ul+h2{margin-top:22px}
+.files li.prog{padding:2px 0 12px}
+.files .pr-what{display:block;margin-top:1px;font-size:14px;line-height:1.35;white-space:normal}
+.pr-off{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 0;font-size:15px;font-weight:700;color:var(--ink-2)}
+.pr-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:32px}
+.files .pr-foot .state{flex:1 1 220px;white-space:normal;line-height:1.3}
+.files .pr-foot .state svg{width:16px;height:16px;color:inherit}
+.pr-btns{display:flex;flex-wrap:wrap;gap:8px}
+.files .pr-foot .btn svg{width:16px;height:16px;color:inherit}
+.files .prog .err{margin:8px 0 0 32px;font-size:14.5px;color:var(--st-problem)}
+.files .prog .ftext{margin-left:32px;max-height:240px}
+.hmade{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--ink-2)}
+.hmade svg{width:18px;height:18px;flex:none} .hmade span{min-width:0;overflow-wrap:anywhere}
+/* all there is to open, by Mate */
+.madegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.madegrid h2{display:flex;align-items:center;gap:12px;font-size:21px}
+.madegrid h2 .portrait{width:40px;height:40px}
+.madegrid h2 a{color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.madegrid h2 a:hover{text-decoration:underline;text-underline-offset:3px}
 .files.flash{box-shadow:0 0 0 3px var(--focus)}
 /* A Mate goes into retirement, comes back, or is deleted for good (ticket 24). Both places are quiet and folded:
    on a Mate's card the way out for that Mate (.away), under the list of Mates those that rest (.retired). */
@@ -420,8 +442,24 @@ button.hask:hover{border-color:var(--st-need)}
 #shared>p.say{color:var(--ink)}
 #shared>p.err{color:var(--st-problem)}
 #shared>p:empty,#shared-say:empty{display:none}
+/* routines (ticket 20): what goes stands above the conversation; those a Mate has stand in the card of what it can do */
+.rtbar{flex:none;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--inset) 45%,transparent);max-height:40%;overflow-y:auto} .rtbar[hidden]{display:none}
+.rtrun{padding:11px 20px 13px;display:grid;gap:9px} .rtrun+.rtrun{border-top:1px solid var(--line)}
+.rtrun-t{display:flex;align-items:center;gap:3px 10px;flex-wrap:wrap;font-size:14.5px;color:var(--ink-2);min-width:0} .rtrun-t b{color:var(--ink);font-size:15px;overflow-wrap:anywhere} .rtrun-t>span{overflow-wrap:anywhere}
+.rtrun-t .w{margin-left:auto;display:inline-flex;gap:6px;align-items:center;font-weight:700;color:var(--st-need)} .rtrun-t .w svg{width:15px;height:15px;flex:none}
+.rtrun-b{display:flex;gap:5px} .rtrun-b i{flex:1;height:7px;border-radius:99px;background:var(--line)} .rtrun-b .ok{background:var(--st-work)} .rtrun-b .now{background:var(--st-need)} .rtrun-b .on{background:color-mix(in srgb,var(--st-work) 45%,var(--line))}
+.rtrun-a{display:flex;gap:8px;flex-wrap:wrap} .msg .ask .rtrun-a{margin-top:7px}
+.rtlist{list-style:none;margin:6px 0 0;padding:0} .rtlist>li{padding:9px 0;border-top:1px solid var(--line)} .rtlist>li:first-child{border-top:0}
+.rth{display:flex;gap:10px;align-items:baseline;justify-content:space-between;font-size:15px;font-weight:700} .rth>span:first-child{overflow-wrap:anywhere;min-width:0}
+.rtfoot{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14.5px;color:var(--ink-2);margin-top:4px}
+.rtsteps{list-style:none;margin:9px 0 2px;padding:0;display:grid}
+.rtsteps li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:32px;font-size:14.5px;color:var(--ink-2);position:relative;overflow-wrap:anywhere}
+.rtsteps li:not(:last-child)::after{content:"";position:absolute;left:10px;top:calc(50% + 11px);height:calc(100% - 22px);width:2px;background:var(--line-2);opacity:.6}
+.rtsteps i{width:22px;height:22px;border-radius:50%;border:1.75px solid var(--line-2);display:grid;place-items:center;font:700 12px/1 var(--font-text);color:var(--ink-2)}
+.rtsteps .ok i{background:var(--st-work);border-color:var(--st-work);color:var(--surface)} .rtsteps .now i{background:var(--st-need);border-color:var(--st-need);color:var(--surface)} .rtsteps .now{color:var(--ink);font-weight:700}
+.rtsteps small{font-size:12.5px;font-weight:700;color:var(--st-need)} .skmark.m-run{color:var(--st-need);border-color:currentColor} .rttip{font-size:14px;color:var(--ink-2);margin:6px 0 0}
 /* the help's part on skills and what a Mate learns: what to write stands as the person's own message would */
-#help-skills,#help-talk{scroll-margin-top:96px}
+#help-skills,#help-talk,#help-made{scroll-margin-top:96px}
 .hsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 32px;margin-top:18px}
 .hs{min-width:0}
 .hs.tall{grid-row:span 2}   /* as high as the two pieces beside it */
@@ -653,7 +691,7 @@ html.tab-hidden *{animation-play-state:paused!important}
   .hview{display:flex;flex-direction:column;align-items:stretch;gap:20px}
   .hside{display:contents}
   .chat{order:1} .hside>.card:first-child{order:2} .files,.skills{order:3} .away{order:4}
-  .chat-head{padding:12px 16px}
+  .chat-head{padding:12px 16px} .rtrun{padding:9px 16px 11px;gap:7px} .rtrun-t>span:not(.w){order:3;flex-basis:100%}
   .chat-head h2{font-size:18px}
   .chat-state{display:inline-flex}
   .chat-state~.newtalk{margin-left:0;min-height:44px} .chat-state+.aloud{margin-left:0}
@@ -667,7 +705,7 @@ html.tab-hidden *{animation-play-state:paused!important}
   .composer.wide .mic{order:2}
   .composer.wide .btn.primary{order:3;margin-left:auto}
   .composer.wide .saynote{order:4}
-  .cols,.hsgrid{grid-template-columns:minmax(0,1fr)}
+  .cols,.hsgrid,.madegrid{grid-template-columns:minmax(0,1fr)}
   .hs.tall{grid-row:auto}
   .kitem{grid-template-columns:minmax(0,1fr)}
   .kacts{grid-column:1;grid-row:auto;margin-top:8px}
@@ -1047,6 +1085,7 @@ html[data-look="c"] .is-need .c-memo{color:var(--st-need)}
 html[data-look="c"] .is-problem .c-memo{color:var(--st-problem)}
 html[data-look="c"] .c-stamp{display:inline-flex;align-items:center;gap:calc(6*var(--u));max-width:100%;padding:calc(3*var(--u)) calc(9*var(--u)) calc(3*var(--u)) calc(7*var(--u));border:1.75px solid currentColor;border-radius:5px;
   background:var(--surface);font:700 max(10.5px,calc(12.5*var(--u)))/1.25 var(--font-display);letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;transform:rotate(-2deg)}
+html[data-look="c"] .tile .c-stamp{letter-spacing:0;padding-inline:4px}   /* on a phone the longest word, "Tiene una pregunta", went over the edge */
 html[data-look="c"] .c-stamp svg{width:max(13px,calc(16*var(--u)));height:max(13px,calc(16*var(--u)));flex:none}
 html[data-look="c"] .c-stamp.s-need{color:var(--on-need);background:var(--st-need);border-color:var(--st-need)}
 html[data-look="c"] .c-free{position:absolute;left:4%;right:4%;top:60%;text-align:center;font:600 max(16px,calc(23*var(--u)))/1.05 var(--font-hand);font-size-adjust:.4;color:var(--ink-2)}
@@ -1780,6 +1819,13 @@ html[data-look="c"].fam .scene-wide.row{--u:calc(100cqw / var(--w,1100))}
       <div class="col"><aside class="card vside" id="vine-side" aria-labelledby="vine-side-h"></aside></div>
     </div>
   </section>
+  <!-- ================= all there is to open (ticket 18) ================= -->
+  <section class="view wrap" id="v-gemacht" hidden aria-labelledby="made-h">
+    <a class="back" href="?view=start" data-go="start" id="made-back"></a>
+    <div class="page-head"><h1 class="h-page" id="made-h" data-t="made_h"></h1>
+      <p class="lead" data-t="made_lead"></p></div>
+    <div id="made"></div>
+  </section>
   <!-- ================= a family (ticket 29): the page "family", a Mate's door, becoming a family ================= -->
   <section class="view wrap" id="v-familie" hidden aria-labelledby="fam-h"></section>
   <section class="view wrap" id="v-tuer" hidden aria-labelledby="door-h"></section>
@@ -2094,7 +2140,18 @@ en: {
 "sk_own_nutrition_shopping-list": "Giving or changing the shopping list of a planned week.",
 "sk_own_nutrition_review-week": "Noting how a cooked week went, so that the next plan is better.",
 "sk_own_nutrition_add-ingredient": "Adding an ingredient the catalog lacks, with its source.", "hs_h": "Skills, and what a {Mate} learns",
-"hs_intro": "A {Mate} learns in two ways. It reads up on a subject: that is knowledge. Or it writes down how a task goes that comes again: that is a skill.",
+"hs_intro": "A {Mate} learns in two ways. It reads up on a subject: that is knowledge. Or it writes down how a task goes that comes again: that is a skill. For a job of several steps there is the routine.",
+"rt_h": "Routines", "rt_step": "Step {n} of {of}", "rt_runs": "running, step {n} of {of}", "rt_turn": "Your turn", "rt_you": "you", "rt_yes": "That fits", "rt_change": "Change something",
+"rt_change_ph": "What shall be different?", "rt_done": "Done", "rt_go": "Go on", "rt_start": "Start", "rt_end": "End it", "rt_end_sure": "End “{name}”? What is made so far stays.",
+"rt_said_yes": "That fits.", "rt_said_done": "Done: {step}.", "rt_said_start": "Start the routine “{name}”.", "rt_goes": "“{name}” goes on: step {n} of {of}.",
+"rt_sum": "{n} steps, {y} of them for you", "rt_sum_0": "{n} steps", "rt_tip": "Something comes again and again? Write: “Make a routine of this.”", "rt_unready": "not ready yet",
+"rt_own_nutrition_week": "The week's plan", "rt_own_nutrition_week_1": "Your wishes", "rt_own_nutrition_week_2": "A draft of the week", "rt_own_nutrition_week_3": "Your yes to the draft",
+"rt_own_nutrition_week_4": "Recipes and shopping list", "rt_own_nutrition_week_5": "Cook and eat", "rt_own_nutrition_week_6": "Looking back: what was good?",
+"sk_box_routine": "Doing or writing a routine: several steps in order, some of them yours.", "hs_g_h": "A routine: several steps, with you in between",
+"hs_g_1": "Some jobs take days, and here and there you decide: a trip, the tax papers, the week's plan. Tell the {Mate} the steps, or let it propose them:",
+"hs_g_ex": "Make a routine: collect our bills, add them up, show me the sum, and file them after my yes.", "hs_g_ex2": "Make a routine of this.",
+"hs_g_2": "It shows you the steps and waits for your yes. From then on the routine stands in its view, with a button to start it. While it runs you see above the conversation where it is and when it is your turn.",
+"hs_g_3": "The box keeps the place, not the {Mate}. So nothing is skipped, also when a conversation begins anew or days go by.",
 "hs_a_h": "Knowledge: a {Mate} reads up", "hs_a_1": "Write to a {Mate} what it should become your expert for:",
 "hs_a_ex": "Become my expert for balcony plants. Read up on it and tell me where you got it from.",
 "hs_a_2": "It asks what you want to be able to ask it. Then it looks for sources, reads them and notes what holds for you, each rule with its source. The knowledge lies in its folder, under guidance. Its own view lists it under “Knowledge”.",
@@ -2375,6 +2432,45 @@ en: {
 "pl_k_learn": "Learning",
 "pl_k_other": "Something else",
 "pl_as_p": "Only games use up playing time. If something is marked wrong, change it here.",
+"sv_h": "Small programs",
+"made_h": "What the {Mates} have made",
+"made_lead": "Pages, PDFs and small programs, ready to open.",
+"made_card_0": "Nothing to open yet.",
+"made_1": "1 thing to open",
+"made_n": "{n} things to open",
+"made_p": "When a {Mate} makes you a page, a PDF or a small program, you find it here. For example, write to one:",
+"sv_runs": "running",
+"sv_starts": "starting ...",
+"sv_waits": "crashed, starts again in a moment",
+"sv_failed": "crashed several times, stays off",
+"sv_stopped": "stopped",
+"sv_out": "Last lines",
+"sv_out_0": "It has printed nothing.",
+"sv_fell": "Your small program “{name}” crashed several times and stays off now. Find out why.",
+"pl_stopped": "It is not running right now. The page tries again by itself.",
+"fm_prog": "Internet for small programs",
+"fm_prog_p": "This is for the small programs that {of} {Mates} make. Whether the {Mates} themselves look things up is set above.",
+"sh_intro": "A {Mate} can make you a small program, such as a list or a quiz. The box keeps it running.",
+"sh_a_h": "What they are good for",
+"sh_a_1": "A small program remembers what you enter and shows it the same on every device. One of you ticks the milk in the shop, and everybody sees it.",
+"sh_a_2": "It needs no AI while it runs. So it costs nothing then.",
+"sh_b_h": "How to get one",
+"sh_b_1": "Write to a {Mate} what the program should do. For example:",
+"sh_b_ex": "Make us a shopping list that is the same on all our phones. Everybody can add things and tick them.",
+"sh_b_ex2": "Make a times tables quiz that remembers our points.",
+"sh_b_2": "If something should be different, tell the {Mate}. Each can have three small programs, the whole box ten.",
+"sh_c_h": "Opening it on the phone",
+"sh_c_1": "The {Mate} writes the address into its answer. You also find all of them on Home, under “{where}”. Open the box's page on the phone and tap it there.",
+"sh_c_2": "How the phone reaches the box is under “{where}”.",
+"sh_d_h": "After a restart",
+"sh_d_1": "When the box or the computer starts again, the small programs start again too. If one crashes, the box starts it anew. If it crashes again and again, it stays off and its {Mate} is told.",
+"sh_e_h": "Stopping one",
+"sh_e_1": "Go to the {Mate} that made it. Under “{what}” press “{stop}”. It stays off until you start it again. What it remembers stays.",
+"sh_f_h": "Internet",
+"sh_f_1": "A small program may use the internet, for the weather for example. It does not reach your home network, your sign-ins or your keys. From outside, the only way to it is the box's page.",
+"sh_f_fam": "Under “{where}” you can switch the internet off for each person's small programs.",
+"sh_none": "On this computer the box cannot run small programs. Your {Mates} make pages instead.",
+"sk_box_server": "A small program that remembers things and is the same on every phone: a shared list, a score.",
 "q37": "Is it safe?",
 "a37": "Your {Mates} work in a box of their own, and of your computer they get one folder. In there they work without asking before each step. {keys} What they read can mislead them, a web page for example. So look at what matters before you act on it. {Denmates} is meant for your own computer, and everyone signs in with their own account. It comes as it is, without warranty.",
 "a37_keys": "Each one gets only the sign-in or the key it runs on.",
@@ -2423,7 +2519,8 @@ en: {
 "fm_seen_all": "Hiding works only when {name} does not talk to everybody.",
 "fm_seen_no": "{name} is in no picture of the others.",
 "fm_seen_no_g": "{name} is in no picture of the others. Only {boss} always sees {name}.",
-"fm_pages": "Who opens its pages",
+"fm_pages": "Who opens its pages and programs",
+"sv_open": "Who opens this:",
 "fm_pages_me": "only me",
 "fm_pages_of": "only {name}",
 "fm_pages_fam": "the whole family",
@@ -2531,7 +2628,7 @@ en: {
 "fm_help_c": "Two {Mates} write to each other when both doors are open for it. How far a door opens you set on the card of your {Mate}, under “Who it talks to”.",
 "fm_help_d_h": "What belongs to everybody",
 "fm_help_d": "To a {Mate} for the whole family everybody writes, and everybody reads what is said there.",
-"fm_help_d2": "Ticks on a page, for example on the shopping list, stay until you close the page.",
+"fm_help_d2": "Ticks on a page stay until you close the page. On Nutrition's shopping list they stay, and everybody sees them: it is a small program.",
 "fm_help_e_h": "A forgotten PIN",
 "fm_help_e": "Under Family you give anybody a new PIN.",
 "fm_help_e2": "Your own you set anew on the computer the box runs on. Open a terminal there and type:"
@@ -2822,7 +2919,18 @@ de: {
 "sk_own_nutrition_shopping-list": "Die Einkaufsliste einer geplanten Woche geben oder ändern.",
 "sk_own_nutrition_review-week": "Festhalten, wie eine gekochte Woche war, damit der nächste Plan besser wird.",
 "sk_own_nutrition_add-ingredient": "Eine Zutat nachtragen, die im Katalog fehlt, mit ihrer Quelle.", "hs_h": "Skills und was ein {Mate} lernt",
-"hs_intro": "Ein {Mate} lernt auf zwei Arten dazu. Er liest sich in ein Gebiet ein: Das ist Wissen. Oder er schreibt auf, wie eine Aufgabe geht, die wiederkommt: Das ist ein Skill.",
+"hs_intro": "Ein {Mate} lernt auf zwei Arten dazu. Er liest sich in ein Gebiet ein: Das ist Wissen. Oder er schreibt auf, wie eine Aufgabe geht, die wiederkommt: Das ist ein Skill. Für eine Arbeit mit mehreren Schritten gibt es den Ablauf.",
+"rt_h": "Abläufe", "rt_step": "Schritt {n} von {of}", "rt_runs": "läuft, Schritt {n} von {of}", "rt_turn": "Du bist dran", "rt_you": "du", "rt_yes": "Passt", "rt_change": "Etwas ändern",
+"rt_change_ph": "Was soll anders sein?", "rt_done": "Erledigt", "rt_go": "Weiter", "rt_start": "Starten", "rt_end": "Beenden", "rt_end_sure": "„{name}“ beenden? Was schon gemacht ist, bleibt.",
+"rt_said_yes": "Passt.", "rt_said_done": "Erledigt: {step}.", "rt_said_start": "Starte den Ablauf „{name}“.", "rt_goes": "„{name}“ geht weiter: Schritt {n} von {of}.",
+"rt_sum": "{n} Schritte, {y} davon für dich", "rt_sum_0": "{n} Schritte", "rt_tip": "Etwas kommt immer wieder? Schreib: „Mach daraus einen Ablauf.“", "rt_unready": "noch nicht fertig",
+"rt_own_nutrition_week": "Wochenplan", "rt_own_nutrition_week_1": "Deine Wünsche", "rt_own_nutrition_week_2": "Entwurf für die Woche", "rt_own_nutrition_week_3": "Dein Ja zum Entwurf",
+"rt_own_nutrition_week_4": "Rezepte und Einkaufsliste", "rt_own_nutrition_week_5": "Kochen und essen", "rt_own_nutrition_week_6": "Rückblick: Was war gut?",
+"sk_box_routine": "Einen Ablauf durchgehen oder aufschreiben: mehrere Schritte der Reihe nach, manche davon deine.", "hs_g_h": "Ein Ablauf: mehrere Schritte, und du dazwischen",
+"hs_g_1": "Manches dauert Tage, und ab und zu entscheidest du: eine Reise, die Steuerunterlagen, der Wochenplan. Sag dem {Mate} die Schritte, oder lass sie dir vorschlagen:",
+"hs_g_ex": "Mach einen Ablauf: Rechnungen sammeln, zusammenzählen, mir zeigen, und nach meinem Ja ablegen.", "hs_g_ex2": "Mach daraus einen Ablauf.",
+"hs_g_2": "Er zeigt dir die Schritte und wartet auf dein Ja. Danach steht der Ablauf in seiner Ansicht, mit einem Knopf zum Starten. Läuft er, siehst du über dem Gespräch, wo er steht und wann du dran bist.",
+"hs_g_3": "Die Box merkt sich, wo er steht, nicht der {Mate}. So wird nichts übersprungen, auch wenn ein Gespräch neu beginnt oder Tage vergehen.",
 "hs_a_h": "Wissen: Ein {Mate} liest sich ein", "hs_a_1": "Schreib einem {Mate}, wofür er dein Experte werden soll:",
 "hs_a_ex": "Werde mein Experte für Balkonpflanzen. Lies dich ein und sag mir, woher du es hast.",
 "hs_a_2": "Er fragt, was du ihn fragen können willst. Dann sucht er Quellen, liest sie und notiert, was für dich gilt, jede Regel mit ihrer Quelle. Das Wissen liegt in seinem Ordner, unter guidance. In seiner Ansicht steht es unter „Wissen“.",
@@ -3105,6 +3213,45 @@ de: {
 "pl_k_learn": "Lernen",
 "pl_k_other": "Etwas anderes",
 "pl_as_p": "Nur Spiele brauchen Spielzeit. Stimmt etwas nicht, stell es hier um.",
+"sv_h": "Kleine Programme",
+"made_h": "Was die {Mates} gemacht haben",
+"made_lead": "Seiten, PDFs und kleine Programme zum Öffnen.",
+"made_card_0": "Noch nichts zum Öffnen.",
+"made_1": "1 Sache zum Öffnen",
+"made_n": "{n} Sachen zum Öffnen",
+"made_p": "Macht dir ein {Mate} eine Seite, ein PDF oder ein kleines Programm, findest du es hier. Schreib zum Beispiel einem:",
+"sv_runs": "läuft",
+"sv_starts": "startet ...",
+"sv_waits": "abgestürzt, startet gleich neu",
+"sv_failed": "mehrmals abgestürzt, bleibt aus",
+"sv_stopped": "gestoppt",
+"sv_out": "Letzte Zeilen",
+"sv_out_0": "Es hat nichts geschrieben.",
+"sv_fell": "Dein kleines Programm „{name}“ ist mehrmals abgestürzt und bleibt jetzt aus. Sieh nach, woran es liegt.",
+"pl_stopped": "Es läuft gerade nicht. Die Seite versucht es von selbst noch einmal.",
+"fm_prog": "Internet für kleine Programme",
+"fm_prog_p": "Das gilt für die kleinen Programme, die {of} {Mates} machen. Ob die {Mates} selbst im Internet nachsehen, stellst du darüber ein.",
+"sh_intro": "Ein {Mate} kann dir ein kleines Programm machen, zum Beispiel eine Liste oder ein Quiz. Die Box hält es am Laufen.",
+"sh_a_h": "Wofür sie gut sind",
+"sh_a_1": "Ein kleines Programm merkt sich, was ihr eingebt, und zeigt es auf jedem Gerät gleich. Hakt einer im Laden die Milch ab, sehen es alle.",
+"sh_a_2": "Während es läuft, braucht es keine KI. Dann kostet es also nichts.",
+"sh_b_h": "So bekommst du eins",
+"sh_b_1": "Schreib einem {Mate}, was das Programm können soll. Zum Beispiel:",
+"sh_b_ex": "Mach uns eine Einkaufsliste, die auf allen Handys dieselbe ist. Jeder kann etwas dazuschreiben und abhaken.",
+"sh_b_ex2": "Mach ein Quiz zum Einmaleins, das sich unsere Punkte merkt.",
+"sh_b_2": "Soll etwas anders sein, sag es dem {Mate}. Jeder kann drei kleine Programme haben, die ganze Box zehn.",
+"sh_c_h": "Auf dem Handy öffnen",
+"sh_c_1": "Der {Mate} schreibt die Adresse in seine Antwort. Du findest alle auch auf Start unter „{where}“. Öffne auf dem Handy die Seite der Box und tipp es dort an.",
+"sh_c_2": "Wie das Handy die Box erreicht, steht unter „{where}“.",
+"sh_d_h": "Nach einem Neustart",
+"sh_d_1": "Startet die Box oder der Computer neu, starten auch die kleinen Programme wieder. Stürzt eins ab, startet die Box es neu. Stürzt es immer wieder ab, bleibt es aus, und sein {Mate} erfährt es.",
+"sh_e_h": "Eins stoppen",
+"sh_e_1": "Geh zu dem {Mate}, der es gemacht hat. Drück unter „{what}“ auf „{stop}“. Es bleibt aus, bis du es wieder startest. Was es sich gemerkt hat, bleibt.",
+"sh_f_h": "Internet",
+"sh_f_1": "Ein kleines Programm darf ins Internet, zum Beispiel für das Wetter. An dein Heimnetz, deine Anmeldungen und deine Keys kommt es nicht. Von außen führt nur die Seite der Box zu ihm.",
+"sh_f_fam": "Unter „{where}“ kannst du für jede Person das Internet ihrer kleinen Programme ausschalten.",
+"sh_none": "Auf diesem Computer kann die Box keine kleinen Programme laufen lassen. Deine {Mates} machen dann Seiten.",
+"sk_box_server": "Ein kleines Programm, das sich etwas merkt und auf jedem Handy gleich ist: eine gemeinsame Liste, ein Punktestand.",
 "q37": "Ist das sicher?",
 "a37": "Deine {Mates} arbeiten in einer eigenen Box, und von deinem Computer bekommen sie einen Ordner. Darin arbeiten sie, ohne vor jedem Schritt zu fragen. {keys} Was sie lesen, kann sie in die Irre führen, zum Beispiel eine Webseite. Schau dir Wichtiges also an, bevor du danach handelst. {Denmates} ist für deinen eigenen Computer gedacht, und jeder meldet sich mit seinem eigenen Konto an. Es kommt, wie es ist, ohne Gewähr.",
 "a37_keys": "Jeder bekommt nur die Anmeldung oder den Key, mit dem er läuft.",
@@ -3153,7 +3300,8 @@ de: {
 "fm_seen_all": "Verstecken geht nur, wenn {name} nicht mit allen redet.",
 "fm_seen_no": "{name} steht in keinem Bild der anderen.",
 "fm_seen_no_g": "{name} steht in keinem Bild der anderen. Nur {boss} sieht {name} immer.",
-"fm_pages": "Wer seine Seiten öffnet",
+"fm_pages": "Wer seine Seiten und Programme öffnet",
+"sv_open": "Wer das hier öffnet:",
 "fm_pages_me": "nur ich",
 "fm_pages_of": "nur {name}",
 "fm_pages_fam": "die ganze Familie",
@@ -3261,7 +3409,7 @@ de: {
 "fm_help_c": "Zwei {Mates} schreiben sich, wenn beide Türen dafür offen sind. Wie weit eine Tür aufgeht, stellst du auf der Karte deines {Mate} ein, unter „Mit wem er redet“.",
 "fm_help_d_h": "Was allen gehört",
 "fm_help_d": "An einen {Mate} für die ganze Familie schreibt jeder, und jeder liest, was dort steht.",
-"fm_help_d2": "Haken auf einer Seite, etwa auf der Einkaufsliste, bleiben, bis du die Seite schließt.",
+"fm_help_d2": "Haken auf einer Seite bleiben, bis du die Seite schließt. Auf der Einkaufsliste von Nutrition bleiben sie, und alle sehen sie: Sie ist ein kleines Programm.",
 "fm_help_e_h": "PIN vergessen",
 "fm_help_e": "Unter Familie gibst du jedem eine neue PIN.",
 "fm_help_e2": "Deine eigene setzt du auf dem Computer neu, auf dem die Box läuft. Öffne dort ein Terminal und gib ein:"
@@ -3555,7 +3703,19 @@ fr: {
 "sk_own_nutrition_review-week": "Retenir comment s'est passée une semaine de repas, pour mieux planifier la suivante.",
 "sk_own_nutrition_add-ingredient": "Ajouter un ingrédient qui manque au catalogue, avec sa source.",
 "hs_h": "Les compétences, et ce qu'un {Mate} apprend",
-"hs_intro": "Un {Mate} apprend de deux façons. Il se documente sur un sujet : ce sont des connaissances. Ou il note comment se fait une tâche qui revient : c'est une compétence.",
+"hs_intro": "Un {Mate} apprend de deux façons. Il se documente sur un sujet : ce sont des connaissances. Ou il note comment se fait une tâche qui revient : c'est une compétence. Pour un travail en plusieurs étapes, il y a la routine.",
+"rt_h": "Routines", "rt_step": "Étape {n} sur {of}", "rt_runs": "en cours, étape {n} sur {of}", "rt_turn": "À vous", "rt_you": "vous", "rt_yes": "Ça va", "rt_change": "Changer quelque chose",
+"rt_change_ph": "Qu'est-ce qui doit changer ?", "rt_done": "C'est fait", "rt_go": "Continuer", "rt_start": "Lancer", "rt_end": "Arrêter",
+"rt_end_sure": "Arrêter « {name} » ? Ce qui est déjà fait reste.", "rt_said_yes": "Ça va.", "rt_said_done": "C'est fait : {step}.", "rt_said_start": "Lance la routine « {name} ».",
+"rt_goes": "« {name} » continue : étape {n} sur {of}.", "rt_sum": "{n} étapes, dont {y} pour vous", "rt_sum_0": "{n} étapes",
+"rt_tip": "Quelque chose revient sans cesse ? Écrivez : « Fais-en une routine. »", "rt_unready": "pas encore prête", "rt_own_nutrition_week": "Le plan de la semaine",
+"rt_own_nutrition_week_1": "Vos souhaits", "rt_own_nutrition_week_2": "Une ébauche de la semaine", "rt_own_nutrition_week_3": "Votre oui à l'ébauche",
+"rt_own_nutrition_week_4": "Recettes et liste de courses", "rt_own_nutrition_week_5": "Cuisiner et manger", "rt_own_nutrition_week_6": "Bilan : qu'est-ce qui était bon ?",
+"sk_box_routine": "Suivre ou écrire une routine : plusieurs étapes dans l'ordre, dont certaines sont à vous.", "hs_g_h": "Une routine : plusieurs étapes, et vous entre deux",
+"hs_g_1": "Certaines choses prennent des jours, et de temps en temps c'est vous qui décidez : un voyage, les papiers des impôts, le plan de la semaine. Dites les étapes au {Mate}, ou laissez-le en proposer :",
+"hs_g_ex": "Fais une routine : réunir nos factures, les additionner, me montrer la somme et les classer après mon oui.", "hs_g_ex2": "Fais-en une routine.",
+"hs_g_2": "Il vous montre les étapes et attend votre oui. La routine se trouve ensuite dans sa vue, avec un bouton pour la lancer. Pendant qu'elle est en cours, vous voyez au-dessus de la conversation où elle en est et quand c'est à vous.",
+"hs_g_3": "C'est la boîte qui retient où elle en est, pas le {Mate}. Rien n'est donc sauté, même quand une conversation recommence ou que des jours passent.",
 "hs_a_h": "Connaissances : un {Mate} se documente", "hs_a_1": "Écrivez à un {Mate} de quoi il doit devenir votre expert :",
 "hs_a_ex": "Deviens mon expert des plantes de balcon. Renseigne-toi et dis-moi d'où tu tiens tout ça.",
 "hs_a_2": "Il vous demande ce que vous voulez pouvoir lui demander. Puis il cherche des sources, les lit et note ce qui vaut pour vous, chaque règle avec sa source. Ces connaissances sont dans son dossier, sous guidance. Sa page les montre sous « Connaissances ».",
@@ -3841,6 +4001,45 @@ fr: {
 "pl_k_learn": "Apprendre",
 "pl_k_other": "Autre chose",
 "pl_as_p": "Seuls les jeux utilisent le temps de jeu. Si quelque chose est mal classé, changez-le ici.",
+"sv_h": "Petits programmes",
+"made_h": "Ce que les {Mates} ont fait",
+"made_lead": "Des pages, des PDF et de petits programmes à ouvrir.",
+"made_card_0": "Rien à ouvrir pour l'instant.",
+"made_1": "1 chose à ouvrir",
+"made_n": "{n} choses à ouvrir",
+"made_p": "Quand un {Mate} vous fait une page, un PDF ou un petit programme, vous le trouvez ici. Écrivez par exemple à l'un d'eux :",
+"sv_runs": "en marche",
+"sv_starts": "démarre ...",
+"sv_waits": "planté, redémarre dans un instant",
+"sv_failed": "planté plusieurs fois, reste arrêté",
+"sv_stopped": "arrêté",
+"sv_out": "Dernières lignes",
+"sv_out_0": "Il n'a rien écrit.",
+"sv_fell": "Ton petit programme « {name} » a planté plusieurs fois et reste maintenant arrêté. Cherche pourquoi.",
+"pl_stopped": "Il n'est pas en marche pour le moment. La page réessaie toute seule.",
+"fm_prog": "Internet pour les petits programmes",
+"fm_prog_p": "Cela vaut pour les petits programmes que font les {Mates} {of}. Si les {Mates} cherchent eux-mêmes sur internet, cela se règle au-dessus.",
+"sh_intro": "Un {Mate} peut vous faire un petit programme, par exemple une liste ou un quiz. La boîte le garde en marche.",
+"sh_a_h": "À quoi ils servent",
+"sh_a_1": "Un petit programme retient ce que vous saisissez et le montre de la même façon sur chaque appareil. L'un de vous coche le lait au magasin, et tout le monde le voit.",
+"sh_a_2": "Pendant qu'il est en marche, il n'a pas besoin d'IA. Il ne coûte alors rien.",
+"sh_b_h": "Comment en obtenir un",
+"sh_b_1": "Écrivez à un {Mate} ce que le programme doit faire. Par exemple :",
+"sh_b_ex": "Fais-nous une liste de courses qui est la même sur tous nos téléphones. Chacun peut ajouter des choses et les cocher.",
+"sh_b_ex2": "Fais un quiz sur les tables de multiplication qui retient nos points.",
+"sh_b_2": "Si quelque chose doit changer, dites-le au {Mate}. Chacun peut avoir trois petits programmes, toute la boîte dix.",
+"sh_c_h": "L'ouvrir sur le téléphone",
+"sh_c_1": "Le {Mate} écrit l'adresse dans sa réponse. Vous les trouvez aussi tous sur l'accueil, sous « {where} ». Ouvrez la page de la boîte sur le téléphone et touchez-le là.",
+"sh_c_2": "Comment le téléphone atteint la boîte se trouve sous « {where} ».",
+"sh_d_h": "Après un redémarrage",
+"sh_d_1": "Quand la boîte ou l'ordinateur redémarre, les petits programmes redémarrent aussi. Si l'un d'eux plante, la boîte le relance. S'il plante encore et encore, il reste arrêté et son {Mate} est prévenu.",
+"sh_e_h": "En arrêter un",
+"sh_e_1": "Allez voir le {Mate} qui l'a fait. Sous « {what} », appuyez sur « {stop} ». Il reste arrêté jusqu'à ce que vous le redémarriez. Ce qu'il a retenu reste.",
+"sh_f_h": "Internet",
+"sh_f_1": "Un petit programme peut utiliser internet, par exemple pour la météo. Il n'atteint ni votre réseau domestique, ni vos connexions, ni vos clés. De l'extérieur, seule la page de la boîte y mène.",
+"sh_f_fam": "Sous « {where} », vous pouvez couper internet pour les petits programmes de chaque personne.",
+"sh_none": "Sur cet ordinateur, la boîte ne peut pas faire tourner de petits programmes. Vos {Mates} font alors des pages.",
+"sk_box_server": "Un petit programme qui retient des choses et qui est le même sur chaque téléphone : une liste commune, un score.",
 "q37": "Est-ce sûr ?",
 "a37": "Vos {Mates} travaillent dans leur propre boîte, et de votre ordinateur ils n'ont qu'un dossier. Ils y travaillent sans demander avant chaque étape. {keys} Ce qu'ils lisent peut les tromper, une page web par exemple. Regardez donc ce qui compte avant d'agir. {Denmates} est fait pour votre propre ordinateur, et chacun se connecte avec son propre compte. Il est fourni tel quel, sans garantie.",
 "a37_keys": "Chacun ne reçoit que la connexion ou la clé avec laquelle il fonctionne.",
@@ -3889,7 +4088,8 @@ fr: {
 "fm_seen_all": "On ne peut cacher {name} que s'il ne parle pas avec tous.",
 "fm_seen_no": "{name} n'apparaît dans aucune image des autres.",
 "fm_seen_no_g": "{name} n'apparaît dans aucune image des autres. Seul {boss} voit toujours {name}.",
-"fm_pages": "Qui ouvre ses pages",
+"fm_pages": "Qui ouvre ses pages et ses programmes",
+"sv_open": "Qui ouvre cela :",
 "fm_pages_me": "moi seulement",
 "fm_pages_of": "{name} seulement",
 "fm_pages_fam": "toute la famille",
@@ -3997,7 +4197,7 @@ fr: {
 "fm_help_c": "Deux {Mates} s'écrivent quand leurs deux portes sont ouvertes. Vous réglez l'ouverture d'une porte sur la carte de votre {Mate}, sous « Avec qui il parle ».",
 "fm_help_d_h": "Ce qui est à tous",
 "fm_help_d": "À un {Mate} pour toute la famille, chacun écrit, et chacun lit ce qui s'y dit.",
-"fm_help_d2": "Les coches sur une page, par exemple la liste de courses, restent jusqu'à ce que vous fermiez la page.",
+"fm_help_d2": "Les coches sur une page restent jusqu'à ce que vous fermiez la page. Sur la liste de courses de Nutrition, elles restent et tout le monde les voit : c'est un petit programme.",
 "fm_help_e_h": "Code PIN oublié",
 "fm_help_e": "Sous Famille, vous donnez à chacun un nouveau code PIN.",
 "fm_help_e2": "Le vôtre, vous le changez sur l'ordinateur où tourne la box. Ouvrez-y un terminal et tapez :"
@@ -4289,7 +4489,18 @@ es: {
 "sk_own_nutrition_shopping-list": "Dar o cambiar la lista de la compra de una semana planificada.",
 "sk_own_nutrition_review-week": "Apuntar cómo fue una semana de comidas, para planificar mejor la siguiente.",
 "sk_own_nutrition_add-ingredient": "Añadir un ingrediente que falta en el catálogo, con su fuente.", "hs_h": "Habilidades, y lo que aprende un {Mate}",
-"hs_intro": "Un {Mate} aprende de dos maneras. Se documenta sobre un tema: eso son conocimientos. O apunta cómo se hace una tarea que se repite: eso es una habilidad.",
+"hs_intro": "Un {Mate} aprende de dos maneras. Se documenta sobre un tema: eso son conocimientos. O apunta cómo se hace una tarea que se repite: eso es una habilidad. Para un trabajo de varios pasos está la rutina.",
+"rt_h": "Rutinas", "rt_step": "Paso {n} de {of}", "rt_runs": "en marcha, paso {n} de {of}", "rt_turn": "Te toca a ti", "rt_you": "tú", "rt_yes": "Está bien", "rt_change": "Cambiar algo",
+"rt_change_ph": "¿Qué tiene que ser distinto?", "rt_done": "Hecho", "rt_go": "Seguir", "rt_start": "Empezar", "rt_end": "Terminar", "rt_end_sure": "¿Terminar «{name}»? Lo que ya está hecho se queda.",
+"rt_said_yes": "Está bien.", "rt_said_done": "Hecho: {step}.", "rt_said_start": "Empieza la rutina «{name}».", "rt_goes": "«{name}» sigue: paso {n} de {of}.",
+"rt_sum": "{n} pasos, {y} de ellos para ti", "rt_sum_0": "{n} pasos", "rt_tip": "¿Algo se repite una y otra vez? Escribe: «Haz de esto una rutina.»", "rt_unready": "aún no está lista",
+"rt_own_nutrition_week": "El plan de la semana", "rt_own_nutrition_week_1": "Tus deseos", "rt_own_nutrition_week_2": "Un borrador de la semana", "rt_own_nutrition_week_3": "Tu sí al borrador",
+"rt_own_nutrition_week_4": "Recetas y lista de la compra", "rt_own_nutrition_week_5": "Cocinar y comer", "rt_own_nutrition_week_6": "Balance: ¿qué estuvo bien?",
+"sk_box_routine": "Seguir o escribir una rutina: varios pasos en orden, algunos de ellos tuyos.", "hs_g_h": "Una rutina: varios pasos, y tú entre medias",
+"hs_g_1": "Algunas cosas duran días, y de vez en cuando decides tú: un viaje, los papeles de los impuestos, el plan de la semana. Dile los pasos al {Mate}, o deja que te los proponga:",
+"hs_g_ex": "Haz una rutina: reunir las facturas, sumarlas, enseñarme el total y archivarlas después de mi sí.", "hs_g_ex2": "Haz de esto una rutina.",
+"hs_g_2": "Te enseña los pasos y espera tu sí. Desde entonces la rutina está en su vista, con un botón para empezarla. Mientras está en marcha, ves encima de la conversación por dónde va y cuándo te toca a ti.",
+"hs_g_3": "Es la caja la que recuerda por dónde va, no el {Mate}. Así no se salta nada, tampoco cuando una conversación empieza de nuevo o pasan días.",
 "hs_a_h": "Conocimientos: un {Mate} se documenta", "hs_a_1": "Escribe a un {Mate} en qué quieres que sea tu experto:",
 "hs_a_ex": "Hazte mi experto en plantas de balcón. Infórmate bien y dime de dónde lo has sacado.",
 "hs_a_2": "Te pregunta qué quieres poder preguntarle. Luego busca fuentes, las lee y apunta lo que vale para ti, cada regla con su fuente. Esos conocimientos están en su carpeta, en guidance. Su página los muestra en «Conocimientos».",
@@ -4571,6 +4782,45 @@ es: {
 "pl_k_learn": "Aprender",
 "pl_k_other": "Otra cosa",
 "pl_as_p": "Solo los juegos gastan tiempo de juego. Si algo no es correcto, cámbialo aquí.",
+"sv_h": "Pequeños programas",
+"made_h": "Lo que han hecho los {Mates}",
+"made_lead": "Páginas, PDF y pequeños programas para abrir.",
+"made_card_0": "Aún no hay nada que abrir.",
+"made_1": "1 cosa para abrir",
+"made_n": "{n} cosas para abrir",
+"made_p": "Cuando un {Mate} te haga una página, un PDF o un pequeño programa, lo encontrarás aquí. Por ejemplo, escribe a uno:",
+"sv_runs": "en marcha",
+"sv_starts": "arrancando ...",
+"sv_waits": "se ha caído, arranca de nuevo enseguida",
+"sv_failed": "se ha caído varias veces, sigue parado",
+"sv_stopped": "detenido",
+"sv_out": "Últimas líneas",
+"sv_out_0": "No ha escrito nada.",
+"sv_fell": "Tu pequeño programa «{name}» se ha caído varias veces y ahora sigue parado. Averigua por qué.",
+"pl_stopped": "Ahora mismo no está en marcha. La página lo intenta de nuevo ella sola.",
+"fm_prog": "Internet para los pequeños programas",
+"fm_prog_p": "Vale para los pequeños programas que hacen los {Mates} {of}. Si los propios {Mates} buscan en internet, se decide más arriba.",
+"sh_intro": "Un {Mate} puede hacerte un pequeño programa, por ejemplo una lista o un juego de preguntas. La caja lo mantiene en marcha.",
+"sh_a_h": "Para qué sirven",
+"sh_a_1": "Un pequeño programa recuerda lo que se escribe en él y lo muestra igual en cada dispositivo. Uno marca la leche en la tienda, y lo ven todos.",
+"sh_a_2": "Mientras está en marcha no necesita IA. Entonces no cuesta nada.",
+"sh_b_h": "Cómo conseguir uno",
+"sh_b_1": "Escribe a un {Mate} qué debe hacer el programa. Por ejemplo:",
+"sh_b_ex": "Haznos una lista de la compra que sea la misma en todos nuestros móviles. Cada uno puede añadir cosas y marcarlas.",
+"sh_b_ex2": "Haz un juego de preguntas sobre las tablas de multiplicar que recuerde nuestros puntos.",
+"sh_b_2": "Si algo debe ser distinto, díselo al {Mate}. Cada uno puede tener tres pequeños programas, toda la caja diez.",
+"sh_c_h": "Abrirlo en el móvil",
+"sh_c_1": "El {Mate} escribe la dirección en su respuesta. También los encuentras todos en Inicio, en «{where}». Abre la página de la caja en el móvil y tócalo allí.",
+"sh_c_2": "Cómo llega el móvil a la caja está en «{where}».",
+"sh_d_h": "Después de un reinicio",
+"sh_d_1": "Cuando la caja o el ordenador se reinicia, los pequeños programas también arrancan de nuevo. Si uno se cae, la caja lo vuelve a arrancar. Si se cae una y otra vez, sigue parado y se avisa a su {Mate}.",
+"sh_e_h": "Detener uno",
+"sh_e_1": "Ve al {Mate} que lo hizo. En «{what}» pulsa «{stop}». Sigue parado hasta que lo inicies otra vez. Lo que recuerda se queda.",
+"sh_f_h": "Internet",
+"sh_f_1": "Un pequeño programa puede usar internet, por ejemplo para el tiempo. No llega a tu red de casa, a tus inicios de sesión ni a tus claves. Desde fuera, solo la página de la caja lleva a él.",
+"sh_f_fam": "En «{where}» puedes quitar internet a los pequeños programas de cada persona.",
+"sh_none": "En este ordenador la caja no puede tener pequeños programas en marcha. Tus {Mates} hacen entonces páginas.",
+"sk_box_server": "Un pequeño programa que recuerda cosas y es el mismo en cada móvil: una lista común, un marcador.",
 "q37": "¿Es seguro?",
 "a37": "Tus {Mates} trabajan en una caja propia, y de tu ordenador tienen una sola carpeta. Allí trabajan sin preguntar antes de cada paso. {keys} Lo que leen puede engañarlos, por ejemplo una página web. Por eso mira lo importante antes de actuar. {Denmates} está pensado para tu propio ordenador, y cada uno inicia sesión con su propia cuenta. Se ofrece tal cual, sin garantía.",
 "a37_keys": "Cada uno recibe solo el inicio de sesión o la clave con que funciona.",
@@ -4619,7 +4869,8 @@ es: {
 "fm_seen_all": "Solo se puede ocultar a {name} si no habla con todos.",
 "fm_seen_no": "{name} no aparece en ningún dibujo de los demás.",
 "fm_seen_no_g": "{name} no aparece en ningún dibujo de los demás. Solo {boss} ve siempre a {name}.",
-"fm_pages": "Quién abre sus páginas",
+"fm_pages": "Quién abre sus páginas y programas",
+"sv_open": "Quién abre esto:",
 "fm_pages_me": "solo yo",
 "fm_pages_of": "solo {name}",
 "fm_pages_fam": "toda la familia",
@@ -4727,7 +4978,7 @@ es: {
 "fm_help_c": "Dos {Mates} se escriben cuando las dos puertas están abiertas. Hasta dónde se abre una puerta lo pones en la tarjeta de tu {Mate}, en «Con quién habla».",
 "fm_help_d_h": "Lo que es de todos",
 "fm_help_d": "A un {Mate} para toda la familia escribe cada uno, y todos leen lo que se dice allí.",
-"fm_help_d2": "Las marcas en una página, por ejemplo en la lista de la compra, se quedan hasta que cierras la página.",
+"fm_help_d2": "Las marcas en una página se quedan hasta que cierras la página. En la lista de la compra de Nutrition se quedan y las ven todos: es un pequeño programa.",
 "fm_help_e_h": "PIN olvidado",
 "fm_help_e": "En Familia das a cualquiera un nuevo PIN.",
 "fm_help_e2": "El tuyo lo pones de nuevo en el ordenador donde funciona la caja. Abre allí un terminal y escribe:"
@@ -5018,7 +5269,18 @@ it: {
 "sk_own_nutrition_shopping-list": "Dare o cambiare la lista della spesa di una settimana pianificata.",
 "sk_own_nutrition_review-week": "Annotare com'è andata una settimana di pasti, così il prossimo piano viene meglio.",
 "sk_own_nutrition_add-ingredient": "Aggiungere un ingrediente che manca nel catalogo, con la sua fonte.", "hs_h": "Le abilità, e che cosa impara un {Mate}",
-"hs_intro": "Un {Mate} impara in due modi. Studia un argomento: sono le conoscenze. Oppure scrive come si fa un compito che si ripete: è un'abilità.",
+"hs_intro": "Un {Mate} impara in due modi. Studia un argomento: sono le conoscenze. Oppure scrive come si fa un compito che si ripete: è un'abilità. Per un lavoro di più passi c'è la routine.",
+"rt_h": "Routine", "rt_step": "Passo {n} di {of}", "rt_runs": "in corso, passo {n} di {of}", "rt_turn": "Tocca a te", "rt_you": "tu", "rt_yes": "Va bene", "rt_change": "Cambiare qualcosa",
+"rt_change_ph": "Che cosa deve essere diverso?", "rt_done": "Fatto", "rt_go": "Continua", "rt_start": "Avvia", "rt_end": "Termina", "rt_end_sure": "Terminare «{name}»? Quello che è già fatto resta.",
+"rt_said_yes": "Va bene.", "rt_said_done": "Fatto: {step}.", "rt_said_start": "Avvia la routine «{name}».", "rt_goes": "«{name}» continua: passo {n} di {of}.", "rt_sum": "{n} passi, di cui {y} per te",
+"rt_sum_0": "{n} passi", "rt_tip": "Qualcosa si ripete sempre? Scrivi: «Fanne una routine.»", "rt_unready": "non ancora pronta", "rt_own_nutrition_week": "Il piano della settimana",
+"rt_own_nutrition_week_1": "I tuoi desideri", "rt_own_nutrition_week_2": "Una bozza della settimana", "rt_own_nutrition_week_3": "Il tuo sì alla bozza",
+"rt_own_nutrition_week_4": "Ricette e lista della spesa", "rt_own_nutrition_week_5": "Cucinare e mangiare", "rt_own_nutrition_week_6": "Bilancio: che cosa era buono?",
+"sk_box_routine": "Seguire o scrivere una routine: più passi in ordine, alcuni dei quali tuoi.", "hs_g_h": "Una routine: più passi, e tu nel mezzo",
+"hs_g_1": "Certe cose durano giorni, e ogni tanto decidi tu: un viaggio, le carte delle tasse, il piano della settimana. Di' i passi al {Mate}, o fatteli proporre:",
+"hs_g_ex": "Fai una routine: raccogli le fatture, sommale, mostrami il totale e archiviale dopo il mio sì.", "hs_g_ex2": "Fanne una routine.",
+"hs_g_2": "Ti mostra i passi e aspetta il tuo sì. Da allora la routine sta nella sua vista, con un pulsante per avviarla. Mentre è in corso, sopra la conversazione vedi a che punto è e quando tocca a te.",
+"hs_g_3": "È la scatola a ricordare a che punto è, non il {Mate}. Così non si salta niente, nemmeno quando una conversazione ricomincia o passano dei giorni.",
 "hs_a_h": "Conoscenze: un {Mate} studia", "hs_a_1": "Scrivi a un {Mate} di che cosa deve diventare il tuo esperto:",
 "hs_a_ex": "Diventa il mio esperto di piante da balcone. Documentati e dimmi dove l'hai letto.",
 "hs_a_2": "Ti chiede che cosa vuoi potergli domandare. Poi cerca le fonti, le legge e annota quello che vale per te, ogni regola con la sua fonte. Le conoscenze sono nella sua cartella, sotto guidance. Nella sua pagina le trovi in «Conoscenze».",
@@ -5301,6 +5563,45 @@ it: {
 "pl_k_learn": "Imparare",
 "pl_k_other": "Altro",
 "pl_as_p": "Solo i giochi consumano tempo di gioco. Se qualcosa non è giusto, cambialo qui.",
+"sv_h": "Piccoli programmi",
+"made_h": "Che cosa hanno fatto i {Mates}",
+"made_lead": "Pagine, PDF e piccoli programmi da aprire.",
+"made_card_0": "Ancora niente da aprire.",
+"made_1": "1 cosa da aprire",
+"made_n": "{n} cose da aprire",
+"made_p": "Quando un {Mate} ti fa una pagina, un PDF o un piccolo programma, lo trovi qui. Per esempio, scrivi a uno di loro:",
+"sv_runs": "in funzione",
+"sv_starts": "si avvia ...",
+"sv_waits": "si è bloccato, riparte tra un attimo",
+"sv_failed": "si è bloccato più volte, resta fermo",
+"sv_stopped": "fermato",
+"sv_out": "Ultime righe",
+"sv_out_0": "Non ha scritto niente.",
+"sv_fell": "Il tuo piccolo programma «{name}» si è bloccato più volte e ora resta fermo. Scopri perché.",
+"pl_stopped": "In questo momento non è in funzione. La pagina riprova da sola.",
+"fm_prog": "Internet per i piccoli programmi",
+"fm_prog_p": "Vale per i piccoli programmi che fanno i {Mates} {of}. Se i {Mates} stessi cercano su internet, lo decidi qui sopra.",
+"sh_intro": "Un {Mate} può farti un piccolo programma, per esempio una lista o un quiz. La scatola lo tiene in funzione.",
+"sh_a_h": "A che cosa servono",
+"sh_a_1": "Un piccolo programma ricorda quello che scrivete e lo mostra uguale su ogni dispositivo. Uno di voi spunta il latte al negozio, e lo vedono tutti.",
+"sh_a_2": "Mentre è in funzione non ha bisogno dell'IA. Quindi non costa niente.",
+"sh_b_h": "Come averne uno",
+"sh_b_1": "Scrivi a un {Mate} che cosa deve fare il programma. Per esempio:",
+"sh_b_ex": "Facci una lista della spesa che sia la stessa su tutti i nostri telefoni. Ognuno può aggiungere cose e spuntarle.",
+"sh_b_ex2": "Fai un quiz sulle tabelline che ricorda i nostri punti.",
+"sh_b_2": "Se qualcosa deve essere diverso, dillo al {Mate}. Ognuno può avere tre piccoli programmi, tutta la scatola dieci.",
+"sh_c_h": "Aprirlo sul telefono",
+"sh_c_1": "Il {Mate} scrive l'indirizzo nella sua risposta. Li trovi tutti anche nella Home, in «{where}». Apri la pagina della scatola sul telefono e toccalo lì.",
+"sh_c_2": "Come il telefono raggiunge la scatola è spiegato in «{where}».",
+"sh_d_h": "Dopo un riavvio",
+"sh_d_1": "Quando la scatola o il computer si riavvia, ripartono anche i piccoli programmi. Se uno si blocca, la scatola lo riavvia. Se si blocca di continuo, resta fermo e il suo {Mate} viene avvisato.",
+"sh_e_h": "Fermarne uno",
+"sh_e_1": "Vai dal {Mate} che l'ha fatto. In «{what}» premi «{stop}». Resta fermo finché non lo avvii di nuovo. Quello che ricorda rimane.",
+"sh_f_h": "Internet",
+"sh_f_1": "Un piccolo programma può usare internet, per esempio per il meteo. Non arriva alla tua rete di casa, ai tuoi accessi o alle tue chiavi. Da fuori ci porta solo la pagina della scatola.",
+"sh_f_fam": "In «{where}» puoi togliere internet ai piccoli programmi di ogni persona.",
+"sh_none": "Su questo computer la scatola non può tenere in funzione piccoli programmi. I tuoi {Mates} fanno allora delle pagine.",
+"sk_box_server": "Un piccolo programma che ricorda le cose ed è lo stesso su ogni telefono: una lista comune, un punteggio.",
 "q37": "È sicuro?",
 "a37": "I tuoi {Mates} lavorano in una scatola tutta loro, e del tuo computer hanno una sola cartella. Lì lavorano senza chiedere prima di ogni passo. {keys} Quello che leggono può ingannarli, per esempio una pagina web. Guarda quindi le cose importanti prima di agire. {Denmates} è pensato per il tuo computer, e ognuno accede con il proprio account. È fornito così com'è, senza garanzia.",
 "a37_keys": "Ognuno riceve solo l'accesso o la chiave con cui gira.",
@@ -5349,7 +5650,8 @@ it: {
 "fm_seen_all": "{name} si può nascondere solo se non parla con tutti.",
 "fm_seen_no": "{name} non compare in nessun disegno degli altri.",
 "fm_seen_no_g": "{name} non compare in nessun disegno degli altri. Solo {boss} vede sempre {name}.",
-"fm_pages": "Chi apre le sue pagine",
+"fm_pages": "Chi apre le sue pagine e i suoi programmi",
+"sv_open": "Chi apre queste cose:",
 "fm_pages_me": "solo io",
 "fm_pages_of": "solo {name}",
 "fm_pages_fam": "tutta la famiglia",
@@ -5457,7 +5759,7 @@ it: {
 "fm_help_c": "Due {Mates} si scrivono se tutte e due le porte sono aperte. Quanto si apre una porta, lo scegli sulla scheda del tuo {Mate}, in «Con chi parla».",
 "fm_help_d_h": "Che cosa è di tutti",
 "fm_help_d": "A un {Mate} per tutta la famiglia scrivono tutti, e tutti leggono quello che c'è scritto.",
-"fm_help_d2": "Le spunte su una pagina, per esempio sulla lista della spesa, restano finché non chiudi la pagina.",
+"fm_help_d2": "Le spunte su una pagina restano finché non chiudi la pagina. Sulla lista della spesa di Nutrition restano e le vedono tutti: è un piccolo programma.",
 "fm_help_e_h": "PIN dimenticato",
 "fm_help_e": "In Famiglia puoi dare un nuovo PIN a ognuno.",
 "fm_help_e2": "Il tuo lo cambi sul computer su cui gira la scatola. Apri lì un terminale e scrivi:"
@@ -5513,6 +5815,8 @@ const IC = {
  loud:'<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3.4 8.4h3.4l4.6-3.9v13l-4.6-3.9H3.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path class="wave" d="M14.3 8.2a4 4 0 0 1 0 5.6M16.8 5.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  quiet:'<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3.4 8.4h3.4l4.6-3.9v13l-4.6-3.9H3.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M14.4 8.6l4.8 4.8M19.2 8.6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  micstop:'<svg viewBox="0 0 22 22" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2" fill="currentColor"/></svg>',
+ steps:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="4.600" r="1.900" fill="currentColor"/><circle cx="4" cy="10" r="1.900" fill="none" stroke="currentColor" stroke-width="1.500"/><circle cx="4" cy="15.400" r="1.900" fill="none" stroke="currentColor" stroke-width="1.500"/><path d="M8.600 4.600h8.600M8.600 10h8.600M8.600 15.400h8.600" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg>',
+ app:'<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.4" y="3.4" width="15.2" height="13.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.6 7.2h14.8" stroke="currentColor" stroke-width="1.5"/><path d="M6.6 11.9l2.2 2.1 4.4-4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  globe:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.6 10h14.800M10 2.400c2.400 2.200 3.500 4.700 3.500 7.600s-1.100 5.400-3.500 7.600M10 2.400C7.600 4.600 6.500 7.100 6.500 10s1.100 5.400 3.500 7.600" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
 };
 
@@ -5677,7 +5981,8 @@ function roomOf(theme) { const k = "room_" + theme; return raw(k) !== k ? t(k) :
 function vm(a) {
   const st = stateOf(a), name = disp(a.name), word = passOf(a) ? t("st_pass") : stateWord()[st], detail = detailOf(a, st), theme = themeOf(a);
   // what it asks the person, for a card: the question's words without the marks of Markdown, on one line, cut as the box cuts them
-  const ask = a.question ? cut(mdPlain(a.question.text || a.question.short || ""), ASK_CARD) : "";
+  const step = a.question && (a.routines || []).find(g => g.name === a.question.routine);   // no question of the Mate's own words: the step that waits
+  const ask = step ? `${rtTitle(a.name, step)}: ${rtStep(a.name, step, step.at)}` : a.question ? cut(mdPlain(a.question.text || a.question.short || ""), ASK_CARD) : "";
   return {id: a.name, name, theme, room: roomOf(theme), state: st, pose: POSE[st], word, detail, ask, icon: icon(st), job: jobOf(a), go: goAttrs(a.name),
     link: `${goAttrs(a.name)} aria-label="${esc(whose(a.name) + ", " + word + (detail ? ": " + detail : "") + (ask ? " " + askFor(a.name) + ": " + ask : ""))}"`};
 }
@@ -5736,7 +6041,7 @@ const toggleBtn = (a, cls) => `<button class="btn ${cls}" type="button" data-tog
 
 // ---------- navigation ----------
 const VIEWS = ["start", "helfer", "einstellungen", "hilfe", "netzwerk"];   // the views of the navigation
-const SIDE = ["wissen", "flurfunk"];   // views of their own that are reached from the start page, not from the navigation
+const SIDE = ["wissen", "flurfunk", "gemacht"];   // views of their own that are reached from the start page, not from the navigation
 const FAM_VIEWS = ["familie", "tuer", "einrichten"];   // a family has these beside them (navViews, mayView)
 const navLabel = () => ({start: t("nav_start"), helfer: t("nav_mates"), einstellungen: t("nav_settings"), hilfe: t("nav_help"), netzwerk: t("nav_network"), familie: t("fm_nav")});
 function renderNav() {
@@ -5745,7 +6050,7 @@ function renderNav() {
   $("#nav-top").innerHTML = html(false); $("#nav-bottom").innerHTML = html(true);
   $("#logo").setAttribute("aria-label", t("w_product") + ", " + lab.start);
 }
-function setTitle() { document.title = (view === "helfer" && cur ? disp(cur) : view === "wissen" ? t(fam() ? "fm_know_h" : "know_h") : view === "flurfunk" ? t("gv_h") : view === "tuer" && cur ? disp(cur) : view === "einrichten" ? t("fm_setup_h") : navLabel()[view]) + " · " + t("w_product"); }
+function setTitle() { document.title = (view === "helfer" && cur ? disp(cur) : view === "wissen" ? t(fam() ? "fm_know_h" : "know_h") : view === "flurfunk" ? t("gv_h") : view === "gemacht" ? t("made_h") : view === "tuer" && cur ? disp(cur) : view === "einrichten" ? t("fm_setup_h") : navLabel()[view]) + " · " + t("w_product"); }
 function go(v, hid, push) {
   if (!VIEWS.concat(SIDE, FAM_VIEWS).includes(v) || !mayView(v)) v = "start";
   wasTogether = together(); document.documentElement.classList.toggle("together", wasTogether && (v === "start" || v === "helfer")); if (wasTogether && v === "start") v = "helfer";   // a child's page: the picture and the conversation in one
@@ -5762,7 +6067,8 @@ function go(v, hid, push) {
   if (v === "einrichten") renderSetup();
   renderReads();
   if (v === "flurfunk") { renderVine(); loadVine(); }
-  if (v === "start" || wasTogether) { if (S) lookFew(); paintPost(); }
+  if (v === "gemacht") { PROG.at = PROG.bad = ""; renderMade(); loadMade(); }
+  if (v === "start" || wasTogether) { if (S) { lookFew(); lookMade(); } paintPost(); }
   setTitle();
   if (push) {
     try { const q = new URLSearchParams(location.search); q.set("view", v); if ((v === "helfer" || v === "tuer") && cur) q.set("h", cur); else q.delete("h");
@@ -5794,12 +6100,12 @@ function renderStart() {
   });
   setHTML($("#hlist"), hs.map((h, i) => { const a = S.agents[i], m = metaOf(a); return `${famHead(i)}<li class="card hcard is-${h.state}">
     <a class="hcard-main" ${h.go}>${portrait(h)}<span><span class="hname">${esc(h.name)}</span>${byname(h)}<span class="hjob">${esc(h.job)}</span></span>
-    <span class="hstat">${stateHTML(h)}<span class="detail">${esc(h.detail)}</span></span>${h.ask ? `<span class="hask">${askWords(h)}</span>` : ""}${m ? `<span class="hmeta">${m}</span>` : ""}</a>
+    <span class="hstat">${stateHTML(h)}<span class="detail">${esc(h.detail)}</span></span>${h.ask ? `<span class="hask">${askWords(h)}</span>` : ""}${rtLine(a)}${madeLine(a.name)}${m ? `<span class="hmeta">${m}</span>` : ""}</a>
     <div class="hcard-foot"><span class="hrun">${runsOn(a)}<span class="hmodel">${modelLine(a)}</span></span>${toggleBtn(a, "small")}</div></li>`.replace(/<span class="hrun">[^]*<\/button>/, x => runsIt(a.name) ? x : `<span class="ours">${noteOf(a)}</span>`); }).join("") +
     (hs.length ? famNew(`<li style="display:contents"><a class="newcard" ${goAttrs(first())}><span class="plus">${IC.plus}</span><span><b>${t("new_h")}</b><span>${t("new_p")}${fam() && S.me.admin ? " " + t("op_new_fam") : ""}</span></span></a></li>`)
                : `<li style="grid-column:1/-1" class="muted">${t("no_mates")}</li>`) +
-    // what all Mates know about the person: how many notes, and the way to the view that shows them
-    (fam() && !S.know ? "" : `<li style="display:contents"><a class="newcard kcard" href="?view=wissen" data-go="wissen"><span class="plus">${IC.note}</span><span><b>${fam() ? t("fm_know_h") : t("know_h")}</b><span>${
+    // what the Mates made; then what all of them know about the person: how many notes, and the way to the view that shows them
+    madeCard() + (fam() && !S.know ? "" : `<li style="display:contents"><a class="newcard kcard" href="?view=wissen" data-go="wissen"><span class="plus">${IC.note}</span><span><b>${fam() ? t("fm_know_h") : t("know_h")}</b><span>${
       knowLine() ? knowLine() : kn === 0 ? t("know_card_0") : kn === 1 ? t("know_card_1") : t("know_card_n", {n: kn})}</span></span></a></li>`) + vineCard());
   renderFamStart();
   paintPost();
@@ -6281,7 +6587,7 @@ function renderHelper(reload) {
         <div class="card files" id="files"></div>
         <div class="card skills" id="skills" hidden></div></div>
       <div class="card chat"><div class="chat-head"><span id="hv-face" style="display:contents"></span><h2>${t("chat_h", {name: esc(h.name)})}</h2><span class="chat-state" id="hv-state"></span><button class="btn small aloud" type="button" id="hv-aloud" data-act="aloud" aria-label="${esc(t("fm_aloud"))}" hidden></button><button class="btn small newtalk" type="button" id="hv-new" data-act="asknew" title="${esc(t("nt_btn"))}" hidden>${IC.newtalk}<span>${t("nt_btn")}</span></button><div id="hv-read"></div></div>
-        <div class="oldtalks" id="hv-guests" hidden></div><div class="oldtalks" id="hv-old" hidden></div><div class="msgs" id="msgs" aria-live="polite"></div>
+        <div class="rtbar" id="hv-runs" hidden></div><div class="oldtalks" id="hv-guests" hidden></div><div class="oldtalks" id="hv-old" hidden></div><div class="msgs" id="msgs" aria-live="polite"></div>
         <form class="composer" id="composer"><div class="tray" id="tray" hidden></div><input type="file" id="pick" accept="image/*" multiple hidden aria-label="${esc(t("pic_add"))}">
           <button class="btn addpic" type="button" data-act="pick" aria-label="${esc(t("pic_add"))}" title="${esc(t("pic_add"))}">${IC.pic}</button><textarea id="say" rows="1" aria-label="${esc(t("say_ph", {name: h.name}))}" placeholder="${esc(t("say_ph", {name: h.name}))}"></textarea>
           <button class="btn mic" type="button" id="mic" data-act="mic" aria-pressed="false" aria-label="${esc(t("mic_start"))}" title="${esc(t("mic_start"))}"${micCan() ? "" : " hidden"}>${IC.mic}</button>
@@ -6307,7 +6613,64 @@ function renderHelper(reload) {
     $$("#hv-away button").forEach(b => { b.disabled = !!(awayBusy || a.moving); });
     $("#away-err").textContent = awayErr.at === a.name ? awayErr.text : ""; $("#away-say").textContent = awayBusy === a.name ? awayWord : "";
   }
-  if (reload) { renderSkills(); loadTalk(true); loadPages(); if (runsIt(a.name)) { loadFiles(""); loadSkills(); } }
+  paintRuns(a.name);
+  if (reload) { renderSkills(); loadTalk(true); loadPages(); if (runsIt(a.name)) loadFiles(""); loadSkills(); }
+}
+// ---------- routines: jobs of several steps (ticket 20) ----------
+// The box keeps where each stands (bin/den-routine) and gives it with the Mate: a.routines, each with its steps, the one it is at, whose turn that is (kind:
+// ask, yes and person are the person's, "" the Mate's), and whether it stands still at a step of the Mate's own (stands). It is shown above the
+// conversation. The person's yes is a button, and the box books it, not the Mate: it stands under the Mate's question where that question was asked by
+// this very step (rtAsks), else above the conversation, beside the step's title. A button is there only while nothing is under way for that Mate.
+// The routine that ships with a Mate has English titles in its file; the page says those in its language, as long as the Mate has not changed them.
+const RT_SHIPS = {nutrition: ["week"]};
+const rtSaid = (mate, name, title, n) => { const k = `rt_own_${base(mate)}_${name}${n ? "_" + n : ""}`; return (RT_SHIPS[base(mate)] || []).includes(name) && D.en[k] === title ? raw(k) : title; };
+const rtTitle = (mate, g) => rtSaid(mate, g.name, g.title), rtStep = (mate, g, n) => rtSaid(mate, g.name, g.steps[n - 1].title, n);
+const rtGoes = (mate, x) => { const name = (RT_SHIPS[base(mate)] || []).find(k => D.en[`rt_own_${base(mate)}_${k}`] === x.title); return t("rt_goes", {name: esc(name ? raw(`rt_own_${base(mate)}_${name}`) : x.title), n: x.at, of: x.of}); };
+const rtAt = g => t("rt_step", {n: g.at, of: g.steps.length});
+const rtMay = a => !a.moving && a.how !== "ask" && (inRoom(a.name) ? !!fam() && a.name.split("~")[1] === S.me.who : runsIt(a.name) || common(a.name));   // whoever may write to it
+const rtAsks = (a, m) => { const all = (a.routines || []).filter(g => g.kind === "yes" && m && m.at != null && m.at <= g.since + 1 && (m.done == null || g.since <= m.done + 1)); return all.length === 1 ? all[0] : null; };
+let rtBusy = false, rtArm = "", rtErr = "", RT = {n: "", list: null}, rtKey = "";
+function rtBtns(a, g) {
+  if (!rtMay(a) || a.open || a.busy || SENT) return "";
+  const b = (act, word, first) => `<button class="btn small${first ? " primary" : ""}" type="button" data-act="${act}" data-r="${esc(g.name)}" data-at="${g.at}"${rtBusy ? " disabled" : ""}>${t(word)}</button>`;
+  return g.kind === "yes" ? b("rtyes", "rt_yes", true) + b("rtchange", "rt_change") : g.kind === "person" ? b("rtyes", "rt_done", true) : g.stands ? b("rtgo", "rt_go", true) : "";
+}
+function paintRuns(n) {
+  const el = $("#hv-runs"), a = liveOf(n); if (!el || n !== cur) return;
+  const all = a.routines || [], q = !SENT && a.question && !a.question.routine && LIVE.n === n ? LIVE.talk.find(m => m.id === a.question.id) : null, under = rtAsks(a, q), was = el.hidden;
+  setHTML(el, all.map(g => { const btns = g === under ? "" : rtBtns(a, g);
+    return `<div class="rtrun"><div class="rtrun-t"><b>${esc(rtTitle(n, g))}</b><span>${rtAt(g)}: ${esc(rtStep(n, g, g.at))}</span>${g.kind && !a.open ? `<span class="w">${icon("need")}${t("rt_turn")}</span>` : ""}</div>
+      <div class="rtrun-b" aria-hidden="true">${g.steps.map((_, i) => `<i class="${i + 1 < g.at ? "ok" : i + 1 > g.at ? "" : g.kind ? "now" : "on"}"></i>`).join("")}</div>${btns ? `<div class="rtrun-a">${btns}</div>` : ""}</div>`; }).join("") + (rtErr ? `<p class="err" role="alert">${rtErr}</p>` : ""));
+  el.hidden = !all.length;
+  if (was !== el.hidden) { const m = $("#msgs"); if (m) m.scrollTop = m.scrollHeight; }
+  const key = n + JSON.stringify(all.map(g => [g.name, g.at])) + !!a.open;
+  if (key !== rtKey) { const ended = rtKey.startsWith(n) ; rtKey = key; if (ended) loadSkills(); else renderSkills(); }
+}
+async function rtDo(body) {   // what a button here does: the box books it and lays the person's words into the conversation
+  const n = cur; if (rtBusy || !n) return;
+  rtBusy = true; rtErr = ""; paintRuns(n); aloudStop();
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/routine`, body); } catch (e) {}
+  rtBusy = false; rtArm = "";
+  if (!r || r.error && r.error !== "step") rtErr = t(r && r.error === "day" ? "fm_day" : "know_err");   // "step": another device was faster, and the page shows it in a moment
+  await refresh(); if (cur === n) { await loadTalk(true); renderSkills(); }
+}
+const rtOf = e => (liveOf(cur).routines || []).find(g => g.name === e.dataset.r);
+function rtYes(e) { const g = rtOf(e); if (g) rtDo({do: "yes", name: g.name, at: +e.dataset.at, text: g.kind === "person" ? raw("rt_said_done").replace("{step}", rtStep(cur, g, g.at).replace(/[?.!]$/, "")) : raw("rt_said_yes")}); }
+function rtGo(e) { rtDo({do: "go", name: e.dataset.r}); }
+function rtChange() { const i = $("#say"); if (!i) return; i.placeholder = raw("rt_change_ph"); i.focus(); }
+function rtStart(e) { const x = (RT.list || []).find(y => y.name === e.dataset.r); if (!x) return; rtDo({do: "start", name: x.name, text: raw("rt_said_start").replace("{name}", rtTitle(cur, x))}); const c = $("#v-helfer .chat"); if (c) c.scrollIntoView({block: "nearest"}); }
+function rtEnd(e) { rtArm = e.dataset.r; renderSkills(); $('#skills [data-act="rtcancel"]')?.focus({preventScroll: true}); }
+function rtCancel() { rtArm = ""; renderSkills(); }
+// The Mate's routines in the card of what it can do: one that goes with its steps, the others with a button to begin.
+function rtHTML(n) {
+  const a = liveOf(n), going = a.routines || [], may = rtMay(a), list = RT.n === n && RT.list || [];
+  const steps = g => `<ol class="rtsteps">${g.steps.map((s, i) => `<li class="${i + 1 < g.at ? "ok" : i + 1 === g.at ? "now" : ""}"><i>${i + 1 < g.at ? "✓" : i + 1}</i><span>${esc(rtStep(n, g, i + 1))}</span>${s.kind ? `<small>${t("rt_you")}</small>` : ""}</li>`).join("")}</ol>`;
+  const btn = (act, name, word, cls) => `<button class="btn small${cls || ""}" type="button" data-act="${act}" data-r="${esc(name)}"${rtBusy ? " disabled" : ""}>${t(word)}</button>`;
+  const rows = going.map(g => `<li><div class="rth"><span>${esc(rtTitle(n, g))}</span><span class="skmark m-run">${t("rt_runs", {n: g.at, of: g.steps.length})}</span></div>${steps(g)}${!may ? "" : rtArm === g.name ?
+      `<div class="rtfoot"><span class="ksure">${t("rt_end_sure", {name: esc(rtTitle(n, g))})}</span><span class="rtrun-a">${btn("rtstop", g.name, "rt_end", " primary")}${btn("rtcancel", g.name, "know_cancel")}</span></div>` : `<div class="rtfoot">${btn("rtend", g.name, "rt_end")}</div>`}</li>`)
+    .concat(list.filter(x => !going.some(g => g.name === x.name)).map(x => { const y = x.steps.filter(s => s.kind).length;
+      return `<li><div class="rth"><span>${esc(rtTitle(n, x))}</span>${x.ready ? "" : `<span class="skmark">${t("rt_unready")}</span>`}</div><div class="rtfoot"><span>${t(y ? "rt_sum" : "rt_sum_0", {n: x.steps.length, y})}</span>${x.ready && may ? btn("rtstart", x.name, "rt_start") : ""}</div></li>`; }));
+  return `<h3>${t("rt_h")}</h3>${rows.length ? `<ul class="rtlist">${rows.join("")}</ul>` : ""}<p class="rttip">${t("rt_tip")}</p>`;
 }
 // ---------- what a Mate can do and knows, and what all Mates share (ticket 25) ----------
 // In a Mate's own view, one quiet card (#skills): its skills and its fields of knowledge, as the box reads them
@@ -6337,19 +6700,22 @@ function skRow(x, field) {
 }
 async function loadSkills() {
   const n = cur, ask = ++skAsk; if (!n) return;
-  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/skills`); } catch (e) {}
+  const all = runsIt(n) && !inRoom(n); if (!all && !rtMay(liveOf(n))) return renderSkills();
+  let r = null; try { r = await api(`/api/agents/${pathOf(n)}/${all ? "skills" : "routines"}`); } catch (e) {}
   if (n !== cur || ask !== skAsk) return;  // a newer question was asked meanwhile
+  if (r && Array.isArray(r.routines)) RT = {n, list: r.routines};
   if (r && Array.isArray(r.skills) && Array.isArray(r.fields)) { SK = r; skFor = n; }
   else if (skFor !== n) SK = null;  // the box did not say: what stands for this Mate stays, another Mate's goes
   renderSkills();
 }
 function renderSkills() {
   const el = $("#skills"); if (!el) return;
+  if ((!runsIt(cur) || inRoom(cur)) && RT.n === cur && RT.list && (RT.list.length || (liveOf(cur).routines || []).length)) { el.hidden = false; return void setHTML(el, rtHTML(cur).replace(/h3>/g, "h2>")); }   // a Mate of the family's own: everybody may begin its routines
   if (!SK || skFor !== cur) { el.hidden = true; return; }
   const all = SK.skills.filter(skListed), fields = SK.fields.filter(x => skListed(x) && x.from !== "box"), box = all.filter(x => x.from === "box"), more = all.filter(x => x.from !== "box");
   const list = (rows, field) => `<ul class="sklist">${rows.map(x => skRow(x, field)).join("")}</ul>`;
   el.hidden = false;
-  setHTML(el, `<h2>${t("sk_h", {name: esc(disp(cur))})}</h2>
+  setHTML(el, `<h2>${t("sk_h", {name: esc(disp(cur))})}</h2>${rtHTML(cur)}
     <h3>${t("sk_skills")}</h3>${more.length ? list(more, false) : `<p class="none">${t("sk_none_own")}</p>`}
     ${box.length ? `<details class="skbox" id="skbox"${skOpen ? " open" : ""}><summary>${box.length === 1 ? t("sk_sum_1") : t("sk_sum_n", {n: box.length})}</summary>${list(box, false)}</details>` : ""}
     <h3>${t("sk_fields")}</h3>${fields.length ? list(fields, true) : `<p class="none">${t("sk_none_field")}</p>`}
@@ -6412,7 +6778,7 @@ async function setWebsearch() {
 //   2. The marks this code knows are turned into elements that this code writes itself, with fixed names: p, h3 to
 //      h5, strong, em, code, pre, ul, ol, li, hr, a table and its parts in a div, a. Of an answer's own words only
 //      two reach an attribute: a list's number (one to three digits) and a link's address.
-// A link is made only for an address that begins with http://, https:// or /m/ (a page of a Mate in this box). Its
+// A link is made only for an address that begins with http://, https://, /m/ (a page of a Mate in this box) or /s/ (a small program). Its
 // words are always that address itself: a link never says one thing and leads to another. Words the Mate gave it
 // stand before it, as text. It opens in a new tab and tells the page it opens nothing about this one. A picture
 // is never fetched: it is shown as its address.
@@ -6425,12 +6791,12 @@ async function setWebsearch() {
 const MD_COLS = 100, MD_CELLS = 4000, MD_ADDR = 1000, MD_KEPT = 4000000;
 const MD = new Map();   // what an answer became, by its text: the chat is put together anew every second while a Mate works
 let mdKept = 0;         // the characters MD holds; above MD_KEPT it is emptied
-const MD_WS = /\s/, MD_WORD = /[\p{L}\p{N}]/u, MD_URL = new RegExp("(?:https?://|/m/)[^\\s<]{1," + MD_ADDR + "}", "y");
+const MD_WS = /\s/, MD_WORD = /[\p{L}\p{N}]/u, MD_URL = new RegExp("(?:https?://|/[ms]/)[^\\s<]{1," + MD_ADDR + "}", "y");
 const MD_END = /(?:[ \t]+&quot;(?:(?!&quot;)[^\n]){0,200}&quot;)?[ \t]*\)/y;   // after a link's address: a "title", which is left out, and the bracket
 // Is this an address the page links to? (As it stands in the escaped text.) An address with a name and "@" before
-// its host is none, nor a path that climbs out of /m/, nor one longer than MD_ADDR characters.
+// its host is none, nor a path that climbs out of /m/ or /s/, nor one longer than MD_ADDR characters.
 const mdAddr = u => u.length >= 5 && u.length <= MD_ADDR && (/^https?:\/\/[^\/?#@\\]+(?:[\/?#]|$)/i.test(u) ||
-  (u.startsWith("/m/") && !u.includes("\\") && !u.split(/[?#]/)[0].split("/").some(p => /^(?:\.|%2e){1,2}$/i.test(p))));
+  (/^\/[ms]\//.test(u) && !u.includes("\\") && !u.split(/[?#]/)[0].split("/").some(p => /^(?:\.|%2e){1,2}$/i.test(p))));
 const mdA = u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`;
 // A bare address ends before a "<" or a double quote, and before the marks that close a sentence or a bracket.
 function mdCut(u) {
@@ -6480,7 +6846,7 @@ function mdInline(s) {
   const T = [], open = [], ticks = {}, at = {};
   let from = 0;
   const text = to => { if (to > from) T.push(s.slice(from, to)); };
-  const addr = i => s.startsWith("http://", i) || s.startsWith("https://", i) || s.startsWith("/m/", i);
+  const addr = i => s.startsWith("http://", i) || s.startsWith("https://", i) || s.startsWith("/m/", i) || s.startsWith("/s/", i);
   if (s.includes("`")) for (const m of s.matchAll(/`+/g)) (ticks[m[0].length] = ticks[m[0].length] || []).push(m.index);
   for (let i = 0; i < s.length;) {
     const c = s[i], next = s[i + 1];
@@ -6701,7 +7067,7 @@ function msgsHTML(n, talk, sent, old) {
   const loud = !old && aloudOn(), answer = m => { const body = String(m.a || "").trim(), q = String(m.ask || "").trim(), mark = q && m.id === asked, text = plainPics(mark ? body : [body, q].filter(Boolean).join("\n\n"), m.shows);
     const back = m.from && !m.re && m.from !== "box";   // this answer went to the Mate that asked
     return `<div class="msg them${back ? " aside" : ""}"><span class="who">${back ? `${IC.vine}${name} → ${esc(whose(m.from))} (${t("answer")})` : name}${!back && loud ? `<button type="button" class="again" data-act="again" data-id="${esc(m.id)}">${IC.loud}</button>` : ""}</span>${text || !mark ? byMate("txt", text) : ""}${picsHTML(n, m.shows, old)}` +
-      (mark ? `<div class="ask" id="ask-open" tabindex="-1"><span class="ask-l">${icon("need")}${askWord(n)}</span>${byMate("ask-q", q)}</div>` : "") + `</div>`; };
+      (mark ? `<div class="ask" id="ask-open" tabindex="-1"><span class="ask-l">${icon("need")}${askWord(n)}</span>${byMate("ask-q", q)}${(g => g && rtBtns(a, g) ? `<div class="rtrun-a">${rtBtns(a, g)}</div>` : "")(rtAsks(a, m))}</div>` : "") + `</div>`; };
   const said = m => { const q = String(m.q || "").trim(); return famSaid(m) ? `<div class="txt">${famSaid(m)}</div>` : m.from ? byMate("txt", q) : (q || !m.pics ? `<div class="txt">${esc(q)}</div>` : "") + picsHTML(n, m.pics, old); };
   // where each of its own notes stands: before everything (-1), between message i and its answer (i), after that answer (i + .5)
   const spot = x => { let i = -1; talk.forEach((m, k) => { if (m.at != null && m.at <= x.at) i = k; }); const m = talk[i]; return m && m.a != null && m.done != null && m.done <= x.at ? i + .5 : i; };
@@ -6768,7 +7134,7 @@ function paintTalk(n, bottom) {
     }
     if (filled && (bottom || near)) el.scrollTop = el.scrollHeight;
   }
-  paintBusy(); paintNew(n); paintOld(n); paintGuests(n); aloudPaint(); if (PICS.list.length) paintPics();   // its model may be another one now
+  paintBusy(); paintNew(n); paintOld(n); paintGuests(n); paintRuns(n); aloudPaint(); if (PICS.list.length) paintPics();   // its model may be another one now
   if (bottom || (changed && near)) toNewest(el, bottom);
   return changed;
 }
@@ -6784,7 +7150,7 @@ async function loadTalk(bottom) {
   const a = S.agents.find(x => x.name === n), q = x => (x && x.question ? x.question.id : "");
   if (bottom && $("#ask-open")) markAsk();
   // the helper's state or its question changed: the rest of the page follows at once (asked at most every two seconds)
-  if (r.mate && a && (r.mate.state !== a.state || q(r.mate) !== q(a)) && Date.now() - liveSync > 2000) { liveSync = Date.now(); refresh(); }
+  if (r.mate && a && (r.mate.state !== a.state || q(r.mate) !== q(a) || JSON.stringify(r.mate.routines || []) !== JSON.stringify(a.routines || [])) && Date.now() - liveSync > 2000) { liveSync = Date.now(); refresh(); }
 }
 // A copy of an answer gives the text as the Mate wrote it, with its marks (ticket 16): when what the person has marked
 // in the chat holds a Mate's whole text (an answer, a question, several of them), the copy gets that text in place of
@@ -6828,7 +7194,8 @@ document.addEventListener("copy", ev => {
 // The question in the chat, shown and marked for a moment: where a tap on the card or on the start page leads.
 function markAsk() { const q = $("#ask-open"); if (!q) return; q.classList.add("flash"); setTimeout(() => q.classList.remove("flash"), 1400); }
 function toAsk() {
-  const el = $("#msgs"), c = $("#v-helfer .chat"); if (!el || !$("#ask-open")) return;
+  const el = $("#msgs"), c = $("#v-helfer .chat"); if (!el) return;
+  if (!$("#ask-open")) return c.scrollIntoView({block: "nearest"});   // a step that waits, and no question in the conversation: it stands above it
   const r = c.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) c.scrollIntoView({block: "start"});
   toNewest(el, true); markAsk(); $("#ask-open").focus({preventScroll: true});
 }
@@ -6890,18 +7257,99 @@ async function loadFiles(path) {
     (top ? "" : `<div class="row"><button class="btn small" type="button" data-file="${esc(up)}">${IC.back}${t("back")}</button></div>`) +
     `<p class="path">${t("files_where", {name: esc(n.split("/").concat(here.split("/")).join(" › "))})}</p>`;
 }
-// What a helper made to open: its pages and PDFs, the newest work first. The card shows only when there is one.
+// What a helper made to open: its small programs, then its pages and PDFs, the newest work first. The card shows only when there is something.
+let PAGES = {n: "", r: null}, PROG = {at: "", out: null, bad: "", busy: ""}, progSoon = null;
 async function loadPages() {
   const n = cur; if (!n) return;
   let r; try { r = await api(`/api/agents/${pathOf(n)}/pages`); } catch (e) { return; }
-  const el = $("#pages"); if (n !== cur || !el) return;
-  const list = (r && r.pages) || [];
-  el.hidden = !list.length; if (!list.length) return;
+  if (n !== cur || !r) return;
+  PAGES = {n, r}; paintPages(); progLook(r.programs || []); progOut();
+}
+const playNote = x => x.as === "game" && x.left != null ? `<small>${t(x.left ? "pl_badge" : "pl_badge_0", {n: Math.ceil(x.left / 60)})}</small>` : "";
+const pageRow = (x, more) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${IC.file}<span>${esc(x.title)}</span>${x.folder ? `<small>${esc(x.folder.split("/")[0].slice(0, 10))}</small>` : ""}${playNote(x)}</a>${more || ""}</li>`;
+function paintPages() {
+  const el = $("#pages"), n = cur; if (!el || PAGES.n !== n || !PAGES.r) return;
+  const list = PAGES.r.pages || [], progs = PAGES.r.programs || [];
+  el.hidden = !list.length && !progs.length; if (el.hidden) return;
   const sets = fam() && S.me.admin && S.persons.some(p => p.kind === "child" && p.place === placeOf(n));   // the admin, at a child's Mate: what each page counts as
-  const note = x => x.as === "game" && x.left != null ? `<small>${t(x.left ? "pl_badge" : "pl_badge_0", {n: Math.ceil(x.left / 60)})}</small>` : "";
   const counts = x => sets && x.as ? `<div class="pages-as"><label for="as-${esc(x.file)}">${t("pl_as")}</label><select id="as-${esc(x.file)}" data-kindof="${esc(x.file)}">${["game", "learn", "other"].map(k => `<option value="${k}"${x.as === k ? " selected" : ""}>${t("pl_k_" + k)}</option>`).join("")}</select></div>` : "";
-  setHTML(el, `<h2>${t("pages_h")}</h2>${sets ? `<p class="what">${t("pl_as_p")}</p>` : ""}<ul>` + list.slice(0, sets ? 30 : 6).map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${IC.file}<span>${esc(x.title)}</span>${x.folder ? `<small>${esc(x.folder.split("/")[0].slice(0, 10))}</small>` : ""}${note(x)}</a>${counts(x)}</li>`).join("") + "</ul>" +
-    (list.length > (sets ? 30 : 6) ? `<div class="row"><a class="btn small" href="${esc(mateURL(n, ""))}" target="_blank" rel="noopener">${t("pages_all")}</a></div>` : ""));
+  progHTML(el, (progs.length ? `<h2>${t("sv_h")}</h2>${sets && !list.length ? `<p class="what">${t("pl_as_p")}</p>` : ""}<ul>${progs.map(x => progRow(n, x, counts(x))).join("")}</ul>` : "") +
+    (!list.length ? "" : `<h2>${t("pages_h")}</h2>${sets ? `<p class="what">${t("pl_as_p")}</p>` : ""}<ul>` + list.slice(0, sets ? 30 : 6).map(x => pageRow(x, counts(x))).join("") + "</ul>" +
+    (list.length > (sets ? 30 : 6) ? `<div class="row"><a class="btn small" href="${esc(mateURL(n, ""))}" target="_blank" rel="noopener">${t("pages_all")}</a></div>` : "")) + opensLine(n));
+}
+function opensLine(n) {   // in a family: who opens what this Mate made, for whoever sets it. It begins with the Mate's person alone, and a list for everybody is no use then
+  if (!fam() || !runsIt(n) || inRoom(n) || common(n)) return "";
+  const a = S.agents.find(x => x.name === n), who = personAt(placeOf(n)); if (!a) return "";
+  return `<p class="what opens">${t("sv_open")} <b>${esc(a.pages === "family" ? t("fm_pages_fam") : who.place === S.me.place ? t("fm_pages_me") : t("fm_pages_of", {name: who.name}))}</b>. <a href="?view=tuer&amp;h=${esc(encodeURIComponent(n))}" data-go="tuer" data-h="${esc(n)}">${t("lang_change")}</a></p>`;
+}
+// A small program that a Mate made (ticket 18). While it runs its name opens it; below stand how it is, and for whoever may set the Mate
+// a button that stops it or starts it, and its last lines. A child has the button to start only, when it does not run.
+const progState = s => s === "runs" ? ["work", t("sv_runs")] : s === "starts" ? ["wait", t("sv_starts")] : s === "waits" ? ["wait", t("sv_waits")] : s === "failed" ? ["problem", t("sv_failed")] : ["pause", t("sv_stopped")];
+function progRow(n, x, more) {
+  const key = n + x.file, mine = runsIt(n) && !inRoom(n), goes = !["failed", "stopped"].includes(x.state), [ic, word] = PROG.busy !== key ? progState(x.state) : PROG.stops ? ["wait", t("halting")] : progState("starts"), of_ = `data-n="${esc(n)}" data-name="${esc(x.name)}"`;
+  const words = `${IC.app}<span>${esc(x.title)}${x.what && x.what !== x.title ? `<small class="pr-what">${esc(x.what)}</small>` : ""}</span>`, open = mine && !kid() && PROG.at === key;
+  const btn = (what, inner, more_) => `<button class="btn small" type="button" data-prog="${what}" ${of_}${more_ || ""}>${inner}</button>`;
+  return `<li class="prog">${x.state === "runs" ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${words}${playNote(x)}</a>` : `<div class="pr-off">${words}</div>`}
+    <div class="pr-foot"><span class="state s-${ic}">${IC[ic]}<span>${word}</span></span>${!mine || kid() && goes ? "" : `<div class="pr-btns">${goes ? btn("stop", IC.haltbtn + t("btn_halt")) : btn("start", IC.play + t("btn_start"))}${kid() ? "" : btn("out", t("sv_out"), ` aria-expanded="${open}"`)}</div>`}</div>${
+    PROG.bad === key ? `<p class="err" role="alert">${t("halt_bad")}</p>` : ""}${open ? `<pre class="ftext" tabindex="0">${PROG.out == null ? "..." : esc(PROG.out) || t("sv_out_0")}</pre>` : ""}${more || ""}</li>`;
+}
+function progHTML(el, html) {   // drawn anew, the button that was pressed keeps the keys; of start and stop one takes the other's place
+  const a = document.activeElement, d = a && el.contains(a) && a.dataset.prog ? Object.assign({}, a.dataset) : null;
+  if (!setHTML(el, html) || !d) return;
+  const its = [...el.querySelectorAll("[data-prog]")].filter(x => x.dataset.n === d.n && x.dataset.name === d.name), to = its.find(x => x.dataset.prog === d.prog) || its[0]; if (to) to.focus({preventScroll: true});
+}
+const progPaint = () => { if (view === "gemacht") renderMade(); else paintPages(); }, progLoad = () => view === "gemacht" ? loadMade() : view === "helfer" ? loadPages() : null;
+function progLook(list) {   // one that is on its way is looked at again soon
+  clearTimeout(progSoon); if (!document.hidden && list.some(x => x.state === "starts")) progSoon = setTimeout(progLoad, 1200);
+}
+async function progOut() {   // the last lines of the one whose lines are shown
+  const key = PROG.at, i = key.lastIndexOf("/"); if (!key || view === "helfer" && key.slice(0, i) !== cur) return;
+  let r = null; try { r = await api(`/api/agents/${pathOf(key.slice(0, i))}/program?name=${encodeURIComponent(key.slice(i + 1))}`); } catch (e) {}
+  if (key !== PROG.at || !r || typeof r.out !== "string") return;
+  const had = [...(MADE || []).filter(x => x.mate === key.slice(0, i)), PAGES.n === key.slice(0, i) ? PAGES.r : null].flatMap(x => x && x.programs || []).filter(x => x.name === r.name);   // how it is now came along
+  if (PROG.out !== r.out || had.some(x => x.state !== r.state)) { PROG.out = r.out; had.forEach(x => { x.state = r.state; }); progPaint(); }
+}
+async function progDo(e) {
+  const {prog, n, name} = e.dataset, key = n + "/" + name;
+  if (prog === "out") { PROG.at = PROG.at === key ? "" : key; PROG.out = null; progPaint(); return progOut(); }
+  if (PROG.busy) return;
+  PROG.busy = key; PROG.stops = prog === "stop"; PROG.bad = ""; progPaint(); let r = null;
+  try { r = await api(`/api/agents/${pathOf(n)}/program`, {name, do: prog}); } catch (x) {}
+  PROG.busy = ""; if (!r || !r.ok) PROG.bad = key;
+  progPaint(); progLoad();
+}
+document.addEventListener("click", ev => { const e = ev.target.closest("[data-prog]"); if (e) progDo(e); });
+
+// All there is to open for whoever looks, by Mate: a view of its own, a card on the start page and a line on a Mate's card there. The box
+// looks through the Mates' folders for it. So it is asked when the start page or the view is opened, and on the start page again when a Mate has ended a run.
+let MADE = null, madeAsk = 0, madeAt = 0, madeWas = "";
+async function loadMade() {
+  const ask = ++madeAsk; let r = null; madeAt = Date.now(); try { r = await api("/api/made"); } catch (e) {}
+  if (ask !== madeAsk || !r || !Array.isArray(r.made)) return;
+  MADE = r.made; if (!S) return;
+  if (view === "gemacht") { renderMade(); progLook(MADE.flatMap(x => x.programs)); progOut(); } else renderStart();
+}
+function lookMade() {
+  if (kid()) return;   // a child's start page has no cards
+  const is = S.agents.map(a => a.name + " " + ((a.last || {}).at || 0)).join("|"); if (is === madeWas && Date.now() - madeAt < 300000) return;   // when each Mate's last run ended
+  madeWas = is; loadMade();
+}
+const madeOf = n => { const x = (MADE || []).find(y => y.mate === n); return x ? x.programs.length + x.pages.length : 0; };
+const madeCount = n => n === 1 ? t("made_1") : t("made_n", {n});
+const madeLine = n => madeOf(n) ? `<span class="hmade">${IC.app}<span>${madeCount(madeOf(n))}</span></span>` : "";
+const rtLine = a => (a.routines || []).slice(0, 2).map(g => `<span class="hmade">${IC.steps}<span>${esc(rtTitle(a.name, g))}: ${rtAt(g)}</span></span>`).join("");
+function madeCard() {
+  const n = (MADE || []).reduce((k, x) => k + madeOf(x.mate), 0);
+  return `<li style="display:contents"><a class="newcard kcard" href="?view=gemacht" data-go="gemacht"><span class="plus">${IC.app}</span><span><b>${t("made_h")}</b><span>${!MADE ? t("made_lead") : n ? madeCount(n) : t("made_card_0")}</span></span></a></li>`;
+}
+function renderMade() {
+  if (view !== "gemacht") return;
+  setHTML($("#made-back"), IC.back + t("back_start"));
+  const el = $("#made"); if (!MADE || !S) return;
+  if (!MADE.length) return void setHTML(el, `<div class="card panel vempty"><h2>${t("made_card_0")}</h2><p>${t("made_p")}</p><p class="ex">${t("sh_b_ex")}</p></div>`);
+  const at = n => { const i = S.agents.findIndex(a => a.name === n); return i < 0 ? 999 : i; }, most = 12;
+  progHTML(el, `<div class="madegrid">${MADE.slice().sort((x, y) => at(x.mate) - at(y.mate)).map(x => `<section class="card files"><h2>${faceOf(x.mate)}${at(x.mate) < 999 ? `<a ${goAttrs(x.mate)}>${esc(whose(x.mate))}</a>` : `<span>${esc(whose(x.mate))}</span>`}</h2>
+    <ul>${x.programs.map(y => progRow(x.mate, y)).join("")}${x.pages.slice(0, most).map(y => pageRow(y)).join("")}</ul>${x.pages.length > most ? `<div class="row"><a class="btn small" href="${esc(mateURL(x.mate, ""))}" target="_blank" rel="noopener">${t("pages_all")}</a></div>` : ""}</section>`).join("")}</div>`);
 }
 async function setKind(e) { const n = cur; try { await api(`/api/agents/${pathOf(n)}/kind`, {file: e.dataset.kindof, kind: e.value}); } catch (x) {} if (n === cur) loadPages(); }
 // Kept as the one way in: open a helper on its chat or its files.
@@ -6978,7 +7426,7 @@ async function say(n) {
   if (picWork) await picJob;   // a picture that was just chosen goes along
   const i = $("#say"), text = (i ? i.value : "").trim(), pics = PICS.n === n ? PICS.list : []; if (!text && !pics.length || !n || cur !== n) return;
   if (!MIC && $("#saynote")?.classList.contains("bad")) micNote("");   // what went wrong before is over
-  aloudStop(); i.value = ""; micTyped(); fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
+  aloudStop(); i.value = ""; i.placeholder = raw("say_ph").replace("{name}", disp(n)); micTyped(); fitSay(); if (PICS.n === n) { PICS = {n, list: [], err: ""}; paintPics(); }
   const sent = SENT = {n, text, pics: pics.length ? pics : undefined, id: ""}, takes = x => x && !["pause", "limit", "wait"].includes(stateOf(x)) && !asksFirst(n) && !(S.update && S.update.running);
   [S.agents.find(x => x.name === n), LIVE.n === n ? LIVE.mate : null].forEach(x => { if (!x) return; x.question = null; if (takes(x)) { x.state = "work"; x.hold = null; } });
   paintTalk(n, true); renderHelper(false); renderStart();
@@ -7439,6 +7887,7 @@ function renderHelp() {
   const learn = `<div class="card panel wide" id="help-skills"><h2>${t("hs_h")}</h2><p>${t("hs_intro")}</p><div class="hsgrid">` +
     part(t("hs_a_h"), P(t("hs_a_1")), EX(t("hs_a_ex")), P(t("hs_a_2"))) +
     part(t("hs_b_h"), P(t("hs_b_1")), EX(t("hs_b_ex")), P(t("hs_b_2")), EX(t("hs_b_ex2")), P(t("hs_b_file")), P(t("hs_b_trust"))) +
+    part(t("hs_g_h"), P(t("hs_g_1")), EX(t("hs_g_ex")), P(t("hs_g_2")), EX(t("hs_g_ex2")), P(t("hs_g_3"))) +
     part(t("hs_c_h"), P(t("hs_c_1")), EX(t("hs_c_ex")), P(t("hs_c_2"))) +
     part(t("hs_d_h"), P(t("hs_d_1")), EX(t("hs_d_ex")), EX(t("hs_d_ex2")), P(t("hs_d_2", {where: fam() ? t("fm_know_h") : t("know_h")})), `<p class="path">${t("files_where", {name: esc(sharedPath())})}</p>`) +
     part(t("hs_e_h"), P(t("hs_e_1")), EX(t("hs_e_ex")), P(t("hs_e_2")), P(t("hs_e_3")), P(t("hs_e_4"))) +
@@ -7451,7 +7900,15 @@ function renderHelp() {
     part(t("ht_d_h"), P(t("ht_d_1"))) +
     part(t("ht_e_h", {n}), P(t("ht_e_1", {n}))) +
     part(t("ht_f_h"), P(t("ht_f_1", {where: t("gv_h")})), `<p><a class="btn small" href="?view=flurfunk" data-go="flurfunk">${IC.vine}${t("gv_h")}</a></p>`) + "</div></div>";
-  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 35, 33, 3, 4, 32, 11]) + qa([10, 5, 6, 37, 7, 8, 34, 36]) + learn + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
+  // Small programs (ticket 18): what they are good for, how to get one, the phone, a restart, stopping one, the internet.
+  const made = `<div class="card panel wide" id="help-made"><h2>${t("sv_h")}</h2><p>${t("sh_intro")}</p>${notApart() ? `<p class="say">${t("sh_none")}</p>` : ""}<div class="hsgrid">` +
+    part(t("sh_a_h"), P(t("sh_a_1")), P(t("sh_a_2"))) +
+    part(t("sh_b_h"), P(t("sh_b_1")), EX(t("sh_b_ex")), EX(t("sh_b_ex2")), P(t("sh_b_2"))) +
+    part(t("sh_c_h"), P(t("sh_c_1", {where: t("made_h")})), boss() ? P(t("sh_c_2", {where: t("nav_network")})) : "", `<p><a class="btn small" href="?view=gemacht" data-go="gemacht">${IC.app}${t("made_h")}</a></p>`) +
+    part(t("sh_d_h"), P(t("sh_d_1"))) +
+    part(t("sh_e_h"), P(t("sh_e_1", {what: t("sv_h"), stop: t("btn_halt")}))) +
+    part(t("sh_f_h"), P(t("sh_f_1")), fam() && boss() ? P(t("sh_f_fam", {where: t("fm_nav")})) : "") + "</div></div>";
+  $("#help").innerHTML = qa([1, 2, 30, 31, 9, 35, 33, 3, 4, 32, 11]) + qa([10, 5, 6, 37, 7, 8, 34, 36]) + learn + made + talking + `<div class="card panel wide"><h2>${t("legend_h")}</h2><ul class="legend">` +
     Object.keys(says).map(s => `<li><span class="state s-${s}">${icon(s)}${word[s]}</span><span class="d">${says[s]}</span></li>`).join("") + "</ul></div>" +
     `<div class="card panel wide" id="rep"><h2>${t("rep_h")}</h2><p>${t("rep_p")}</p>
       <div class="row"><button class="btn primary" type="button" data-act="report">${t("rep_btn")}</button><span id="rep-st" class="muted" role="status"></span></div>
@@ -7593,7 +8050,8 @@ function renderAll() {
   // what all Mates share is read again when the box says the folder changed, never while a row is open
   // what the Mates write to each other is read again when the box says that something came
   if (view === "flurfunk") { if (!VINE || VINE.stamp !== vineStamp()) loadVine(); else renderVine(); }
-  if (view === "start") lookFew();
+  if (view === "start") { lookFew(); lookMade(); }
+  if (view === "gemacht") { if (Date.now() - madeAt > 7000) loadMade(); else renderMade(); }
   if (view === "wissen") { if (!SHARED || (!sharedArm && (S.skills || {}).stamp !== SHARED.stamp)) loadShared(); else renderShared(false); }
 }
 async function refresh() {
@@ -7627,6 +8085,7 @@ const ACTS = {
   asknew: askNew, newgo: newTalk, readold: readOld, aloud: aloudTurn, again: aloudAgain, aloudset: aloudSet,
   retire: retireMate, bringback: bringBack, askdelete: askDelete, delgo: deleteMate, delcancel: closeDialog,
   knowedit: e => knowOpen(e, false), knowarm: e => knowOpen(e, true), knowsave: knowSave, knowgo: knowGo, knowcancel: knowClose,
+  rtyes: rtYes, rtchange: rtChange, rtgo: rtGo, rtstart: rtStart, rtend: rtEnd, rtcancel: rtCancel, rtstop: e => rtDo({do: "stop", name: e.dataset.r}),
   tolearn: toLearn, totalk: () => helpPart("#help-talk"), clip: turnClip, sharedarm: sharedOpen, sharedgo: sharedGo, sharedcancel: sharedClose, websearch: setWebsearch,
   tson: () => startLogin("tailscale", {hostname: $("#tsname").value}), tshttps: tsHttps, tsoff: tsOff
 };
@@ -7768,9 +8227,9 @@ function famTurn() {
   if (S && (view === "start" || view === "helfer" || !mayView(view))) go(mayView(view) ? view : "start", null, false);
 }
 function forgetAll() {
-  S = FAM = KNOWN = SHARED = VINE = FEW = SK = SENT = null; PICS = {n: "", list: [], err: ""}; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: [], earlier: []}; oldOpen = false; POST.clear(); stateShown = stateAsked + 1; ALOUD.known = {}; ALOUD.now = ALOUD.later = null;
+  S = FAM = KNOWN = SHARED = VINE = FEW = MADE = SK = SENT = null; PAGES = {n: "", r: null}; PROG = {at: "", out: null, bad: "", busy: ""}; madeWas = ""; PICS = {n: "", list: [], err: ""}; cur = null; skFor = knowEdit = knowArm = sharedArm = frameKey = ""; LIVE = {n: "", mate: null, talk: [], sent: [], earlier: []}; oldOpen = false; POST.clear(); stateShown = stateAsked + 1; ALOUD.known = {}; ALOUD.now = ALOUD.later = null;
   Object.assign(FV, {who: "", add: false, draft: null, all: false}); Object.assign(FK, {who: "", open: "", mode: "", err: "", level: "mine"});
-  ["#chips", "#scene-wide", "#scene-stack", "#hlist", "#retired", "#steps", "#v-helfer", "#v-familie", "#v-tuer", "#know", "#know3", "#shared", "#vine", "#keys", "#harnesses", "#versions", "#ts", "#fam-wish", "#fam-me", "#costline", "#langname", "#rep-text"].forEach(q => { const e = $(q); if (e) { e.innerHTML = ""; e._h = null; e.value = ""; } });
+  ["#chips", "#scene-wide", "#scene-stack", "#hlist", "#retired", "#steps", "#v-helfer", "#v-familie", "#v-tuer", "#know", "#know3", "#shared", "#vine", "#made", "#keys", "#harnesses", "#versions", "#ts", "#fam-wish", "#fam-me", "#costline", "#langname", "#rep-text"].forEach(q => { const e = $(q); if (e) { e.innerHTML = ""; e._h = null; e.value = ""; } });
   famTurn();
 }
 function mayView(v) { return !S || (fam() ? (v === "familie" || v === "netzwerk" ? S.me.admin : v !== "einrichten") : v !== "familie" && v !== "tuer"); }
@@ -7819,7 +8278,7 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && meOpen) 
 // of somebody who has a time for playing is opened here, in a frame: /?play=<its address>. This page counts while it can be seen,
 // tells the box every ten seconds, and closes the game when its time or the day's is over. What a child learns with opens the same
 // way, without an end: only its time is counted, for the admin. The game lies in a sandbox and reaches nothing of it. What the game keeps for itself (STAND_IN in den.py) is held for it here, until the page is closed.
-const PLAYS = (() => { const x = new URLSearchParams(location.search).get("play") || ""; return /^\/m\/[^\/\\]/.test(x) ? x : ""; })();
+const PLAYS = (() => { const x = new URLSearchParams(location.search).get("play") || ""; return /^\/[ms]\/[^\/\\]/.test(x) ? x : ""; })();
 const PLAY_SAYS = 10, PLAY_LOW = 30;   // seconds: how often the box is told, and from when on the time is shown in red
 let PLAY = null;
 const playClock = n => { n = Math.max(0, Math.ceil(n)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); };
@@ -7831,10 +8290,11 @@ async function playStart() {
   let r = null; try { r = await api("/api/play?page=" + encodeURIComponent(PLAYS)); } catch (e) {}
   if (!r) { if (PLAY === mine) PLAY = null; return; }   // the box did not answer: asked again with the next look at the state
   if (!r.error && r.left == null && !r.src) return leaveTo(PLAYS);   // nothing of it is counted: opened as a page
+  if (r.error === "stopped") setTimeout(() => { if (PLAY === mine) { PLAY = null; playStart(); } }, 3000);   // a small program that does not run now: it may be on its way
   mine.r = r; document.documentElement.classList.add("atplay"); document.title = (r.title || t("pl_view")) + " · " + t("w_product");
   const el = $("#play"); el.hidden = false; el.setAttribute("aria-label", t(r.kind === "learn" ? "pl_k_learn" : "pl_view"));
   el.innerHTML = `<div class="pl-bar"><a class="btn small" id="pl-back" href="${r.mate ? `/?view=helfer&h=${encodeURIComponent(r.mate)}` : "/"}">${IC.back}${t("pl_back")}</a><h1>${esc(r.title || "")}</h1><span class="pl-time" id="pl-time" role="timer"></span></div><div class="pl-stage" id="pl-stage"></div>`;
-  if (r.error) { mine.over = true; mine.asked = Infinity; $("#pl-stage").innerHTML = `<div class="pl-end"><h2>${t("pl_gone")}</h2></div>`; return; }
+  if (r.error) { mine.over = true; mine.asked = Infinity; $("#pl-stage").innerHTML = `<div class="pl-end"><h2 role="status">${t(r.error === "stopped" ? "pl_stopped" : "pl_gone")}</h2></div>`; return; }
   if (r.src) playGo(); else playOver(r);
 }
 function playGo() {
@@ -7876,6 +8336,16 @@ async function playAgain(now) {   // the admin can give more minutes, and the Ma
   if (!r || r.error || !p.over) return; if (r.left == null && !r.src) return leaveTo(PLAYS);
   if (r.src) { p.r = r; if (now) return playGo(); const e = $("#pl-more"); if (e && !e.firstChild) e.innerHTML = `<button class="btn" type="button" data-act="playgo">${t("pl_again")}</button>`; } else if (now) playOver(r);
 }
+// The key in a small program's address ends when the box starts again. Its page says so ("again"), and gets a new one as soon as the program runs again.
+async function playKey() {
+  const p = PLAY; if (!p || p.over || p.keyed || !PLAYS.startsWith("/s/")) return; p.keyed = true; await playSay();
+  for (let i = 0; i < 40 && PLAY === p && !p.over; i++) {
+    let r = null; try { r = await api("/api/play?page=" + encodeURIComponent(PLAYS)); } catch (e) {}
+    if (r && !r.error) { p.keyed = false; if (PLAY !== p || p.over) return; if (r.src) { p.r = r; return playGo(); } p.over = true; clearInterval(p.timer); return playOver(r); }
+    await new Promise(x => setTimeout(x, 1500));
+  }
+  p.keyed = false;
+}
 async function playWish() {
   const p = PLAY, e = $("#pl-wish"), text = e ? e.value.trim() : ""; if (!text) { if (e) e.focus(); return; }
   const b = $('#pl-form [type="submit"]'); b.disabled = true; let r = null;
@@ -7883,7 +8353,7 @@ async function playWish() {
   if (r && r.id) return leaveTo("/?view=helfer&h=" + encodeURIComponent(p.r.mate));
   b.disabled = false; $("#pl-err").textContent = t(r && r.error === "day" ? "fm_too_many" : "pl_err");
 }
-window.addEventListener("message", ev => { const f = $("#pl-stage iframe"), d = ev.data; if (f && ev.source === f.contentWindow && d && d.den === "keep" && typeof d.hash === "string" && d.hash.startsWith("#~") && d.hash.length < 60001) try { sessionStorage.setItem(playKeep(), d.hash); } catch (e) {} });
+window.addEventListener("message", ev => { const f = $("#pl-stage iframe"), d = ev.data; if (f && ev.source === f.contentWindow && d && d.den === "again") playKey(); if (f && ev.source === f.contentWindow && d && d.den === "keep" && typeof d.hash === "string" && d.hash.startsWith("#~") && d.hash.length < 60001) try { sessionStorage.setItem(playKeep(), d.hash); } catch (e) {} });
 document.addEventListener("visibilitychange", () => { if (PLAY && PLAY.timer && !PLAY.over && document.hidden && !PLAY.saying) playSay(); });
 window.addEventListener("pagehide", () => { if (PLAY && PLAY.timer && !PLAY.over) playSay(); });
 document.addEventListener("submit", ev => { if (ev.target.id === "pl-form") { ev.preventDefault(); playWish(); } });
@@ -7892,7 +8362,7 @@ document.addEventListener("submit", ev => { if (ev.target.id === "pl-form") { ev
 // The box names the persons to whoever opens the page, and nothing else (GET /api/who). A PIN has 4 to 6 digits, so it is the
 // person who says when it is whole. After five wrong tries the box makes wait; the keys are shut for as long.
 let WHO = null, whoAt = false, whoPick = "", whoPin = "", whoSays = "", whoBad = false, whoUntil = 0, whoBusy = false, moving = false;
-const THEN = (() => { const x = new URLSearchParams(location.search).get("then") || ""; return /^\/m\/[^\/\\]/.test(x) ? x : ""; })();   // a Mate's page that somebody opened without having signed in
+const THEN = (() => { const x = new URLSearchParams(location.search).get("then") || ""; return /^\/[ms]\/[^\/\\]/.test(x) ? x : ""; })();   // a Mate's page or small program that somebody opened without having signed in
 let thenGone = false;
 function leaveTo(url) { location.replace(url); }
 function toThen() { if (!THEN || thenGone || !fam()) return false; thenGone = true; leaveTo(THEN); return true; }
@@ -8178,6 +8648,7 @@ function renderFamilie(force) {
       ${FV.done && FV.done.who === p.who ? `<div class="fest good"><b>${esc(t("fm_done", {name: p.name}))}</b> ${t("fm_done_p", {name: N})} <a href="?view=netzwerk" data-go="netzwerk">${t("nav_network")}</a></div>` : ""}
       ${rz(t("fm_models"), modelRow(p), " up")}
       ${rz(t("fm_net"), segOf("internet", p.internet, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_net")) + (p.internet ? "" : `<small>${t("fm_net_p")}${!house && all.some(x => x.kind === "family" && x.internet) ? " " + t("fm_net_fam", {name: N}) : ""}</small>`))}
+      ${rz(t("fm_prog"), segOf("programs_internet", p.programs_internet, [[false, t("fm_no")], [true, t("fm_yes")]], t("fm_prog")) + `<small>${esc(t("fm_prog_p", {of: ofName(p.name)}))}</small>`)}
       ${house || own ? "" : rz(esc(t("fm_sees", {name: p.name})), segOf("sees", p.sees, LOOK === "c" ? [["own", t("fm_sees_own_c")], ["all", t("fm_sees_all_c")]] : [["own", t("fm_sees_own_d")], ["all", t("fm_sees_all_d")]], t("fm_sees", {name: p.name})) + `<small>${esc(t("fm_sees_p", {name: p.name}))}</small>`)}
       ${rz(esc(t("fm_doors", {of: ofName(p.name)})), segOf("doors", p.doors, [["none", t("fm_doors_none")], ["mine", t("fm_doors_mine", {of: ofName(p.name)})], ["all", t("fm_doors_all")]], t("fm_doors", {of: ofName(p.name)})) + `<small>${own || house ? t("fm_doors_p_own") : esc(t("fm_doors_p", {name: p.name}))}</small>`)}
       ${house || own ? "" : rz(t("fm_new"), segOf("new", typeof p.new === "number" ? "n" : p.new, [["no", t("fm_no")], ["ask", t("fm_new_ask", {name: p.name})], ["n", t("fm_new_n", {n: typeof p.new === "number" ? p.new : 3})]], t("fm_new")) + (typeof p.new === "number" ? `<div class="step"><button class="btn" type="button" data-fstep="new" data-d="-1" aria-label="${esc(t("fm_less"))}"${p.new <= 1 ? " disabled" : ""}>−</button><span aria-live="polite">${nMates(p.new)}</span><button class="btn" type="button" data-fstep="new" data-d="1" aria-label="${esc(t("fm_more"))}">+</button></div>` : ""))}
@@ -8310,7 +8781,7 @@ const famOther = (m, n) => fam() && !m.from && !m.sent && (m.by ? m.by !== S.me.
 const asksFirst = n => { const a = S.agents.find(x => x.name === n); return !!a && a.how === "ask"; };     // a yes to each message
 const askedWord = (m, n) => { const who = says(n), me_ = who === S.me.name; return t(m.asked === "no" ? me_ ? "op_said_no_me" : "op_said_no" : me_ ? "op_waits_me" : "op_waits", {name: who}); };   // under a message that had to be asked for
 function famHue(m, n) { const p = m.by ? S.persons.find(x => x.name === m.by) : foreign(n) ? personAt(placeOf(n)) : null; return p ? hueOf(p.place) : HUES[0]; }
-const famSaid = m => m.wish ? t(m.yes ? "fm_wish_said_yes" : "fm_wish_said_no", {boss: esc(chief()), name: esc(disp(m.wish))}) : "";   // the admin's answer to a wish: the box tells it the Mate, the page says it in its own words
+const famSaid = m => m.wish ? t(m.yes ? "fm_wish_said_yes" : "fm_wish_said_no", {boss: esc(chief()), name: esc(disp(m.wish))}) : m.program ? t("sv_fell", {name: esc(m.program)}) : m.routine ? rtGoes(cur, m.routine) : "";   // what the box tells a Mate, the admin's answer to a wish or that a small program fell: the page says it in its own words
 function askFor(n) { return others_(n) ? t("fm_ask_of", {name: personAt(placeOf(n)).name}) : t("ask_label"); }   // "question for you", or for whom
 const askWord = n => esc(askFor(n));
 function sentLine(n, name) {   // while a message waits: "yours is sent" only where the newest that waits is one's own
@@ -8488,7 +8959,7 @@ document.addEventListener("click", ev => {
   if ((e = q("[data-door]"))) pickDoor(e.dataset.door);
   else if ((e = q("[data-digit]"))) pinKey(e.dataset.digit);
   else if ((e = q("[data-person]"))) famPick(e.dataset.person);
-  else if ((e = q("[data-fset]"))) { const k = e.dataset.fset, v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") famSet({[k]: k === "internet" || k === "short" || k === "aloud" ? v === "true" : k === "new" && v === "n" ? 3 : v}); }
+  else if ((e = q("[data-fset]"))) { const k = e.dataset.fset, v = e.dataset.v; if (e.getAttribute("aria-pressed") !== "true") famSet({[k]: k === "internet" || k === "programs_internet" || k === "short" || k === "aloud" ? v === "true" : k === "new" && v === "n" ? 3 : v}); }
   else if ((e = q("[data-fstep]"))) famStep(e);
   else if ((e = q("[data-fmodel]"))) famModel(e.dataset.fmodel);
   else if ((e = q("[data-door-to]"))) { if (e.getAttribute("aria-pressed") !== "true") doorSet({door: e.dataset.doorTo}); }

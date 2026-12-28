@@ -72,7 +72,7 @@ NEW = r"[a-z][a-z0-9-]{1,39}"    # a new skill's name: lowercase letters, digits
 KINDS = ("skill", "field")
 # The skills of the box in the order the person reads them: what a Mate makes and learns, then how it works. A
 # skill of the template that is not named here comes after these, by its name.
-ORDER = ("page", "pdf", "picture", "ground", "research", "skill", "learn-from", "resume", "tick", "wrap")
+ORDER = ("page", "server", "pdf", "picture", "ground", "research", "skill", "routine", "learn-from", "resume", "tick", "wrap")
 SKILL_MAX = 64_000      # bytes of a SKILL.md; a larger one is no skill
 TEXT_MAX = 300          # characters of a description or a question as a Mate is handed it
 LINE_MAX = 200          # characters of what the page shows for a skill or a field
@@ -152,21 +152,26 @@ def language():
     return "en"
 
 
-_AWAY = []
+_OTHER = {}
 
 
-def away():
-    """The command that knows where a Mate is that is not here (bin/den-away), as a module: its own code is asked."""
-    if not _AWAY:
-        loader = importlib.machinery.SourceFileLoader("den_away", str(APP / "bin" / "den-away"))
+def other_command(name):
+    """Another command of the box as a module: its own code is asked."""
+    if name not in _OTHER:
+        loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str(APP / "bin" / name))
         module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
         kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ beside the commands
         try:
             loader.exec_module(module)
         finally:
             sys.dont_write_bytecode = kept
-        _AWAY.append(module)
-    return _AWAY[0]
+        _OTHER[name] = module
+    return _OTHER[name]
+
+
+def away():
+    """The command that knows where a Mate is that is not here."""
+    return other_command("den-away")
 
 
 # ---------- reading: never through a link ----------
@@ -413,8 +418,8 @@ def shared_view(root=None, app=None):
 
 
 def told(d, root=None, app=None):
-    """What a Mate is handed of this at a fresh start, and what this command prints: its own skills and what all
-    Mates share, a line each with the file to read. [] when it has no skill of its own and nothing is shared."""
+    """What a Mate is handed of this at a fresh start, and what this command prints: its own skills, its routines (bin/den-routine) and
+    what all Mates share, a line each with the file to read. [] when it has nothing of its own and nothing is shared."""
     def rows(items, line):
         more = len(items) - LIST_MAX
         return [line(x) for x in items[:LIST_MAX]] + ([f"  (and {more} more: the folder has them all)"] if more > 0 else [])
@@ -423,6 +428,7 @@ def told(d, root=None, app=None):
     if own:
         out.append("Skills of your own. Each is a file of steps: read the file before you use the skill.")
         out += rows(own, lambda s: f"- {s['name']}: {s['description']} ({OWN}/{s['name']}/{SKILL_FILE})")
+    out += other_command("den-routine").lines(d)
     for who, up, top in levels(d, root):
         all_ = shared(top, app)
         if up == "..":   # its own, shared by itself: named once

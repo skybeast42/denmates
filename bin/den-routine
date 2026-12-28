@@ -1,0 +1,391 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+"""den-routine: a job of several steps in a fixed order, some of them the person's. The box keeps the place.
+
+  den-routine                              print your routines, and where those stand that are going
+  den-routine check <name>                 say whether the file of a routine can be used, and what is wrong with it
+  den-routine start <name>                 begin one: prints its first step
+  den-routine done <name> <step>           this step is finished: prints the next one
+  den-routine back <name> <step>           the person wants something changed: go back to this step
+  den-routine stop <name>                  end one that is going, on the person's word
+
+A routine (the page calls it "Ablauf" in German) is a file of the Mate, .agents/routines/<name>/ROUTINE.md. It begins as a skill's file does, with
+name, title and description between two lines "---". Then come its steps, numbered, each with its title in the person's language and below it what to do.
+A step without a mark is the Mate's. A mark at the end of the title gives a step to the person:
+
+  [ask]            the Mate asks something, and the person answers in words
+  [yes, else 2]    the person says yes, or wants a change: then it goes back to step 2
+  [person]         the person does it, and says when it is done
+
+Where a routine stands is state and no memory: it lies in the Mate's folder, talk/routines.json, with the steps as they were when it began. So it
+outlives a new conversation, an update, a retirement, and a change of the file does not move a routine that is going. A model that has to remember
+where it is loses its place, and a small one skips steps. So nothing here counts on that: a step is reported by its number, and only the one it
+stands at can be; the steps that need the person end only after the person has written, or by the button on the page; and with each task the server
+(server/den.py, "routines") tells the Mate the step it is at. The server runs this file's code, for the page and for the Mates' runs (bin/den-ask).
+"""
+import calendar, importlib.machinery, importlib.util, json, os, re, sys, time
+from pathlib import Path
+
+APP = Path(os.environ.get("DEN_APP", "/den/app"))
+BEASTS = Path(os.environ.get("DEN_BEASTS", "/den/beasts"))
+OWN, FILE = ".agents/routines", "ROUTINE.md"      # in a Mate: its routines
+STATE = "talk/routines.json"                      # in a Mate: where those stand that are going, and which have ended
+NEW = r"[a-z][a-z0-9-]{1,39}"                     # a routine's name, as a new skill's
+FILE_MAX, STATE_MAX = 24_000, 300_000             # bytes of the two files
+STEPS = (2, 12)                                   # so few steps a routine has at least, and so many at most
+TITLE_MAX, TEXT_MAX = 60, 1500                    # letters of a title; of what stands below a step
+LIST_MAX, GOING_MAX, ENDED_MAX = 20, 5, 20        # routines of a Mate that are looked at; that go at a time; ended ones that are kept
+KINDS = ("ask", "yes", "person")                  # whose turn a step is: one of these is the person's, "" the Mate's
+
+
+class Refused(Exception):
+    """Something this command does not do. code: name, missing, file, going, many, step, person, write."""
+    def __init__(self, code, why):
+        super().__init__(why)
+        self.code, self.why = code, why
+
+
+_SKILLS = []
+
+
+def skills():
+    """bin/den-skills as a module: how a file is read (never through a link), what the top of one says, which Mate runs a command."""
+    if not _SKILLS:
+        loader = importlib.machinery.SourceFileLoader("den_skills", str(APP / "bin" / "den-skills"))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ beside the commands
+        try:
+            loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = kept
+        _SKILLS.append(module)
+    return _SKILLS[0]
+
+
+# ---------- the file of a routine ----------
+
+_STEP = re.compile(r"(?:#{1,4}\s+)?(?:\*\*)?(?:Step\s+)?(\d{1,2})[.):]\s*(?:\*\*)?\s*(\S.*)$", re.I)     # as models write a step's first line
+_MARK = re.compile(r"\s*\[\s*(ask|yes|person)\b\s*(?:[,;:]?\s*else\s*(?:to\s+)?(?:step\s+)?(\d{1,2}))?\s*\]", re.I)
+_ANY = re.compile(r"\[([^\]]{1,40})\]\s*$")
+
+
+def parsed(data, name):
+    """A ROUTINE.md as {name, title, description, steps, wrong}. Each step: title, kind (KINDS or ""), back (the step a "no" goes to, for "yes"), text.
+    wrong: what has to be mended before it can be used, in sentences for a Mate; [] when it can."""
+    s, wrong, steps = skills(), [], []
+    text = (data or b"").decode("utf-8", "replace").lstrip("﻿").replace("\r\n", "\n")
+    head, lines = s.skill_head(data or b""), text.split("\n")
+    title = ""
+    if head is None:
+        wrong.append("It must begin with a line ---, then the lines name:, title: and description:, then a line ---")
+    else:
+        end = next(i for i, ln in enumerate(lines[1:], 1) if ln.strip() == "---")
+        m = next((m for ln in lines[1:end] if (m := re.match(r"title:\s*(.+)$", ln, re.I))), None)
+        title = s.one_line(m[1].strip().strip("\"'"), TITLE_MAX) if m else ""
+        if not title:
+            wrong.append("The line title: is missing. It is the routine's name for the person, in the person's language")
+        if head[0] != name:
+            wrong.append(f"The line name: has to say {name}, as the folder does")
+        lines = lines[end + 1:]
+    for ln in lines:
+        m = _STEP.match(ln)
+        if m and int(m[1]) == len(steps) + 1:
+            mark, words = _MARK.search(m[2]), m[2]
+            if mark:
+                words = words[:mark.start()] + words[mark.end():]
+            elif other := _ANY.search(m[2]):
+                wrong.append(f"Step {len(steps) + 1} has the mark [{other[1]}], and there is none of that name. There are [ask], [yes, else <step>] and [person]")
+            words = words.replace("**", "").strip().rstrip(":").strip()
+            if len(words) > TITLE_MAX:
+                wrong.append(f"The title of step {len(steps) + 1} is longer than {TITLE_MAX} letters")
+            kind = mark[1].lower() if mark else ""
+            steps.append({"title": s.one_line(words, TITLE_MAX) or f"{len(steps) + 1}", "kind": kind, "back": int(mark[2]) if mark and mark[2] else 0, "text": []})
+        elif steps:
+            steps[-1]["text"].append(ln)
+    for n, x in enumerate(steps, 1):
+        indent = min((len(ln) - len(ln.lstrip()) for ln in x["text"] if ln.strip()), default=0)
+        x["text"] = "\n".join(ln[indent:].rstrip() for ln in x["text"]).strip()
+        if not x["text"]:
+            wrong.append(f"Step {n} does not say what to do. Write it below its title, in one to five lines")
+        elif len(x["text"]) > TEXT_MAX:
+            wrong.append(f"Step {n} is longer than {TEXT_MAX} letters. Put how it is done into a skill, and name the skill in the step")
+        if x["kind"] == "yes":
+            x["back"] = x["back"] or max((m for m in range(1, n) if not steps[m - 1]["kind"]), default=0)     # without a number: the Mate's step before it
+            if not 0 < x["back"] < n:
+                wrong.append(f"Step {n} asks for a yes. [yes, else <step>] names an earlier step, to which it goes back when the person wants a change")
+        else:
+            x["back"] = 0
+    if not STEPS[0] <= len(steps) <= STEPS[1]:
+        wrong.append(f"It has {len(steps)} steps, and it needs {STEPS[0]} to {STEPS[1]}. Each begins with its number: 1. <title>")
+    return {"name": name, "title": title, "description": head[1] if head else "", "steps": steps, "wrong": wrong}
+
+
+def names(d):
+    s = skills()
+    return [n for n in s.names_in(base) if re.fullmatch(NEW, n)][:LIST_MAX] if (base := s.plain_dir(d, *OWN.split("/"))) else []
+
+
+def one(d, name):
+    """This routine of the Mate, as its file has it now; None when there is no such file."""
+    s = skills()
+    folder = s.plain_dir(d, *OWN.split("/"), name) if re.fullmatch(NEW, name) else None
+    data = s.plain_file(folder / FILE, FILE_MAX) if folder else None
+    return parsed(data, name) if data is not None else None
+
+
+def own(d):
+    return [r for n in names(d) if (r := one(d, n))]
+
+
+# ---------- where they stand ----------
+
+def state(d):
+    """{going: [...], ended: [...]}. One that goes: name, title, steps, at (the step it is at, from 1), began and turn (seconds: when it, and when
+    this step began), pushed (how often the box told the Mate to go on with this step), log ([step, seconds] of each that was finished).
+    What cannot be read, or is not of this form, is not going."""
+    try:
+        found = json.loads(skills().plain_file(d / STATE, STATE_MAX) or b"{}")
+        going = [r for r in found.get("going", []) if sound(r)][:GOING_MAX]
+        return {"going": going, "ended": [x for x in found.get("ended", []) if isinstance(x, dict)][-ENDED_MAX:]}
+    except (ValueError, AttributeError, TypeError, RecursionError):
+        return {"going": [], "ended": []}
+
+
+def sound(r):
+    """The Mate can change this file. So it is looked at as something from outside before the box goes by it."""
+    whole = lambda v, low, high: type(v) is int and low <= v <= high
+    return isinstance(r, dict) and re.fullmatch(NEW, str(r.get("name"))) and isinstance(r.get("title"), str) and len(r["title"]) <= TITLE_MAX \
+        and isinstance(r.get("steps"), list) and STEPS[0] <= len(r["steps"]) <= STEPS[1] and whole(r.get("at"), 1, len(r["steps"])) \
+        and all(isinstance(x, dict) and isinstance(x.get("title"), str) and len(x["title"]) <= TITLE_MAX and x.get("kind") in ("", *KINDS)
+                and isinstance(x.get("text"), str) and len(x["text"]) <= TEXT_MAX and whole(x.get("back"), 0, len(r["steps"])) for x in r["steps"]) \
+        and all(whole(r.get(k), 0, 1 << 40) for k in ("began", "turn", "pushed")) and isinstance(r.get("log"), list)
+
+
+def save(d, st):
+    text = json.dumps(dict(st, ended=st["ended"][-ENDED_MAX:]), ensure_ascii=False, indent=1)
+    p = d / STATE
+    try:
+        if hasattr(d, "inside"):
+            return p.write_text(text)
+        p.parent.mkdir(exist_ok=True)
+        new = p.with_name(f".routines.{os.getpid()}.{time.monotonic_ns()}.tmp")
+        new.write_text(text)
+        os.replace(new, p)
+    except OSError as e:
+        raise Refused("write", f"the box could not write down where it stands ({e.strerror})") from None
+
+
+def going(d, name="", st=None):
+    """The one of this name that is going, else None. Without a name: all of them."""
+    all_of = (st or state(d))["going"]
+    return next((r for r in all_of if r["name"] == name), None) if name else all_of
+
+
+def turn(r):
+    """The step it stands at."""
+    return r["steps"][r["at"] - 1]
+
+
+def ready(d, name, st):
+    """This routine, when it can begin now. Else it is refused, with the reason."""
+    r = one(d, name)
+    if not r:
+        raise Refused("missing", f"you have no routine {name[:40]} (den-routine lists yours)")
+    if r["wrong"]:
+        raise Refused("file", f"its file has to be mended first, {OWN}/{name}/{FILE}: " + ". ".join(r["wrong"]))
+    if g := going(d, name, st):
+        raise Refused("going", f"it is going already and stands at step {g['at']}. Go on there")
+    if len(st["going"]) >= GOING_MAX:
+        raise Refused("many", f"{GOING_MAX} routines of yours are going, and no more go at a time. The person ends one of them first")
+    return r
+
+
+def start(d, name):
+    st, t = state(d), int(time.time())
+    r = ready(d, name, st)
+    g = {"name": name, "title": r["title"], "steps": r["steps"], "at": 1, "began": t, "turn": t, "pushed": 0, "log": []}
+    st["going"].append(g)
+    save(d, st)
+    return g
+
+
+def found(d, name, st):
+    if not (g := going(d, name, st)):
+        raise Refused("missing", f"no routine {name[:40]} is going (den-routine shows where yours stand)")
+    return g
+
+
+def move(d, st, g, to):
+    """It stands at this step from now on. After its last one it has ended: None."""
+    t = int(time.time())
+    if to > len(g["steps"]):
+        end(d, st, g, "done")
+        return None
+    g.update(at=to, turn=t, pushed=0)
+    save(d, st)
+    return g
+
+
+def end(d, st, g, how):
+    st["going"].remove(g)
+    st["ended"].append({"name": g["name"], "title": g["title"], "began": g["began"], "ended": int(time.time()), "how": how, "at": g["at"]})
+    save(d, st)
+
+
+def done(d, name, step, wrote=None):
+    """This step is finished: the routine at its next step, None after the last. `wrote`: has the person written since this time? Asked for a step that is
+    the person's; without it (the page's button) the person itself says so. At the first step, what the person wrote to begin with counts."""
+    st = state(d)
+    g = found(d, name, st)
+    if step != g["at"]:
+        raise Refused("step", f"step {step} is " + ("finished already" if step < g["at"] else "not its turn yet") + f": it stands at step {g['at']} of {len(g['steps'])}. {words(g)}")
+    x = turn(g)
+    if x["kind"] and wrote and not (x["kind"] == "ask" and step == 1) and not wrote(g["turn"]):
+        raise Refused("person", f"step {step}, \"{x['title']}\", is the person's, and they have not written to you since it began. {words(g)}")
+    g["log"] = [*g["log"], [step, int(time.time())]][-60:]
+    return move(d, st, g, step + 1)
+
+
+def back(d, name, step, wrote=None):
+    st = state(d)
+    g = found(d, name, st)
+    if not 0 < step <= g["at"]:
+        raise Refused("step", f"it stands at step {g['at']}: only that one or an earlier step can be done anew")
+    if wrote and not wrote(g["turn"]):
+        raise Refused("person", f"the person has not written to you since step {g['at']} began, so nobody asked for a change. {words(g)}")
+    return move(d, st, g, step)
+
+
+def stop(d, name, how="stopped"):
+    st = state(d)
+    end(d, st, found(d, name, st), how)
+
+
+def pushed(d, name):
+    """The box tells the Mate to go on with the step it stands at: how often it did so before."""
+    st = state(d)
+    g = found(d, name, st)
+    g["pushed"] += 1
+    save(d, st)
+    return g["pushed"] - 1
+
+
+# ---------- what is said of it ----------
+
+def words(g):
+    """The step a routine stands at, as the Mate is told it: whose it is, what to do, and which command ends it."""
+    n, x = g["at"], turn(g)
+    ends, first = f"den-routine done {g['name']} {n}", f"Step {n} of {len(g['steps'])}: {x['title']}."
+    say = {
+        "": f"{first} It is yours. Do it now, this step and no other. When it is finished, run: {ends}   It prints the next step: go on with that one at once, in this same task, until a step is the person's.",
+        "ask": f"{first} You need the person's answer. " + ("If they have told you all of it already, do not ask: " if n == 1 else "Ask, and make the question the last line of your answer (QUESTION: ...). Then stop. Once they have answered, ")
+               + f"do what is written below with it, run: {ends}   and go on with the step it prints." + (" Else ask for what is missing in the last line of your answer (QUESTION: ...), and stop." if n == 1 else ""),
+        "yes": f"{first} It needs the person's yes. If they have not been asked yet: show them what is written below, make the question the last line of your answer (QUESTION: ...), and stop. "
+               f"If their message says yes, run: {ends}   and go on with the step it prints. If they want something changed, run: den-routine back {g['name']} {x['back']}   and do that step anew with their change.",
+        "person": f"{first} The person does this one, not you. Tell them in one or two sentences what is written below, and that you go on when they say it is done. This is no question: write no line QUESTION:. Then stop. "
+                  f"When their message says that it is done, run: {ends}   and go on with the step it prints.",
+    }[x["kind"]]
+    return say + "\n" + "\n".join("    " + ln for ln in x["text"].split("\n"))
+
+
+def told(d):
+    """What a run is handed: each routine that is going, with the step it is at. "" when none is."""
+    all_of = going(d)
+    if not all_of:
+        return ""
+    return ("\n\n===== den-routine: what is going, and where it stands =====\n"
+            + "\n".join(f"The routine {g['name']} (\"{g['title']}\"). {words(g)}" for g in all_of)
+            + "\nThe box keeps this place: go by it and not by your memory. If the message is about something else, answer it, and leave the routine where it is.\n===== end of den-routine =====")
+
+
+def lines(d):
+    """The Mate's routines as it is told them with its skills: a line each. [] when it has none."""
+    all_of = [r for r in own(d) if not r["wrong"]]
+    return ["Routines of your own: jobs of several steps, of which the box keeps the place. When one fits a task, begin it with den-routine start <name>, and do what it prints.",
+            *(f"- {r['name']}: {r['description']} ({len(r['steps'])} steps)" for r in all_of)] if all_of else []
+
+
+def shown(g):
+    """One that is going, for the page."""
+    x = turn(g)
+    return {"name": g["name"], "title": g["title"], "at": g["at"], "steps": [{"title": s["title"], "kind": s["kind"]} for s in g["steps"]],
+            "kind": x["kind"], "since": g["turn"], "began": g["began"]}
+
+
+def view(d):
+    """A Mate's routines for the page: those it has, with their steps, and when each ended last."""
+    ended = {x.get("name"): x.get("ended") for x in state(d)["ended"] if x.get("how") == "done" and type(x.get("ended")) is int}
+    return [{"name": r["name"], "title": r["title"], "what": skills().first_sentence(r["description"]), "ready": not r["wrong"], "last": ended.get(r["name"]),
+             "steps": [{"title": x["title"], "kind": x["kind"]} for x in r["steps"]]} for r in own(d)]
+
+
+USAGE = ("usage: den-routine   (your routines, and where those stand that are going)\n"
+         "       den-routine check <name>\n"
+         "       den-routine start <name>\n"
+         "       den-routine done <name> <step>     den-routine back <name> <step>\n"
+         "       den-routine stop <name>   (on the person's word)")
+ENDED = "The routine {} is finished: that was its last step. Tell the person what came out of it."
+
+
+def asked(d, args, wrote):
+    """What the command does and prints, for a Mate: here, and for the box's server (at_routine). `wrote`: has the person written since this time?"""
+    do, name, step = [*args, "", "", ""][:3]
+    number = int(step) if re.fullmatch(r"\d{1,2}", step) else 0
+    if not args:
+        all_of, broken = lines(d), [r for r in own(d) if r["wrong"]]
+        return "\n".join([*(all_of or ["You have no routine of your own yet. The skill routine says how you write one."]),
+                          *(f"Not ready: {r['name']}. " + ". ".join(r["wrong"]) + "." for r in broken),
+                          *(f"Going: {g['name']}. {words(g)}" for g in going(d))])
+    if do == "check" and len(args) == 2:
+        r = one(d, name)
+        if not r:
+            raise Refused("missing", f"there is no file {OWN}/{name[:40]}/{FILE}, or it is larger than {FILE_MAX // 1000} kB. A name has small letters, digits and -")
+        if r["wrong"]:
+            raise Refused("file", ". ".join(r["wrong"]))
+        turns = [str(n) for n, x in enumerate(r["steps"], 1) if x["kind"]]
+        return "ready: " + "; ".join(f"{n}. {x['title']}" for n, x in enumerate(r["steps"], 1)) + ". " + (f"The person's turn: step {', '.join(turns)}." if turns else "No step is the person's.")
+    if do == "start" and len(args) == 2:
+        return f"begun: {name}. " + words(start(d, name))
+    if do in ("done", "back") and len(args) == 3 and number:
+        g = (done if do == "done" else back)(d, name, number, wrote)
+        return (f"noted: step {number} is finished. " if do == "done" else "noted. ") + (words(g) if g else ENDED.format(name))
+    if do == "stop" and len(args) == 2:
+        stop(d, name)
+        return f"ended: {name}. What was made so far stays."
+    raise Refused("usage", USAGE)
+
+
+def wrote_since(d):
+    """For a box whose Mates run beside one another: has the person written into this Mate's inbox since then? A message of another Mate or the box says From:."""
+    def look(since):
+        for p in sorted((d / "talk" / "inbox").glob("*.md"), reverse=True)[:50]:
+            try:
+                at = time.strptime(p.name[:16] + "+0000", "%Y%m%dT%H%M%SZ%z")
+            except ValueError:
+                continue
+            if calendar.timegm(at) > since and not p.read_text(errors="replace").startswith("From: "):
+                return True
+        return False
+    return look
+
+
+def main(args):
+    if args in (["-h"], ["--help"]):
+        print("\n\n".join(__doc__.strip().split("\n\n")[:2]))
+        return 0
+    if os.environ.get("DEN_WORD"):   # a run that the box keeps to its folder: the box's server does it
+        os.execv(APP / "bin" / "den-ask", ["den-ask", "routine", *args])
+    try:
+        try:
+            d = BEASTS / skills().me()
+        except skills().Refused as e:
+            raise Refused(e.code, e.why) from None
+        print(asked(d, args, wrote_since(d)))
+        return 0
+    except Refused as e:
+        print(e.why if e.code == "usage" else f"not done: {e.why}", file=sys.stderr)
+        return 2 if e.code in ("usage", "name") else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

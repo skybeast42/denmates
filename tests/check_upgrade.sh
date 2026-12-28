@@ -307,13 +307,51 @@ else
   echo "note  the box of before could not be read from git history: this part was not tried"
 fi
 
+echo "== a planner that is lived in gets the list as a small program (ticket 18), from the box before it had one"
+intro="$(repo_env git -C "$here" log --format=%H --diff-filter=A -- beasts/nutrition/tools/share.py 2>/dev/null | tail -1)"
+old="$(repo_env git -C "$here" rev-parse --short "$([ -n "$intro" ] && echo "$intro^" || echo HEAD)" 2>/dev/null)"
+mkdir -p "$run/before" "$run/now" "$run/stub"
+if [ -n "$old" ] && repo_env git -C "$here" archive "$old" bin template beasts 2>/dev/null | tar -x -C "$run/before" && [ ! -e "$run/before/beasts/nutrition/tools/share.py" ]; then
+  cp -r "$here/bin" "$here/template" "$here/beasts" "$run/now/"
+  find "$run/now" -name __pycache__ -prune -exec rm -rf {} +
+  # what den-serve says once the box runs the list
+  printf '#!/bin/sh\ncase "$1" in list) cat "%s/serve" 2>/dev/null || echo "You have no small program yet." ;; add) echo "$2: it runs, /s/nutrition/$2/, $4: $3" > "%s/serve"; echo ready ;; esac\n' "$run" "$run" > "$run/stub/den-serve"
+  chmod 755 "$run/stub/den-serve"
+  for who in plain own; do
+    export DEN_BEASTS="$run/planner_$who"; mates="$DEN_BEASTS"; mkdir -p "$mates"; d="$mates/nutrition"
+    DEN_APP="$run/before" PATH="$run/before/bin:$PATH" den-spawn nutrition opencode nutrition >/dev/null
+    mkdir -p "$d/work/2026-12-21_week"; cp "$d/ref/week.example.json" "$d/work/2026-12-21_week/week.json"
+    ( cd "$d" && python3 tools/portions.py work/2026-12-21_week/week.json >/dev/null )
+    if [ "$who" = own ]; then echo "# the planner's own line" >> "$d/tools/pages.py"; printf '\nOn Fridays there is fish.\n' >> "$d/ROLE.md"; fi
+    mate_commit nutrition "a week"
+    ( cd "$d" && find work -type f -print0 | sort -z | xargs -0 sha256sum ) > "$run/week_$who"
+    inbox nutrition > "$run/inbox_nutrition"
+    export DEN_APP="$run/now"; PATH="$run/now/bin:$PATH" update
+    check "$who: every file of the week is as it was" holds '[ "$(cd "$d" && find work -type f -print0 | sort -z | xargs -0 sha256sum)" = "$(cat "$run/week_$who")" ]'
+    check "$who: the two new tools are there" holds 'cmp -s "$d/tools/share.py" "$run/now/beasts/nutrition/tools/share.py" && cmp -s "$d/tools/shopping_app.py" "$run/now/beasts/nutrition/tools/shopping_app.py"'
+    rm -f "$run/serve"
+    said="$(cd "$d" && DEN_AGENT=nutrition PATH="$run/stub:$run/now/bin:$PATH" python3 tools/share.py work/2026-12-21_week 2>&1)"
+    check "$who: the week from before gets the list of all, with the planner's tools as they are now" \
+      holds 'grep -q "^The shopping list: /s/nutrition/shopping/$" <<< "$said" && cmp -s "$d/work/shopping-list/app.py" "$run/now/beasts/nutrition/tools/shopping_app.py"'
+  done
+  d="$run/planner_plain/nutrition"
+  check "the planner that changed nothing has today's role, skills and pages, and no message" \
+    holds 'grep -q "tools/share.py" "$d/ROLE.md" && grep -q "tools/share.py" "$d/.agents/skills/plan-week/SKILL.md" && cmp -s "$d/tools/pages.py" "$run/now/beasts/nutrition/tools/pages.py" && ! ls "$d"/talk/inbox/*.md >/dev/null 2>&1'
+  d="$run/planner_own/nutrition"
+  check "the planner that changed its role and its pages kept both, the box's versions lie beside them, one message names them" \
+    holds 'grep -q "own line" "$d/tools/pages.py" && grep -q "On Fridays" "$d/ROLE.md" && cmp -s "$d/tools/pages.py.box" "$run/now/beasts/nutrition/tools/pages.py" && grep -q "tools/share.py" "$d/ROLE.md.box" && [ "$(ls "$d"/talk/inbox/*.md | wc -l)" = 1 ] && grep -q "ROLE.md.box" "$d"/talk/inbox/*.md && grep -q "tools/pages.py.box" "$d"/talk/inbox/*.md'
+  check "and its new skills run the new tools all the same" has "$d/.agents/skills/plan-week/SKILL.md" "tools/share.py"
+else
+  echo "note  the box of before could not be read from git history: this part was not tried"
+fi
+
 echo "== template 4 to 5 (ticket 25): Mates made by the box with template 4, then one start of today's box"
 # The box of before comes out of git history: the newest commit whose template still has the number 4. Three
 # Mates are made by it. One stays as the box made it. One changed two of the box's files (the rules and a skill).
 # One wrote a skill of its own under a name the box now uses for one of its three new skills (research).
 four=""
-for c in $(repo_env git -C "$here" log --format=%H -n 200 2>/dev/null); do
-  if [ "$(repo_env git -C "$here" show "$c:./template/.den_template" 2>/dev/null | tr -d '[:space:]')" = 4 ]; then four="$c"; break; fi
+for c in $(repo_env git -C "$here" log --format=%H -- template/.den_template 2>/dev/null); do      # each change of the number: the commit before it had the one before
+  if [ "$(repo_env git -C "$here" show "$c^:./template/.den_template" 2>/dev/null | tr -d '[:space:]')" = 4 ]; then four="$(repo_env git -C "$here" rev-parse "$c^")"; break; fi
 done
 today_number="$(tr -d '[:space:]' < "$here/template/.den_template")"
 mkdir -p "$run/four" "$run/five" "$run/fivemates"
@@ -370,8 +408,8 @@ if [ -n "$four" ] && [ "$today_number" = 5 ] && repo_env git -C "$here" archive 
   msg="$mates/searcher/talk/inbox/$(new_message searcher)"
   check "one message from the box tells that Mate so, naming the file; its rules are today's" \
     holds '[ "$(new_message searcher | grep -c .)" = 1 ] && [ "$(head -1 "$msg")" = "From: box" ] && has "$msg" "- $k/research/SKILL.md (the box'"'"'s version: $k/research/SKILL.md.box)" && cmp -s "$mates/searcher/AGENTS.md" "$t/AGENTS.md"'
-  check "the concierge keeps its own skill spawn beside the box's ten" \
-    holds '[ -f "$mates/concierge/$k/spawn/SKILL.md" ] && [ "$(ls "$mates/concierge/$k" | wc -l)" = 12 ]'
+  check "the concierge keeps its own skill spawn beside the box's twelve" \
+    holds '[ -f "$mates/concierge/$k/spawn/SKILL.md" ] && [ "$(ls "$mates/concierge/$k" | wc -l)" = 14 ]'
   check "nothing is left uncommitted in any of them" holds '[ -z "$(for m in "$mates"/*/; do git -C "$m" status --porcelain; done)" ]'
   before="$(snapshot)"; update
   check "a second start prints nothing and changes nothing" [ -z "$out" -a "$before" = "$(snapshot)" ]

@@ -454,6 +454,8 @@ def addresses(source):
     text = lambda n: [x.value for x in ast.walk(n) if isinstance(x, ast.Constant) and isinstance(x.value, str)]
     for f in (n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name.startswith("do_")):
         method, chain = f.name[3:], next(n for t in f.body if isinstance(t, ast.Try) for n in t.body if isinstance(n, ast.If))
+        if method == "GET":      # what is asked at /s/ goes its own way (H._small), whatever the method; only GET is let in there without a key
+            out += [(method, t + "x", n.lineno) for n in f.body if isinstance(n, ast.If) and ast.unparse(n.test).startswith("self.path.startswith") for t in text(n.test)]
         while True:
             paths, last = [], [""]
             for c in [n for n in ast.walk(chain.test) if isinstance(n, (ast.Compare, ast.Call))]:
@@ -493,7 +495,8 @@ ok(len({r for _, r in rows}) == len(rows) and all(len(fits(m, p)) <= 1 for m, p,
 planted = source.replace('            elif u.path == "/api/report":', '            elif u.path == "/api/neu":\n                pass\n            elif u.path == "/api/report":', 1)
 odd = source.replace('            elif u.path == "/api/report":', '            elif self.headers.get("X") == "1":\n                pass\n            elif u.path == "/api/report":', 1)
 ok([x[1] for x in addresses(planted) if x[1] and not fits(x[0], x[1])][:1] == ["/api/neu"] and [x for x in addresses(odd) if x[1] is None], "an address that is added to the source and not to the table is found, and one it cannot read too")
-ok({n for n in dir(den.H) if n.startswith("do_")} == {"do_GET", "do_POST"}, "the server answers GET and POST and nothing else")
+ok({n for n in dir(den.H) if n.startswith("do_")} == {"do_GET", "do_POST"} | {f"do_{m}" for m in (*den.SERVE_METHODS, "OPTIONS")} and {getattr(den.H, f"do_{m}") for m in ("HEAD", "PUT", "PATCH", "DELETE", "OPTIONS")} == {den.H._other},
+   "the server answers GET and POST, and at /s/ alone what else a small program can be asked")
 
 # ---------- 5. every row, as each who can ask ----------
 print("\n5. every address, asked by everybody")
@@ -501,29 +504,31 @@ print("\n5. every address, asked by everybody")
 (beasts / "@Mia/schule/work/plan/index.html").write_text("<!DOCTYPE html>\n<html><title>Plan</title>the-plan</html>")
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(99)
 (beasts / "@Mia/schule/work/plan/a.png").write_bytes(PNG)
+with den.small(den.SERVE) as all_:      # a small program that does not run just now: how one answers is tried by tests/check_serve.py
+    all_["@Mia/schule/zettel"] = {"what": "a list", "folder": "zettel", "file": "app.py", "port": 7400, "on": False}
 nobody, wrong_word = "", "f" * 64
 FONT = "/fonts/" + next(f.name for f in (app / "server/static/fonts").glob("*.woff2"))
 M = "/api/agents/@Mia/schule/"
 SAMPLE = {   # who may use it, as the contract has it -> the row -> what is asked: (path, body); {n}: a number that is new each time
     "all": {"GET /": ("/", None), "GET /index.html": ("/index.html", None), "GET /icon.svg": ("/icon.svg", None), "GET /favicon.ico": ("/favicon.ico", None), "GET /fonts/*": (FONT, None),
             "GET /api/who": ("/api/who", None), "POST /api/signin": ("/api/signin", {"who": "p4", "pin": PIN["p4"]}), "POST /api/signout": ("/api/signout", {})},
-    "person": {"GET /api/state": ("/api/state", None), "POST /api/asked": ("/api/asked", {"id": "@Mia/schule~p3/20260101T000000Z-0001", "yes": True}), "GET /api/grapevine": ("/api/grapevine", None), "POST /api/me": ("/api/me", {"look": "d"}), "GET /api/know": ("/api/know", None),
+    "person": {"GET /api/state": ("/api/state", None), "GET /api/made": ("/api/made", None), "POST /api/asked": ("/api/asked", {"id": "@Mia/schule~p3/20260101T000000Z-0001", "yes": True}), "GET /api/grapevine": ("/api/grapevine", None), "POST /api/me": ("/api/me", {"look": "d"}), "GET /api/know": ("/api/know", None),
                "POST /api/know": ("/api/know", {"add": "We have a dog {n}."}), "GET /api/shared": ("/api/shared", None), "POST /api/shared": ("/api/shared", {"kind": "skill", "name": "x", "remove": True, "level": "mine"}),
                "GET /api/play": ("/api/play?page=/m/@Mia/schule/plan/", None), "POST /api/play": ("/api/play", {"page": "/m/@Mia/schule/plan/", "secs": 0})},
     "read": {"GET /api/agents/*/talk": (M + "talk", None), "GET /api/agents/*/picture": (M + "picture?path=work/plan/a.png", None)},
-    "write": {"POST /api/agents/*/message": (M + "message", {"text": "hello"}), "POST /api/agents/*/halt": (M + "halt", {})},
-    "mate": {"GET /api/agents/*/files": (M + "files", None), "GET /api/agents/*/skills": (M + "skills", None), "POST /api/agents/*/harness": (M + "harness", {"harness": "vibe"}), "POST /api/agents/*/model": (M + "model", {"model": "mistral-5-0-flash"}), "POST /api/agents/*/settings": (M + "settings", {"door": "none"}),
+    "write": {"POST /api/agents/*/message": (M + "message", {"text": "hello"}), "POST /api/agents/*/halt": (M + "halt", {}), "GET /api/agents/*/routines": (M + "routines", None), "POST /api/agents/*/routine": (M + "routine", {"do": "go", "name": "x"})},
+    "mate": {"GET /api/agents/*/files": (M + "files", None), "GET /api/agents/*/skills": (M + "skills", None), "GET /api/agents/*/program": (M + "program?name=zettel", None), "POST /api/agents/*/program": (M + "program", {"name": "zettel", "do": "stop"}), "POST /api/agents/*/harness": (M + "harness", {"harness": "vibe"}), "POST /api/agents/*/model": (M + "model", {"model": "mistral-5-0-flash"}), "POST /api/agents/*/settings": (M + "settings", {"door": "none"}),
              "POST /api/agents/*/start": (M + "start", {}), "POST /api/agents/*/stop": (M + "stop", {}), "POST /api/agents/*/retire": (M + "retire", {}), "POST /api/agents/*/restore": (M + "restore", {}),
              "POST /api/agents/*/delete": ("/api/agents/@Mia/{n}/delete", {"name": "@Mia/{n}", "where": "here"})},
     "anew": {"POST /api/agents/*/anew": (M + "anew", {"notes": False})},
-    "pages": {"GET /m/*": ("/m/@Mia/schule/plan/", None), "GET /api/agents/*/pages": (M + "pages", None)},
+    "pages": {"GET /m/*": ("/m/@Mia/schule/plan/", None), "GET /s/*": ("/s/@Mia/schule/zettel/", None), "GET /api/agents/*/pages": (M + "pages", None)},
     "admin": {"GET /design/*": ("/design/a.html", None), "GET /api/agents/*/earlier": (M + "earlier?id=20260101T000000Z-0000-1", None), "POST /api/agents/*/kind": (M + "kind", {"file": "plan/index.html", "kind": None}), "POST /api/agents/*/give": (M + "give", {}), "GET /api/family": ("/api/family", None), "POST /api/family/*": ("/api/family/p4/change", {"messages": 5}), "GET /api/report": ("/api/report", None),
               "GET /api/login/*": ("/api/login/claude", None), "POST /api/login/*": ("/api/login/claude", {}), "POST /api/network/*": ("/api/network/tailscale/off", {}), "POST /api/keys": ("/api/keys", {"MISTRAL_API_KEY": "x"}),
               "POST /api/update": ("/api/update", {}), "POST /api/box/look": ("/api/box/look", {}), "POST /api/box/renew": ("/api/box/renew", {}), "POST /api/settings": ("/api/settings", {"daily_cap_usd": 5}), "POST /api/test/*": ("/api/test/claude", {})}}
 ok({k: set(v) for k, v in SAMPLE.items()} == {k: set(v) for k, v in den.MAY.items()}, "the table says of each address what the contract says", [(k, set(den.MAY.get(k, ())) ^ set(v)) for k, v in SAMPLE.items() if set(den.MAY.get(k, ())) != set(v)])
 who_asks = {"the admin": paul, "the person it belongs to": mia, "another person": tom, "nobody": nobody, "a wrong word": wrong_word}
 good = {"all": set(who_asks), "person": {"the admin", "the person it belongs to", "another person"}, "mate": {"the admin", "the person it belongs to"}, "read": {"the admin", "the person it belongs to"}, "write": {"the admin", "the person it belongs to"}, "anew": {"the admin", "the person it belongs to"}, "pages": {"the admin", "the person it belongs to"}, "admin": {"the admin"}}
-served = {"POST /api/box/renew": 409, "POST /api/shared": 409, "GET /m/*": 302, "GET /api/agents/*/earlier": 404, "POST /api/asked": 404, "POST /api/agents/*/give": 404}   # 409, 404: there is nothing of that name, says who may ask; and only one of the admin's own becomes the family's
+served = {"POST /api/box/renew": 409, "POST /api/shared": 409, "GET /m/*": 302, "GET /s/*": 503, "GET /api/agents/*/earlier": 404, "POST /api/asked": 404, "POST /api/agents/*/give": 404, "POST /api/agents/*/routine": 404}   # 409, 404: there is nothing of that name, says who may ask; and only one of the admin's own becomes the family's
 wrongly, wrote, n = [], [], 0
 for right, row in rows:
     path, body = SAMPLE[right].get(row) or ("/", None)
@@ -537,7 +542,7 @@ for right, row in rows:
         may = asks in good[right] and not (row.endswith("/delete") and w == mia)   # a child does not delete for good, not even its own
         was = None if may else tree()
         r = ask(row.split()[0], p, b, w)
-        want = served.get(row, 200) if may else (302 if row == "GET /m/*" else 401) if w in (nobody, wrong_word) else 403 if right == "admin" else 404
+        want = served.get(row, 200) if may else (302 if row in ("GET /m/*", "GET /s/*") else 401) if w in (nobody, wrong_word) else 403 if right == "admin" else 404
         if row.endswith("/api/play") and asks == "another person":
             want = 404   # the address is for everybody, the page in it is not
         if row.endswith("/delete") and w == mia:
@@ -546,6 +551,8 @@ for right, row in rows:
         if r[0] != want or not may and want != 302 and said not in ("signin", "admin", "no such agent", "not found"):
             wrongly.append((row, asks, r[0], want, said))
         if row == "GET /m/*" and not (r[2]["location"].startswith("/m/~") if may else r[0] == 404 or r[2].get("location") == "/?then=/m/%40Mia/schule/plan/"):
+            wrongly.append((row, asks, r[2]))
+        if row == "GET /s/*" and r[0] == 302 and r[2].get("location") != "/?then=/s/%40Mia/schule/zettel/":
             wrongly.append((row, asks, r[2]))
         if was is not None and tree() != was:
             wrote.append((row, asks))
@@ -812,8 +819,8 @@ r = [post(f"/api/agents/@Mia/schule/{w}", b, mia)[:2] for w, b in (("harness", {
 ok([x[0] for x in r] == [403, 200, 403, 403, 200] and r[0][1] == {"error": "frame", "which": "models"}, "a person chooses among the models its frame names", r)
 m = get("/api/state", mia)[1]["models"]
 ok({h: x["list"] for h, x in m.items() if x["list"]} == {"claude": ["sonnet"], "vibe": [""]} and m["claude"]["names"]["sonnet"] == "Sonnet 5.6", "and its page is told which", m)
-r = post("/api/family/p2/change", {"models": [], "internet": True, "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5, "signin": "own", "kind": "adult"}, paul)
-ok({k: r[1]["persons"]["p2"][k] for k in den.FRAME} == {"models": [], "internet": True, "signin": "own", "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5} and r[1]["persons"]["p2"]["kind"] == "adult", "the admin sets every part of a frame, and it is given back")
+r = post("/api/family/p2/change", {"models": [], "internet": True, "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5, "signin": "own", "programs_internet": False, "kind": "adult"}, paul)
+ok({k: r[1]["persons"]["p2"][k] for k in den.FRAME} == {"models": [], "internet": True, "programs_internet": False, "signin": "own", "sees": "own", "doors": "mine", "new": 3, "messages": 0, "words": "x", "short": False, "aloud": False, "play": 45, "play_each": 5} and r[1]["persons"]["p2"]["kind"] == "adult", "the admin sets every part of a frame, and it is given back")
 before = den.FAMILY.read_bytes()
 r = [post("/api/family/p2/change", b, paul)[1] for b in ({"internet": False, "messages": "many"}, {"kind": "family"}, {"name": "", "internet": False})] + [post("/api/family/p0/change", {"kind": "child"}, paul)[1]]
 ok([x["error"] for x in r] == ["frame", "kind", "name", "kind"] and den.FAMILY.read_bytes() == before, "one wrong value and nothing of it is taken", r)

@@ -86,14 +86,22 @@ Each has a skill with its steps. Read the skill before you start.
 | The person wants | Skill |
 |---|---|
 | a page to open on the computer or the phone: a plan, a list to tick, a small game | `.agents/skills/page/SKILL.md` |
+| a small program that remembers, the same on every phone: a shared list, a quiz with points | `.agents/skills/server/SKILL.md` |
 | a PDF to print or send: a letter, a one-page overview | `.agents/skills/pdf/SKILL.md` |
 | a picture changed, or a plan, a sign or a chart drawn | `.agents/skills/picture/SKILL.md` |
 | you to become the expert for a field | `.agents/skills/ground/SKILL.md` |
 | a question looked into, with sources (research) | `.agents/skills/research/SKILL.md` |
 | you to learn a skill: steps for a task that comes again, written by you or given to you | `.agents/skills/skill/SKILL.md` |
+| a job of several steps, over hours or days, or the same steps each time ("make this a routine", "ein Ablauf") | `.agents/skills/routine/SKILL.md` |
 | you to take over what another Mate has learned | `.agents/skills/learn-from/SKILL.md` |
 
-You cannot run a server of your own yet. If the person asks for one, offer a page instead and say why.
+A page forgets what others do. When something has to be kept for everybody, make a small program: you write one file,
+the box runs it (`den-serve`) and starts it again after a restart. Never start a program that keeps running yourself: it
+ends with your run.
+
+A routine is a job of several steps, some of them the person's. The box keeps the place, not you: it tells you the step with
+each task. You do that step and no other, and report it with `den-routine done <name> <step>`. Never report a step that
+is not finished, and never say yes in the person's place.
 
 ## Skills of your own, and what all Mates share
 
@@ -115,5 +123,6 @@ that you asked, note in `STATE.md` what you are waiting for, and go on.
 - **A message in `talk/inbox/` has no answer** (or you are told "tick"): follow `.agents/skills/tick/SKILL.md`.
 - **A session ends** (or you are told "wrap"): follow `.agents/skills/wrap/SKILL.md`.
 
-This file and the skills resume, tick, wrap, page, pdf, picture, ground, research, skill and learn-from belong to the box
-and are replaced when the box is updated. Keep what is yours in `guidance/`, `work/` and skills of your own.
+This file and the skills resume, tick, wrap, page, server, pdf, picture, ground, research, skill, routine and learn-from belong
+to the box and are replaced when the box is updated. Keep what is yours in `guidance/`, `work/`, and skills and
+routines of your own.

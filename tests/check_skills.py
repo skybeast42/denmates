@@ -208,7 +208,7 @@ HEAD = f"===== {den.SKILLS_CMD}: your own skills, and what all Mates share =====
 print("\nthe skills of the box: one list")
 in_template = sorted(p.parent.name for p in (app / "template" / SK).glob("*/SKILL.md"))
 box = S.box(app)
-ok(sorted(box) == in_template and len(box) == 10 and box[:7] == ["page", "pdf", "picture", "ground", "research", "skill", "learn-from"] and box[7:] == ["resume", "tick", "wrap"],
+ok(sorted(box) == in_template and len(box) == 12 and box[:9] == ["page", "server", "pdf", "picture", "ground", "research", "skill", "routine", "learn-from"] and box[9:] == ["resume", "tick", "wrap"],
    f"the command's list is the template's folders, what a Mate makes and learns first: {', '.join(box)}")
 code, st = ask("GET", "/api/state")
 ok(code == 200 and st["skills"]["box"] == box and st["skills"]["shared"] == [S.FOLDER] == ["_shared"] and st["skills"]["stamp"] == "",
@@ -217,8 +217,8 @@ heads = {n: S.skill_head((app / "template" / SK / n / "SKILL.md").read_bytes()) 
 texts = {n: (app / "template" / SK / n / "SKILL.md").read_text() for n in box}
 ok(all(h and h[0] == n and len(h[1]) > 40 and " Use when " in h[1] for n, h in heads.items()),
    "every skill of the box names itself as its folder is named and says in one line what it is for and when it is used")
-ok(all(re.search(r"(?m)^1\. ", t) and len(t.encode()) < 4300 and not re.search(r"[–—]", t) for t in texts.values()),
-   "each is a list of numbered steps of at most 4.3 kB, without a long dash: " + ", ".join(f"{n} {len(t.encode())}" for n, t in texts.items()))
+ok(all(re.search(r"(?m)^1\. ", t) and len(re.sub(r"(?ms)^```python$.*?^```$", "", t).encode()) < 4300 and not re.search(r"[–—]", t) for t in texts.values()),
+   "each is a list of numbered steps of at most 4.3 kB beside an example to copy, without a long dash: " + ", ".join(f"{n} {len(t.encode())}" for n, t in texts.items()))
 agents_md = (app / "template" / "AGENTS.md").read_text()
 closing = re.search(r"This file and the skills ([^.]*?) belong to the box", agents_md.replace("\n", " "))
 ok(bool(closing) and sorted(re.findall(r"[a-z][a-z-]+", closing.group(1).replace(" and ", ", "))) == in_template,
@@ -310,7 +310,7 @@ shutil.move(str(reader / "guidance"), str(outside / "readers-guidance"))
 field(outside / "readers-guidance", "behind", f"{secret}?\n")
 os.symlink(outside / "readers-guidance", reader / "guidance")
 code, v2 = ask("GET", "/api/agents/reader/skills")
-ok(code == 200 and v2 == {"skills": [], "fields": []} and S.told(reader, beasts, app) == [],
+ok(code == 200 and v2 == {"skills": [], "fields": [], "routines": []} and S.told(reader, beasts, app) == [],
    "a Mate whose folder of skills and whose folder of knowledge are links out of its folder: nothing is read through them, the answer is empty and nothing fails")
 os.unlink(reader / ".agents" / "skills")
 shutil.move(str(outside / "readers-skills"), str(reader / ".agents" / "skills"))
@@ -671,7 +671,7 @@ ok(ask("GET", "/api/shared")[1]["items"] == [] and secret not in json.dumps(ask(
 os.unlink(shared)
 shutil.move(str(scratch / "shared-kept"), str(shared))
 text = den.report()
-ok("shared by all Mates: 1 skill, 1 field · skills of the box: 10" in text and not any(n in text for n in ("weekly-summary", "sowing", "balcony", "letters")),
+ok("shared by all Mates: 1 skill, 1 field · skills of the box: 12" in text and not any(n in text for n in ("weekly-summary", "sowing", "balcony", "letters")),
    "the report for whoever helps says how many skills and fields all Mates share, and names none of them")
 
 # ---------- row 9: web search for Mates on OpenCode ----------

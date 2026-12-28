@@ -7,11 +7,11 @@ DEN_PORT (default 7300), DEN_BIND (default 127.0.0.1), DEN_PASSWORD (optional ba
 host names the page answers to, separated by commas), TZ (the person's time zone: the day of the daily limit
 turns at its midnight).
 """
-import base64, collections, contextlib, datetime, errno, fcntl, fnmatch, hashlib, hmac, importlib.machinery, importlib.util, itertools, json, os, pty, re
-import select, shutil, signal, socket, stat, struct, subprocess, sys, termios, threading, time, traceback, unicodedata, uuid
+import base64, collections, contextlib, datetime, errno, fcntl, fnmatch, hashlib, hmac, http.client, importlib.machinery, importlib.util, itertools, json, os, pty, re
+import select, shutil, signal, socket, stat, string, struct, subprocess, sys, termios, threading, time, traceback, unicodedata, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs, quote, unquote
+from urllib.parse import urlparse, urljoin, parse_qs, quote, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from inside import Inside   # server/inside.py: the paths below a person's folder, whose Mates lay what they like there
@@ -825,6 +825,7 @@ DOORS = ("none", "mine", "all")   # whom a Mate talks to, the narrowest first: o
 FRAME = {   # what the admin sets for a person: what it is for a grown-up and for a child as they come, and what it can be
     "models": ([], [], lambda v: isinstance(v, list) and len(v) <= 200 and all(isinstance(m, str) and re.fullmatch(f"({'|'.join(HARNESSES)}):({MODEL_NAME})?", m) for m in v)),
     "internet": (True, False, lambda v: isinstance(v, bool)),   # models: "claude:sonnet", or "claude:" for the service's own choice; none named: every one
+    "programs_internet": (True, True, lambda v: isinstance(v, bool)),      # may the small programs its Mates made reach the internet (ticket 18): by itself, whatever `internet` says of the Mates
     "signin": ("box", "box", lambda v: v in ("box", "own")),    # its Mates run on the sign-in the box holds, or on the one in the person's own home
     "sees": ("all", "own", lambda v: v in ("all", "own")),      # the whole burrow, or only its own
     "doors": ("all", "mine", lambda v: v in DOORS),             # how far its Mates' doors open at most
@@ -1163,6 +1164,9 @@ def become_family(given):
         for name in [n for n, r in list(RUNS.items()) if r.get("running")]:
             if not end_run(name):
                 raise No("running", 503, mate=name)
+        STILL.set()
+        if not end_programs():       # the keeper makes no person while something of the one person runs
+            raise No("running", 503, mate=next(iter(SERVED), "").rpartition("/")[0])
         with GATE:
             here, odd = [d for d in mate_folders() if AWAY.valid(d.name)], [d.name for d in mate_folders() if not AWAY.valid(d.name)]
             if link := next((d.name for d in here if d.is_symlink()), ""):
@@ -1179,7 +1183,9 @@ def become_family(given):
                 raise
             return who, settle() + odd
     finally:
+        STILL.clear()
         HOLD.clear()
+        SERVE_NOW.set()
 
 
 def settle():
@@ -1223,6 +1229,10 @@ def settle():
         said = [AWAY.note(name, state, Inside(BEASTS, new["place"]), day) for name, (state, day) in AWAY.read_record(BEASTS).items()]
         if not any(said):
             AWAY.record_path(BEASTS).unlink()
+    for mate in {k.rpartition("/")[0] for k in kept(SERVE)}:     # its small programs stand in the list by the Mate's address: the family's or the admin's now
+        at = next((a for p in persons().values() if p["admin"] or p["kind"] == "family" for a in mates() if a == f"{p['place']}/{mate}"), "")
+        if not mate.startswith(MARK) and mate not in left and at:
+            serve_moved(mate, at)
     give_each()
     return left
 
@@ -1260,6 +1270,7 @@ def change_person(who, given):
             if given["kind"] not in ("adult", "child") or p["kind"] == "family":
                 raise No("kind")
             p["kind"] = given["kind"]
+    SERVE_NOW.set()       # whether its small programs reach the internet may have changed (serve_look)
 
 
 def set_own(who, given):
@@ -1287,6 +1298,7 @@ def take_out(who):
             raise No("stays", 403)
         p["out"] = True
         p.pop("pin", None)
+    SERVE_NOW.set()       # its Mates' small programs rest too
     for name in [n for n, r in list(RUNS.items()) if r.get("running") and (n.startswith(p["place"] + "/") or n.endswith(GUEST + who))]:
         end_run(name)
 
@@ -1676,7 +1688,7 @@ def person_run(who, p, harness, model, session, d, run, extra_env, pictures=()):
 
 
 class Kept:
-    """The program of a run that the keeper started, for run_program and end_run what a subprocess.Popen is to them."""
+    """The program of a run that the keeper started, for run_program and end_run what a subprocess.Popen is to them; or a small program (Small)."""
 
     def __init__(self, req):
         (r0, w0), (r1, w1), (r2, w2) = [os.pipe() for _ in range(3)]
@@ -1690,7 +1702,7 @@ class Kept:
             for end in (r0, w1, w2):
                 os.close(end)
         self.conn.settimeout(None)
-        self.pid, self.returncode, self.over = said["pid"], None, threading.Event()
+        self.pid, self.uid, self.returncode, self.over = said["pid"], said.get("uid"), None, threading.Event()
         self.stdin, self.stdout, self.stderr = os.fdopen(w0, "wb"), os.fdopen(r1, "rb"), os.fdopen(r2, "rb")
         threading.Thread(target=self.watch, daemon=True).start()
 
@@ -2609,7 +2621,22 @@ def cut(text, n):
 
 
 def asks(d):
-    """The question this Mate has for the person and that the person has not answered: dict(id, text, short), or
+    """The question this Mate has for the person (question_in). Where it wrote none and one of its routines stands at a step that needs
+    the person's word, the step's title is the question, with `routine`: a Mate that forgets the mark is not left waiting unseen."""
+    if found := question_in(d):
+        return found
+    try:
+        g = next((g for g in ROUTINE.going(d) if ROUTINE.turn(g)["kind"] in ("ask", "yes")), None)
+        if g and not open_messages(d):
+            text, newest = f"{g['title']}: {ROUTINE.turn(g)['title']}", messages(d)     # none in a window that was just emptied
+            return {"id": newest[-1].stem if newest else "", "text": text, "short": cut(text, ASK_CARD), "routine": g["name"]}
+    except Exception:
+        pass
+    return None
+
+
+def question_in(d):
+    """The question that this Mate's answers hold and that the person has not answered: dict(id, text, short), or
     None. id: the message whose answer holds it; text: the question's words; short: the same for a card.
     The box looks at the answers the person reads, the newest first: answers to the person, and answers to what
     another Mate sent back or the box itself wrote. An answer to another Mate's question goes to that Mate and is
@@ -2739,6 +2766,7 @@ def agents(whose=None):
                     # Mate follows the service meanwhile; small: it holds less than the box's minimum
                     "mine": {"model": mine["own"], "lost": mine["lost"], "small": mine["small"]} if mine["own"] else None,
                     "question": asks(d),  # what it asks the person and the person has not answered: id, text, short
+                    "routines": routines_now(d, busy or bool(opened)),   # those that are going, each with its steps and the one it is at
                     "paid": paid,
                     "waits_free": bool(harness == "opencode" and opened and wait),
                     "now": run_view(name),  # what the run that is going is doing; None when none is
@@ -2761,7 +2789,7 @@ def mate_now(d):
     wait = free_wait_until() if harness == "opencode" and not model else None
     state, hold = mate_state(d, harness, bool(c["loop"]), busy, opened, r.get("last"), None, wait or 0,
                              costs_money(harness, model or None))
-    return {"state": state, "hold": hold, "busy": busy, "open": opened, "now": run_view(address(d)), "question": asks(d),
+    return {"state": state, "hold": hold, "busy": busy, "open": opened, "now": run_view(address(d)), "question": asks(d), "routines": routines_now(d, busy or bool(opened)),
             "eyes": mate_eyes(harness, model),
             "until": datetime.datetime.fromtimestamp(wait, datetime.timezone.utc).isoformat(timespec="seconds")
             if state == "wait" and wait else None}
@@ -2878,6 +2906,8 @@ AWAY.CONF = CONF
 SKILLS_CMD = "den-skills"
 SKILLS = load_command(SKILLS_CMD)
 SKILLS.CONF, SKILLS.APP = CONF, APP
+# A Mate's routines (ticket 20): the command bin/den-routine holds a routine's file, where each stands, and the words for a step.
+ROUTINE = load_command("den-routine")
 
 
 def they_share():
@@ -3420,6 +3450,7 @@ def tick(name, harness, d):
     open and the conversation is kept, so that a Mate that comes back goes on where it was. Where the person stopped
     the run (HALTED) the same holds, but its messages are answered with one line of the box: else it began anew."""
     stop = threading.Event()
+    WROTE.discard(name)
     RUNNER.mate = name   # the programs this thread starts are this Mate's run (run_program notes them)
     try:
         if not ((RUNS.get(name) or {}).get("running") and (RUNS.get(name) or {}).get("now")):
@@ -3503,6 +3534,7 @@ def tick(name, harness, d):
             if (shared + learned) not in task:  # the plain task: nothing was handed
                 told = listed = None
             words, words_mark = frame_words(d, sess.get("words", "") if cont else None)  # "" but in a family
+            words += ROUTINE.told(d)
             if out_of_room and not cont:
                 words += f"\n\n{out_of_room} of the files that you made or learned are not here: they are too large, or too many."
             task += (tail if task in (TICK_PROMPT, CONTINUE_PROMPT) else "\n\n" + tail.strip()) + words
@@ -3598,6 +3630,8 @@ def tick(name, harness, d):
             RUNS[name] = {"running": False, "last": last}
         log("tick done", name, r["ok"], r["usd"], r["secs"], "ctx", r.get("context_tokens"),
             f"answer after {answers[0]['run']} s" if answered else "no answer")
+        if r["ok"] and not ended and name not in HALTED:
+            routine_on(name)
     except Exception:
         log_exc("tick " + name)
         with STEPS:
@@ -3615,6 +3649,7 @@ def talk(d, most=50, who=""):
     that holds a question comes in two parts: `a`, what stands before it, and `ask`, the question's words. The
     mark itself (ASK_MARK) is not passed on. `at` and `done`: when the message was written and when its answer
     was, in seconds, so that the page can put what this Mate asked other Mates (asked_others) between them.
+    `program`: with it the box tells the Mate that this small program of its fell too often (serve_failed). `routine`: and that this routine goes on.
     `pics`: the pictures that came with the message, and `shows`: those its answer names (named_pictures), by their paths; the
     page asks for each at /api/agents/<Mate>/picture.
     In a family also `by`: who wrote it, by name, when that was not the person the Mate belongs to; `wish` with `yes`: the admin's answer to
@@ -3635,7 +3670,8 @@ def talk(d, most=50, who=""):
                       "from": head.get("from"), "re": head.get("re"),
                       "at": msg_time(d, p.name), "done": written(a) if body is not None else None,
                       **({"pics": dated(d, pics)} if pics else {}), **({"shows": dated(d, shows)} if (shows := named_pictures(d, body)) else {}),
-                      **writer(by), **{k: known[k] for k in ("wish", "yes") if k in known}})
+                      **writer(by), **{k: known[k] for k in ("wish", "yes") if k in known}, **({"program": m[1]} if head.get("from") == "box" and (m := SERVE_TOLD.match(q)) else {}),
+                      **({"routine": {"title": m[1], "at": int(m[2]), "of": int(m[3])}} if head.get("from") == "box" and (m := ROUTINE_TOLD.match(q)) else {})})
     for key, x in kept(HELD).items() if home else ():
         if key.rpartition("/")[0] == name:
             id_ = key.rpartition("/")[2]
@@ -4004,6 +4040,7 @@ def at_send(run, to="", text="", *_):
         hops, d = str(run["hops"] + 1), open_room(room) if room else d
         post_message(d, f"From: {called(name, me)}\nHops: {hops}\n\n{text}", **({"from": me, "hops": hops} if persons() else {}), **pays)
         run["sent"] += 1
+        WROTE.add(me)
         if pays:
             count(run["who"], 0)
     log("message", me, "->", name)
@@ -4172,7 +4209,144 @@ def at_skills(run, *words):
     raise Not(SKILLS.USAGE.format(cmd=SKILLS_CMD), 2)
 
 
-COMMANDS = {"send": at_send, "team": at_team, "spawn": at_spawn, "know": at_know, "skills": at_skills, "away": at_away}
+def at_serve(run, do="", name="", *more):
+    """bin/den-serve: a small program that this Mate made and that the box keeps running (Small)."""
+    me, d = run["mate"], agent_dir(run["mate"])
+    key, mine = f"{me}/{name}", small_programs(me)
+    if do == "list" and not name:
+        return "\n".join([f"{k.rpartition('/')[2]}: {SERVE_STATES[serve_state(k, x)]}, {serve_url(k)}, work/{x['folder']}/{x['file']}: {x['what']}" for k, x in mine.items()] + [serve_opens(me).strip()] * bool(serve_opens(me))) if mine else "You have no small program yet."
+    if do == "add" and len(more) == 2:
+        what, path = SKILLS.one_line(more[0], 200), os.path.normpath(more[1].removeprefix(f"{d}/"))
+        m = SERVE_FILE.fullmatch(path)
+        if not re.fullmatch(SERVE_NAME, name):
+            raise Not("not added: a name has small letters, digits and -, begins with a letter, and is at most 31 long.", 2)
+        if not what:
+            raise Not("not added: say in one line what it is for.", 2)
+        if not m or "data" in m[1].split("/"):
+            raise Not("not added: it is one file of Python in a folder of its own in work/, as work/list/app.py. The folder is not called data: that one the box makes in it.", 2)
+        if not (d / "work" / m[1] / m[2]).is_file():
+            raise Not(f"not added: there is no file {path}.", 2)
+        if other := next((k.rpartition("/")[2] for k, x in mine.items() if k != key and (f"{x['folder']}/".startswith(m[1] + "/") or f"{m[1]}/".startswith(x["folder"] + "/"))), ""):
+            raise Not(f"not added: {other} lies in that folder already. Each has a folder of its own.")
+        with small(SERVE) as all_of:
+            if key not in all_of:
+                if len(mine) >= SERVE_EACH:
+                    raise Not(f"not added: you have {SERVE_EACH} small programs, and a Mate can have no more. Take one away with: den-serve remove <name>")
+                if len(all_of) >= SERVE_ALL:
+                    raise Not(f"not added: the box runs {SERVE_ALL} small programs, and no more. Tell the person so: one of them has to be taken away first.")
+            port = (all_of.get(key) or {}).get("port") or next(n for n in SERVE_PORTS if n not in {x["port"] for x in all_of.values()})
+            all_of[key] = {"what": what, "folder": m[1], "file": m[2], "port": port, "on": True}
+        log("a small program:", key)
+        return serve_answers(key, "ready")
+    if do in ("start", "stop", "log", "remove") and name and not more:
+        if key not in mine:
+            raise Not(f"you have no small program {name[:40]} (den-serve list).")
+        if do == "log":
+            return serve_said(key) or "It has printed nothing."
+        if do == "start":
+            serve_set(key, True)
+            return serve_answers(key, "begun anew")
+        if not serve_set(key, None if do == "remove" else False):
+            raise Not("not done: it did not end in time. Try again in a moment.")
+        return f"stopped: {name}. It stays so, also when the box starts again, until: den-serve start {name}" if do == "stop" else f"taken away: {name}. Its folder with what it kept stays in your work/."
+    raise Not(SERVE_USAGE, 2)
+
+
+def at_routine(run, *words):
+    """bin/den-routine: a job of several steps, of which the box keeps the place."""
+    d = agent_dir(run["mate"])
+    try:
+        with FILES:
+            return ROUTINE.asked(d, words, lambda since: person_wrote(d, since))
+    except ROUTINE.Refused as e:
+        raise Not(e.why if e.code == "usage" else f"not done: {e.why}", 2 if e.code in ("usage", "name") else 3)
+
+
+COMMANDS = {"send": at_send, "team": at_team, "spawn": at_spawn, "know": at_know, "skills": at_skills, "away": at_away, "serve": at_serve, "routine": at_routine}
+
+
+# ---------- routines: jobs of several steps (ticket 20) ----------
+# What a routine is and how its place is kept: bin/den-routine. The server does what a model does badly, and a small one not at all: it tells the Mate
+# with each task the step it is at (ROUTINE.told, in tick), so also after a fresh start; it books the person's yes itself when it comes by the page's
+# button (routine_change); and when a run has ended and a step of the Mate's own is still open, it sends the Mate on, a few times and no more
+# (routine_on). Then the page offers the person a button for it. Only the box writes the message that sends it on, and its words are of one form,
+# so that the page can say it in the person's language (talk).
+
+ROUTINE_PUSHES = 2          # so often the box sends a Mate on with one step by itself
+WROTE = set()               # Mates that wrote to another one in the run that goes (at_send): its answer brings them on, so the box does not
+ROUTINE_GOES = 'Your routine "{}" stands at step {} of {}. Go on with it now.'
+ROUTINE_TOLD = re.compile(r'Your routine "(.{1,60})" stands at step (\d{1,2}) of (\d{1,2})\. Go on with it now\.')
+ROUTINE_CODE = {"missing": 404, "file": 409, "going": 409, "many": 409, "step": 409, "write": 500}
+
+
+def person_wrote(d, since):
+    """Has a person written to this Mate after this second?"""
+    return any((msg_time(d, p.name) or 0) > since and not head_of(d, p.name).get("from") for p in messages(d)[-30:])
+
+
+def routines_now(d, busy):
+    """The Mate's routines that are going, for the page. `stands`: a step of the Mate's own is open, and nothing is under way that would go on with it."""
+    try:
+        all_of = ROUTINE.going(d)
+        still = bool(all_of) and not busy and not question_in(d)
+        return [dict(ROUTINE.shown(g), stands=still and not ROUTINE.turn(g)["kind"]) for g in all_of]
+    except Exception:
+        return []
+
+
+def routine_send(d, g):
+    """The box's message that sends a Mate on. The step itself stands in the task (ROUTINE.told). The caller holds GATE."""
+    return post_message(d, "From: box\n\n" + ROUTINE_GOES.format(g["title"].replace('"', "'"), g["at"], len(g["steps"])), **({"from": "box"} if housed(d) else {}))
+
+
+def routine_on(name):
+    """A run of this Mate has ended. Where a routine stands at a step of its own, and it neither asks the person something nor has another message, it goes on."""
+    try:
+        with GATE, FILES:
+            d = None if moving(name) else agent_dir(name)
+            if not d or name in WROTE or open_messages(d) or not beast_conf(d)["loop"] or question_in(d):
+                return
+            g = next((g for g in ROUTINE.going(d) if not ROUTINE.turn(g)["kind"] and g["pushed"] < ROUTINE_PUSHES), None)
+            if g:
+                ROUTINE.pushed(d, g["name"])
+                routine_send(d, g)
+                log("routine", name, "goes on with step", g["at"], "of", len(g["steps"]))
+    except Exception:
+        log_exc("routine_on")
+
+
+def routine_change(name, d, body, who=""):
+    """The person begins a routine at the page (do: start), says yes to a step or that it is done (yes, with the step's number `at`), sends the Mate on (go), or
+    ends it (stop): (answer, http code). `text`: what then stands in the conversation as the person's own words; the page says them in its language. The
+    caller holds GATE, so no run begins between the message and the step."""
+    do, which, text, at = body.get("do"), str(body.get("name") or ""), str(body.get("text") or "").strip()[:300], body.get("at")
+    if do not in ("start", "yes", "go", "stop") or do in ("start", "yes") and not text:
+        return {"error": "what"}, 400
+    if who and opened(the_mate(name), who) == "ask":
+        return {"error": "ask"}, 403
+    try:
+        with FILES:
+            st = ROUTINE.state(d)
+            if do == "start":
+                ROUTINE.ready(d, which, st)
+            else:
+                g = ROUTINE.found(d, which, st)
+                if do == "yes" and (at != g["at"] or not ROUTINE.turn(g)["kind"]) or do == "go" and ROUTINE.turn(g)["kind"]:
+                    return {"error": "step", "routines": routines_now(d, False)}, 409     # another device was faster, or the Mate
+            if do == "stop":
+                ROUTINE.stop(d, which)
+            elif do == "go":
+                if not open_messages(d):
+                    routine_send(d, g)
+            else:
+                said, code = write_to(name, d, who, text) if who else ({"ok": True, "id": post_message(d, text)}, 200)
+                if code != 200:
+                    return said, code
+                ROUTINE.start(d, which) if do == "start" else ROUTINE.done(d, which, at)
+        log("routine", name, "the person:", do)
+        return {"ok": True, "routines": routines_now(d, do != "stop")}, 200
+    except ROUTINE.Refused as e:
+        return {"error": e.code}, ROUTINE_CODE.get(e.code, 400)
 
 
 # The door itself. Whoever stands there may be a run that means harm: what it sends is bounded, one that says nothing is not waited
@@ -4292,6 +4466,7 @@ PLEAS_MOST, PLEAS_MAX, PLEAS_KEPT = 5, 10_000, 10      # messages of one person 
 NARROWER = {
     "models": lambda o, g: ([m for m in o if m in g] or None) if o and g else o or g,       # None: nothing is in both, and no run starts (runs_on)
     "internet": lambda o, g: o is True and g is True,
+    "programs_internet": lambda o, g: False,       # none runs in a room
     "signin": lambda o, g: "box" if o == g == "box" else "none",    # nobody's own sign-in is lent, and the box's not to somebody who is to have its own: no run starts then
     "sees": lambda o, g: "own",
     "doors": lambda o, g: "none",       # it writes to no other Mate: that one would answer with its person's rights (at_room)
@@ -4412,7 +4587,7 @@ def furnish(name, first=False):
     Returns how many files were too large or too many. What cannot be read or written now is left for the next time."""
     home, (top, mate) = agent_dir(the_mate(name)), lies(name)
     d, found, over, note = top / mate, [], 0, f"rooms/{name}.json"
-    had, laid = kept(note), {}
+    had, laid, data = kept(note), {}, tuple(f"work/{x}/data/" for x in program_folders(home))     # what a small program keeps does not come along
     try:
         for part_ in ("CLAUDE.md", "ROLE.md", "AGENTS.md") if first else ROOM_HAS:
             at = home / part_
@@ -4420,7 +4595,7 @@ def furnish(name, first=False):
                 dirs[:] = [x for x in dirs if x not in ("node_modules", "__pycache__", ".git")]
                 for n in files_:
                     rel = (folder / n).relative_to(home).as_posix()
-                    if rel not in NOTES:     # guidance/person.md
+                    if rel not in NOTES and not rel.startswith(data):     # guidance/person.md
                         with contextlib.suppress(OSError):
                             found.append((rel, (folder / n).stat()))
         found.sort(key=lambda x: (x[0].startswith("work/"), -x[1].st_mtime_ns if x[0].startswith("work/") else 0))     # of what it made the newest first
@@ -4484,7 +4659,7 @@ def guest_view(mate, who):
     opened_, busy = len(open_messages(d)), bool(r.get("running"))
     state, hold = mate_state(d, harness, bool(c["loop"]), busy, opened_, r.get("last"), None, wait, paid)
     return {"name": name, "harness": harness, "loop": bool(c["loop"]), "job": job_line(home), "moving": MOVING.get(mate) or MOVING.get(name), "open": opened_, "busy": busy,
-            "last": r.get("last"), "state": state, "hold": hold, "model": "", "mine": None, "question": asks(d), "now": run_view(name), "eyes": mate_eyes(harness, model),
+            "last": r.get("last"), "state": state, "hold": hold, "model": "", "mine": None, "question": asks(d), "routines": routines_now(d, busy or bool(opened_)), "now": run_view(name), "eyes": mate_eyes(harness, model),
             "until": datetime.datetime.fromtimestamp(wait, datetime.timezone.utc).isoformat(timespec="seconds") if state == "wait" and wait else None,
             "session": {k: (load_session(name) or {}).get(k) for k in ("context_tokens", "window", "limit", "runs")}, "door": "none", "seen": True, "pages": "me", "common": False,
             "instead": None, "talks": [], "how": opened(mate, who), "of": person_of(home)[1]["name"], "whole": mates()[mate]["whole"], "asked": waiting(name, who)}
@@ -4510,6 +4685,8 @@ def at_room(run, do="", *more):
         raise Not("not noted: from here you note nothing for the others. Keep it in your own files here.")
     if do == "skills" and more[:1] in (("share",), ("unshare",)):
         raise Not("not shared: what you learn here stays here. The person whose Mate you are shares it, or not.")
+    if do == "serve":
+        raise Not("not done: in this room no small program runs. Make a page in work/ that needs none, or tell the person to ask a Mate of their own.")
     return "none" if do == "away" else ""
 
 
@@ -4631,7 +4808,7 @@ def give(name, who):
             return {"error": "taken"}, 409
         MOVING[name] = MOVING[new] = "give"
     try:
-        if not all([end_run(n) for n in (name, *rooms(name))]):
+        if not (all([end_run(n) for n in (name, *rooms(name))]) and end_programs(name)):
             return {"error": "running"}, 503
         d, was = top / mate, mates()[name]
         clear_talk(name, d)
@@ -4641,6 +4818,7 @@ def give(name, who):
         with MAKING:
             set_mate(new, dict(OF_ALL, kinds={k: v for k, v in (was.get("kinds") or {}).items() if not k.startswith(GUEST)}))
             d.rename(Inside(BEASTS, mate))
+            serve_moved(name, new)       # before the next line takes the rest of what goes by the old address
             rest = forget_mate(name)
             try:
                 give_mate(mate, next(w for w, p in all_of.items() if p["place"] == home))
@@ -4648,6 +4826,7 @@ def give(name, who):
                 Inside(BEASTS, mate).rename(d)
                 set_mate(name, was)
                 set_mate(new, None)
+                serve_moved(new, name)
                 raise
         AWAY.note(mate, None, Inside(BEASTS, home))     # one of this name that was deleted there is here again
         log("it belongs to the whole family now:", new, *([f"(not removed: {', '.join(rest)})"] if rest else []))
@@ -5059,7 +5238,7 @@ def forget_runs(name):
 
 def forget_mate(name):
     """What the box keeps about a Mate outside its folder, removed when the Mate is deleted: the record of its
-    conversation (the session), what it has of the file all Mates share and of the list of skills, the records of
+    conversation (the session), its small programs, what it has of the file all Mates share and of the list of skills, the records of
     its runs (what its program printed), its lines in the list of delivered answers, its last run in the box's
     memory, and the conversations Claude Code and Grok keep for the Mate's folder. Returns what could not be removed, in
     words for the box's log.
@@ -5084,6 +5263,10 @@ def forget_mate(name):
     if (CONF / ANEW).exists():
         with small(ANEW) as since:
             since.pop(name, None)
+    if small_programs(name):
+        with small(SERVE) as all_of:
+            for key in small_programs(name):
+                all_of.pop(key, None)
     if not forget_earlier(name):
         left.append("the earlier conversations")
     left += forget_runs(name)
@@ -5186,6 +5369,8 @@ def mate_away(op, name, body=None):
                 return ({"ok": True, "already": True}, 200) if resting else not_found(name)
             if not all([end_run(n) for n in (name, *rooms(name))]):
                 return {"error": f"{name} is at work and its run could not be ended. Try again in a moment.", "code": "running"}, 503
+            if not end_programs(name):
+                return {"error": f"{name} has a small program that could not be ended. Try again in a moment.", "code": "running"}, 503
             AWAY.retire(mate, top)
             with STEPS:
                 RUNS.pop(name, None)
@@ -5201,7 +5386,7 @@ def mate_away(op, name, body=None):
         where = body["where"]
         if not (here if where == "here" else resting):
             return ({"ok": True, "already": True}, 200) if not here and not resting and AWAY.where(mate, top) == "deleted" else not_found(name)
-        if where == "here" and not all([end_run(n) for n in (name, *rooms(name))]):
+        if where == "here" and not (all([end_run(n) for n in (name, *rooms(name))]) and end_programs(name)):
             return {"error": f"{name} is at work and its run could not be ended. Try again in a moment.", "code": "running"}, 503
         left = AWAY.delete(mate, where, top)
         rest = forget_mate(name) if where == "here" or not here else []   # a Mate of this name that is here keeps what is its own
@@ -5259,6 +5444,7 @@ def anew(name, body, who=""):
                     del all_[k]
         if body["notes"]:
             clear_notes(d, name)
+            (d / ROUTINE.STATE).unlink(missing_ok=True)   # what was going has ended with them
         fresh_history(d)
         session_file(name).unlink(missing_ok=True)
         if left := forget_runs(name):
@@ -5362,7 +5548,7 @@ def mate_change(name, what, body, who=""):
     Mate and the write happen as one step (GATE), and not for a Mate the person is putting away right now: no
     write lands in a folder that moves. A Mate that is away is answered with why (not_here). `who`: the person who asks, in a family."""
     with GATE:
-        if what == "message" and GUEST in name and not moving(name) and agent_dir(the_mate(name)):
+        if what in ("message", "routine") and GUEST in name and not moving(name) and agent_dir(the_mate(name)):
             open_room(name)
         d = None if moving(name) else agent_dir(name)
         if not d:
@@ -5375,6 +5561,8 @@ def mate_change(name, what, body, who=""):
                 return write_to(name, d, who, text, pictures)
             id_ = message_id()
             return {"ok": True, "id": post_message(d, lay_pictures(d, id_, text, pictures), id_)}, 200
+        if what == "routine":
+            return routine_change(name, d, body, who)
         if housed(d) and what in ("settings", "harness", "model"):
             frame = person_of(d)[1]
             if what == "settings":
@@ -5673,30 +5861,37 @@ def mate_file(d, rel):
     f = (work / rel).resolve()
     if f != work and work not in f.parents:
         return None
-    if any(part.startswith(".") for part in f.relative_to(work).parts) or not f.exists():
+    rel_ = f.relative_to(work)
+    if any(part.startswith(".") for part in rel_.parts) or not f.exists():
+        return None
+    if f"{rel_.as_posix()}/".startswith(tuple(f"{x}/data/" for x in program_folders(d))):     # what a small program keeps: it says itself who gets what of it
         return None
     return f
 
 
+def title_in(text):
+    m = re.search(r"<title[^>]*>(.*?)</title>", text, re.S | re.I)
+    return re.sub(r"\s+", " ", m.group(1)).strip()[:120] if m else ""
+
+
 def page_title(f):
     try:
-        m = re.search(r"<title[^>]*>(.*?)</title>", begins(f, 3000, "replace")[:6000], re.S | re.I)
-        title = re.sub(r"\s+", " ", m.group(1)).strip() if m else ""
+        return title_in(begins(f, 3000, "replace")[:6000])
     except Exception:
-        title = ""
-    return title[:120]
+        return ""
 
 
 def pages(d):
-    """The pages and PDFs a Mate made, the newest work folder first; in a folder the first page, then the rest."""
-    work = (d / "work").resolve()
+    """The pages and PDFs a Mate made, the newest work folder first; in a folder the first page, then the rest. What lies in the folder of a
+    small program is that program's: it is opened by its own address."""
+    work, its = (d / "work").resolve(), program_folders(d)
     out = []
     if not work.is_dir():
         return out
     seen = 0
     for root, dirs, names in work.walk() if isinstance(work, Inside) else os.walk(work):
         rel_root = Path(root).relative_to(work)
-        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in ("node_modules", "__pycache__"))
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in ("node_modules", "__pycache__") and (rel_root / x).as_posix() not in its)
         if len(rel_root.parts) >= 3:
             dirs[:] = []
         for n in sorted(names):
@@ -5737,6 +5932,352 @@ def pages_index(d):
             "border-color:#33373d}}</style></head><body>"
             f'<a class="up" href="/?view=helfer&amp;h={esc(quote(me))}">&larr; Denmates</a><h1>{esc(name)}</h1>'
             + ("".join(rows) or "<p>&middot;</p>") + "</body></html>").encode()
+
+
+# ---------- small programs that a Mate made (ticket 18) ----------
+# A page forgets. What has to keep something, or to be the same on two phones, needs a program that goes on running. A Mate writes one
+# as a file of Python in a folder of its own in its work/, and tells the box so (bin/den-serve, at_serve); it starts none itself. The box begins
+# it, by the keeper, as a user of its own and shut in more narrowly than a run (server/keeper.py, ask_serve); begins it anew when it falls,
+# and with each start of the box, so that nobody has to think of it; and hands on to it what is asked at /s/<Mate>/<name>/ (H._small).
+# So it lies behind the box's one address, no port is opened to the outside, and nothing is set up in Tailscale. No AI goes with it.
+# What there is stands in the box's list and not in the Mate's folder. One thread looks at the list and at what runs (serve_look), and one
+# rule says what is to run (serve_wanted): so a Mate that retires, comes back or changes hands needs no more than that it is ended first.
+
+SERVE = "serve.json"        # "<the Mate's address>/<name>" -> what (it is for), folder and file below work/, port, on; failed, told (its Mate knows it), said (its last output); title, kind (of its first page)
+SERVED = {}                 # the same key -> Small: what the box knows of it since it began it
+SERVING = threading.RLock() # held where one is begun or ended. Taken before GATE and FILES, never after
+SERVE_NOW = threading.Event()   # something has changed: serve_thread looks at once
+STILL = threading.Event()   # set while the box becomes a family: none runs, for their users change
+SETTLED = threading.Event() # set once each has had its time to begin after the box's start: until then a page that is still open is not sent to a new key (H._small)
+SERVE_EACH, SERVE_ALL, SERVE_PORTS = 3, 10, range(7400, 7500)     # of a Mate, of the box; as PORTS in keeper.py
+SERVE_PAUSES = (5, 30, 120)     # seconds before it is begun again after its first, second and third fall; after one more it stands as failed
+SERVE_STEADY, SERVE_WAIT, SERVE_SAID = 600, 20, 20_000      # seconds after which earlier falls are forgotten; that den-serve waits until it answers; bytes kept of its output
+SERVE_AT_ONCE, SERVE_IN, SERVE_OUT, SERVE_SILENT = 24, 10_000_000, 100_000_000, 60     # requests to one at a time, bytes of a request and of an answer, seconds without a word
+SERVE_NAME, _PART = r"[a-z][a-z0-9-]{0,30}", r"\w[\w .-]{0,60}"
+SERVE_FILE = re.compile(rf"work/({_PART}(?:/{_PART}){{0,3}})/({_PART}\.py)")
+SERVE_STATES = {"runs": "it runs", "starts": "it begins", "waits": "it fell, and is begun again in a moment", "failed": "it fell again and again, and is not begun any more", "stopped": "stopped"}
+SERVE_USAGE = ("usage: den-serve add <name> \"<what it is for>\" work/<folder>/<file.py>   the box keeps it running from now on\n"
+               "       den-serve list | start <name> | stop <name> | log <name> | remove <name>   start: also after you changed it")
+SERVE_FELL = 'Your small program "{}" does not run any more'     # how the box's message to the Mate begins; the page says it in its own words (talk)
+SERVE_TOLD = re.compile(SERVE_FELL.format(f"({SERVE_NAME})"))
+
+
+class Small:
+    """A small program since the box began it: its process at the keeper, its last output, how often it fell. `open`: it was begun with the internet. `up`: it was begun, and that it
+    ended was not seen yet. `ready`: it listens. `looked`: the box has seen its first page. `marked`: that page says what it is. `mark`: what is in it (print_of)."""
+
+    def __init__(self):
+        self.p, self.out, self.heard = None, bytearray(), []
+        self.up = self.ready = self.looked = self.marked = self.open = False
+        self.falls, self.began, self.next, self.mark = 0, 0.0, 0.0, ""
+        self.places = threading.BoundedSemaphore(SERVE_AT_ONCE)
+
+    def runs(self):
+        return self.p is not None and self.p.poll() is None
+
+    def hear(self, pipe, out):
+        with contextlib.suppress(OSError, ValueError), pipe:
+            for part_ in iter(lambda: pipe.read1(65536), b""):
+                with STEPS:
+                    out += part_
+                    del out[:-SERVE_SAID]
+
+    def said(self):
+        for t in self.heard if not self.runs() else ():
+            t.join(1)     # its last words
+        with STEPS:
+            return bytes(self.out).decode("utf-8", "replace").strip()
+
+    def end(self):
+        """End it with all it started, and wait for that. Did it go?"""
+        if self.p is None:
+            return True
+        self.p.kill()
+        try:
+            self.p.wait(SERVE_WAIT)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+
+
+def small_programs(mate):
+    """The small programs of this Mate, by their key in the list. In a room of an opened Mate there are none."""
+    return {k: x for k, x in kept(SERVE).items() if k.rpartition("/")[0] == mate}
+
+
+def program_folders(d):
+    """In which folders below work/ this Mate's small programs lie; in a room those of the Mate it belongs to, for its work/ came along."""
+    return [x["folder"] for x in small_programs(the_mate(address(d))).values()] if (CONF / SERVE).exists() else []
+
+
+def serve_url(key):
+    return f"/s/{quote(key)}/"
+
+
+def serve_wanted(key, x):
+    """Is it to run now? While its Mate is here, and nobody is moving that one; beginning a new conversation with it changes nothing."""
+    mate = key.rpartition("/")[0]
+    return x["on"] and not x.get("failed") and not STILL.is_set() and MOVING.get(mate) in (None, "anew") and agent_dir(mate) is not None
+
+
+def serve_open(key):
+    """Does it reach the internet? As the admin set it for the person whose Mate made it; where one person lives alone: yes."""
+    p = runner_of(agent_dir(key.rpartition("/")[0]))[1]
+    return bool(p) and p["programs_internet"] is True
+
+
+def serve_state(key, x):
+    s = SERVED.get(key)
+    if not x["on"] or x.get("failed"):
+        return "failed" if x["on"] else "stopped"
+    return "runs" if s and s.ready and s.runs() else "waits" if s and s.falls and not s.up else "starts"
+
+
+def serve_said(key):
+    """Its last output: since it was begun, or what the list kept of it."""
+    s = SERVED.get(key)
+    return s and s.said() or (kept(SERVE).get(key) or {}).get("said") or ""
+
+
+def serve_note(key, **what):
+    """Change what the list says of it; not when it was taken off meanwhile."""
+    with small(SERVE) as all_of:
+        if key in all_of:
+            all_of[key].update(what)
+
+
+def serve_begin(key, x):
+    """Begin it, by the keeper. What went wrong stands in its output, and counts as a fall. The caller holds SERVING."""
+    s, (mate, _, name) = SERVED[key], key.rpartition("/")
+    s.p, s.out, s.heard, s.up, s.ready, s.looked, s.began = None, bytearray(), [], True, False, False, time.monotonic()
+    try:
+        d = agent_dir(mate)
+        who, p = runner_of(d)
+        if not p:
+            raise NotKept("this computer has no way to keep a program in")
+        at, tz = {"who": who, "place": p["place"] or HERE}, os.environ.get("TZ") or ""
+        keeper(dict(at, do="person"))[1].close()
+        f = d / "work" / x["folder"] / x["file"]
+        s.mark = print_of(d, f, f.read_bytes() if f.is_file() else b"", PROGRAM_CODE)
+        s.open = p["programs_internet"] is True
+        s.p = Kept(dict(at, do="serve", open=s.open, mate=d.name, folder=x["folder"], file=x["file"], port=x["port"], base=serve_url(key), tz=tz if re.fullmatch(r"[A-Za-z0-9_+/-]{0,64}", tz) else ""))
+    except (NotKept, OSError) as e:
+        s.out += f"The box could not begin it: {e}".encode()
+        return
+    s.p.stdin.close()
+    s.heard = [threading.Thread(target=s.hear, args=(pipe, s.out), daemon=True) for pipe in (s.p.stdout, s.p.stderr)]
+    for t in s.heard:
+        t.start()
+
+
+def serve_look():
+    """One look at the list and at what runs. True when something is on its way, and the next look is to come soon."""
+    soon = False
+    with SERVING:
+        all_of = kept(SERVE)
+        # Also one whose person has the internet for them now, or no more: all of that person's run as one user, so all are ended before the first is begun anew.
+        for key in [k for k, s in SERVED.items() if k not in all_of or not serve_wanted(k, all_of[k]) or s.runs() and s.open != serve_open(k)]:
+            if SERVED[key].end():
+                del SERVED[key]
+        for key, x in all_of.items():
+            if not serve_wanted(key, x):
+                continue
+            s, t = SERVED.setdefault(key, Small()), time.monotonic()
+            if s.up and not s.runs():
+                s.up = s.ready = False
+                if t - s.began > SERVE_STEADY:
+                    s.falls = 0
+                s.falls += 1
+                log("a small program fell:", key, *([f"(code {s.p.returncode})"] if s.p else []))
+                if s.falls > len(SERVE_PAUSES):
+                    serve_failed(key, s)
+                    continue
+                s.next = t + SERVE_PAUSES[s.falls - 1]
+            if not s.up and t >= s.next:
+                serve_begin(key, x)
+            elif s.up and not s.ready and {u for u, _ in listening(x["port"])} == {s.p.uid}:
+                s.ready = True
+                threading.Thread(target=serve_first, args=(key, x, s), daemon=True).start()
+            elif s.up and t - s.began > SERVE_STEADY and (s.falls or x.get("told")):
+                s.falls = 0
+                serve_note(key, told=False)
+            soon = soon or s.up and not s.ready and t - s.began < 30      # one that never listens is looked at as the others are
+    return soon
+
+
+def serve_failed(key, s):
+    """It fell once too often: it stands as failed, also after the box starts again, and its Mate is told, once. When the Mate begins it
+    anew and that does not last either it is not told again, or it would work on it without end; when the person does, it is."""
+    (mate, _, name), said, known = key.rpartition("/"), s.said(), kept(SERVE).get(key) or {}
+    del SERVED[key]
+    serve_note(key, failed=True, told=True, said=said)
+    if known.get("told"):
+        return
+    with GATE:
+        d = None if moving(mate) else agent_dir(mate)
+        if d:
+            post_message(d, f"From: box\n\n{SERVE_FELL.format(name)}: it fell {len(SERVE_PAUSES) + 1} times, and the box does not begin it again by itself. It lies in work/{known['folder']}/{known['file']}. "
+                            f"Find out why, mend it, and begin it with: den-serve start {name}. When you cannot mend it, tell the person so in one sentence. Its last output:\n\n{said[-2000:] or '(it printed nothing)'}",
+                         **({"from": "box"} if housed(d) else {}))
+
+
+def serve_first(key, x, s):
+    """The box's own look at its first page, as nobody (p0): its title, and what it counts as."""
+    b, at = b"", "/"
+    try:
+        for _ in range(4):
+            c, r = serve_ask(s, x["port"], "GET", at, {"Accept": "text/html", **serve_who("", {})}, wait=10)
+            with contextlib.closing(c):
+                to = serve_inside(r.headers.get("Location"), at, x["port"], serve_url(key)) if 300 <= r.status < 400 else None
+                if to is None:
+                    b = r.read(2_000_000) if (r.headers.get("Content-Type") or "").startswith("text/html") else b""
+                    break
+                at = "/" + to
+    except (OSError, http.client.HTTPException, UnicodeError):
+        pass
+    s.marked = bool(KIND.search(b[:50_000])) or not b
+    serve_note(key, title=title_in(b[:6000].decode("utf-8", "replace")), kind=kind_marked(key.rpartition("/")[0], b))
+    s.looked = True
+
+
+def serve_set(key, on, **more):
+    """Its Mate or its person starts it, which begins it anew when it runs, stops it (False), or takes it off the list (None). Did it end before?"""
+    with SERVING:
+        s = SERVED.get(key)
+        said = serve_said(key)
+        if s and not s.end():
+            return False
+        SERVED.pop(key, None)
+        if on is None:
+            with small(SERVE) as all_of:
+                all_of.pop(key, None)
+        else:
+            serve_note(key, on=on, failed=False, said="" if on else said, **more)
+    SERVE_NOW.set()
+    return True
+
+
+def end_programs(mate=None):
+    """End the small programs of a Mate, or all of them, before a folder moves. Did they go? The caller has said first why they are not wanted
+    any more (MOVING, STILL): one that is being begun at this moment is waited for, and ended too."""
+    with SERVING:
+        its = {k: s for k, s in SERVED.items() if mate in (None, k.rpartition("/")[0])}
+        for s in its.values():
+            if s.p:
+                s.p.kill()       # all are told at once
+        gone = [k for k, s in its.items() if s.end()]
+        for k in gone:
+            del SERVED[k]
+        return len(gone) == len(its)
+
+
+def serve_moved(old, new):
+    """The Mate has another address now: its small programs stand in the list by it."""
+    if small_programs(old):
+        with small(SERVE) as all_of:
+            for key in [k for k in all_of if k.rpartition("/")[0] == old]:
+                all_of[f"{new}/{key.rpartition('/')[2]}"] = all_of.pop(key)
+
+
+def serve_opens(mate):
+    """Who opens what this Mate made, for the Mate itself: it would promise a list to the whole family that its person alone can open. That
+    person sets it (mate_settings), and it begins with the person alone."""
+    if not persons():
+        return ""
+    if common(mate) or mates()[mate]["pages"] == "family":
+        return " The whole family can open it."
+    p = person_of(agent_dir(mate))[1]
+    return f" Now only {p['name']} can open it{'' if p['admin'] else ', and the admin'}, nobody else in the family. When others are to use it, say so in your answer: " \
+        f"{p['name']} lets the whole family open it on the box's page, in your own view, below your small programs."
+
+
+def serve_answers(key, word):
+    """For the Mate that has just begun it: wait until it answers, and say its address; or why not, with its last output."""
+    SERVE_NOW.set()
+    name, end, s, fell = key.rpartition("/")[2], time.monotonic() + SERVE_WAIT, None, False
+    while time.monotonic() < end and not fell and not (s and s.looked):
+        time.sleep(0.1)
+        s = SERVED.get(key)
+        fell = bool(s and s.falls and not s.up or (kept(SERVE).get(key) or {}).get("failed"))
+    if s and s.looked and not fell:
+        return f"{word}: {name}. The person opens it at {serve_url(key)} on the box's page. It goes on running by itself, also after the box starts again. What it keeps lies in the folder data beside it." + serve_opens(key.rpartition("/")[0]) + \
+            ("" if s.marked else f' Its first page does not say what it is: lay <meta name="den-kind" content="game"> into its head (game, learn or other), then: den-serve start {name}')
+    said = serve_said(key)[-3000:]
+    raise Not(f"{name} does not run: it ended. Mend it, then: den-serve start {name}. Its last output:\n{said or '(it printed nothing)'}" if fell else
+              f"{name} runs, but does not listen on its port, so nobody can open it. It has to listen on 127.0.0.1 and on the port that stands in the environment: int(os.environ[\"PORT\"]). Mend it, then: den-serve start {name}."
+              + (f" Its last output:\n{said}" if said else ""))
+
+
+def serve_thread():
+    while True:
+        SERVE_NOW.clear()
+        soon = False
+        try:
+            soon = serve_look()
+        except Unreadable:      # what runs goes on; loop_thread says it
+            pass
+        except Exception:
+            log_exc("small programs")
+        if not soon:
+            SETTLED.set()
+        SERVE_NOW.wait(0.3 if soon else 2)
+
+
+# What is asked of one, and what comes back. A person's run cannot reach these ports, and a program can answer only at its own (keeper.py). But
+# where the kernel holds nobody from taking a port that is free, another person's program could stand there while this one is down. So the box looks who listens
+# before it connects and once more after, and only then says a word: what is typed there, and who types it, is for this program alone.
+
+def listening(port):
+    """Who listens on this port inside the box, from the system's own list: {(user, socket)}."""
+    found = set()
+    for table in ("tcp", "tcp6"):
+        with contextlib.suppress(FileNotFoundError), open(f"/proc/net/{table}") as f:
+            for row in f:
+                x = row.split()
+                if x[3] == "0A" and x[1].endswith(f":{port:04X}"):
+                    found.add((int(x[7]), x[9]))
+    return found
+
+
+def serve_ask(s, port, method, path, headers, body=b"", wait=SERVE_SILENT):
+    """Ask it: (the connection, the answer). OSError where it is not the one that listens there."""
+    there = listening(port)
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=wait)
+    try:
+        c.connect()
+        if not s.p or {u for u, _ in there} != {s.p.uid} or listening(port) != there:
+            raise ConnectionRefusedError("it does not listen there")
+        c.putrequest(method, path, skip_accept_encoding=True)
+        for k, v in headers.items():
+            c.putheader(k, v)
+        c.endheaders(body or None)
+        return c, c.getresponse()
+    except BaseException:
+        c.close()
+        raise
+
+
+def serve_who(who, p):
+    """Who asks, for the program. It believes these lines, for the box takes out what a browser sends under their names. The name is written as in
+    an address, since a header holds plain letters only. Nobody, for the box's own look: p0."""
+    return {"X-Den-Who": who or "p0", "X-Den-Name": quote(p.get("name") or ""), "X-Den-Admin": str(int(p.get("admin") is True)), "X-Den-Child": str(int(p.get("kind") == "child"))}
+
+
+def serve_inside(to, at, port, base):
+    """Where a program sends the browser on, as the address below its own; None when that is somewhere else. It was asked at `at`, and may name what
+    it sees, /list, or its address at the box, /s/@Mia/spiele/liste/list."""
+    try:
+        u = urlparse(urljoin(f"http://127.0.0.1:{port}{at}", to or ""))
+        if not to or u.scheme != "http" or u.netloc not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return None
+    except ValueError:
+        return None
+    path = u.path
+    for own in (base, unquote(base)):
+        if f"{path}/".startswith(own):
+            path = path[len(own) - 1:]
+            break
+    return quote(path.lstrip("/"), safe="/%:@!$&'()*+,;=~-._") + (f"?{quote(u.query, safe=string.punctuation)}" if u.query else "") + (f"#{quote(u.fragment, safe=string.punctuation)}" if u.fragment else "")
 
 
 # ---------- network: Tailscale inside the box (optional, off until the person switches it on) ----------
@@ -6294,20 +6835,20 @@ def report():
 # Every request is held against this table before anything else is done with it (H._family), and an address that is not in it
 # is refused. A box with one person has no use for it.
 #   all      everybody, also who has not signed in         person   everybody who has
-#   mate     the person whose Mate it is                   pages    whoever may open that Mate's pages, as its person set it
+#   mate     the person whose Mate it is                   pages    whoever may open that Mate's pages and small programs, as its person set it
 #   read, write  the same, and with the family's own Mates (common) everybody who has signed in
 #   anew     the person whose Mate it is
 # The admin may do all of it. The family itself is nobody who signs in. In a room (@Tom/schule~p3, ticket 46) whoever it is for may read,
 # write, begin anew and open the pages, as long as the Mate is open to that person; the person whose Mate it is, and the admin, only read.
 MAY = {
     "all": ["GET /", "GET /index.html", "GET /icon.svg", "GET /favicon.ico", "GET /fonts/*", "GET /api/who", "POST /api/signin", "POST /api/signout"],
-    "person": ["GET /api/state", "POST /api/asked", "GET /api/grapevine", "POST /api/me", "GET /api/know", "POST /api/know", "GET /api/shared", "POST /api/shared", "GET /api/play", "POST /api/play"],
+    "person": ["GET /api/state", "GET /api/made", "POST /api/asked", "GET /api/grapevine", "POST /api/me", "GET /api/know", "POST /api/know", "GET /api/shared", "POST /api/shared", "GET /api/play", "POST /api/play"],
     "read": ["GET /api/agents/*/talk", "GET /api/agents/*/picture"],
-    "write": ["POST /api/agents/*/message", "POST /api/agents/*/halt"],
+    "write": ["POST /api/agents/*/message", "POST /api/agents/*/halt", "GET /api/agents/*/routines", "POST /api/agents/*/routine"],
     "anew": ["POST /api/agents/*/anew"],
-    "mate": ["GET /api/agents/*/files", "GET /api/agents/*/skills",
+    "mate": ["GET /api/agents/*/files", "GET /api/agents/*/skills", "GET /api/agents/*/program", "POST /api/agents/*/program",
              *(f"POST /api/agents/*/{what}" for what in ("harness", "model", "settings", "start", "stop", "retire", "restore", "delete"))],
-    "pages": ["GET /m/*", "GET /api/agents/*/pages"],
+    "pages": ["GET /m/*", "GET /s/*", "GET /api/agents/*/pages"],
     "admin": ["GET /design/*", "GET /api/agents/*/earlier", "POST /api/agents/*/kind", "POST /api/agents/*/give", "GET /api/family", "POST /api/family/*", "GET /api/report",
               "GET /api/login/*", "POST /api/login/*", "POST /api/network/*", "POST /api/keys", "POST /api/update", "POST /api/box/look", "POST /api/box/renew", "POST /api/settings", "POST /api/test/*"],
 }
@@ -6362,7 +6903,7 @@ def own_settings(who, st):
     return {k: p.get(k) or st.get(k) for k in ("language", "look")}
 
 
-OF_MATE = ("name", "harness", "loop", "job", "moving", "open", "busy", "state", "hold", "until", "model", "mine", "question", "now", "session",
+OF_MATE = ("name", "harness", "loop", "job", "moving", "open", "busy", "state", "hold", "until", "model", "mine", "question", "routines", "now", "session",
            "door", "seen", "pages", "common", "instead", "talks", "lets", "whole", "guests", "how", "of", "asked")
 OF_RUN = ("ok", "secs", "at", "continued", "model", "answers", "answer_secs", "answer_wait")
 
@@ -6400,6 +6941,7 @@ def family_view():
 # it can be seen, says so every few seconds, and closes it when the time is over. The game, in its sandbox, reaches neither.
 # What a child has to learn with is opened the same way and has no end: only its time is counted, so that the admin sees how
 # long a child played and learned, today and in the last seven days (spent).
+# A small program (/s/<Mate>/<name>/) is all of this too, by its first page. Among the pages of its Mate it is called /<name>: no page's name begins so.
 
 KINDS = ("game", "learn", "other")
 KIND = re.compile(rb"""<meta\s(?=[^>]*\bname\s*=\s*["']?den-kind\b)[^>]*\bcontent\s*=\s*["']?\s*(game|learn|other)""", re.I)
@@ -6408,6 +6950,7 @@ PAST = 60               # days of which the box keeps how long each person playe
 SITTING = {}            # (the device, the Mate, the page) -> when it was last heard of, the mark of what is open there, and what it counts as
 SITS = 60               # seconds after which a page that says nothing plays no longer
 CODE = (".js", ".mjs", ".css", ".json", ".svg")
+PROGRAM_CODE = (*CODE, ".py", ".html", ".htm")
 
 
 def limited(p):
@@ -6432,10 +6975,20 @@ def kind_marked(name, b):
     return "game" if child and SCRIPT.search(b) else "other"
 
 
-def kind_of(name, rel, b):
+def kind_said(name, rel):
+    """What the admin says that it counts as, or ""."""
     kinds = (mates().get(the_mate(name)) or {}).get("kinds") or {}
     said = kinds.get(kind_key(name, rel)) or kinds.get(rel)     # in a room the copy of a page counts as the page does
-    return said if said in KINDS else kind_marked(name, b)
+    return said if said in KINDS else ""
+
+
+def kind_of(name, rel, b):
+    return kind_said(name, rel) or kind_marked(name, b)
+
+
+def kind_program(key, x):
+    """The same of a small program: its first page was looked at when it began (serve_first)."""
+    return kind_said(key.rpartition("/")[0], "/" + key.rpartition("/")[2]) or x.get("kind") or "other"
 
 
 def kind_key(name, rel):
@@ -6445,13 +6998,13 @@ def kind_key(name, rel):
 
 
 def set_kind(name, given):
-    """The admin says what a page counts as; null: as its Mate marked it."""
+    """The admin says what a page or a small program (/<name>) counts as; null: as its Mate marked it."""
     rel, kind = given.get("file"), given.get("kind")
     if kind is not None and kind not in KINDS:
         raise No("kind")
     d = agent_dir(name)
-    f = mate_file(d, rel) if d and isinstance(rel, str) and rel and "\0" not in rel else None
-    if f is None or not f.is_file() or not is_page(f):
+    f = mate_file(d, rel) if d and isinstance(rel, str) and rel and "\0" not in rel and rel[0] != "/" else None
+    if (f is None or not f.is_file() or not is_page(f)) and not (isinstance(rel, str) and rel[:1] == "/" and f"{name}{rel}" in small_programs(name)):
         raise No("not found", 404)
     with FILES:
         mate, key = the_mate(name), kind_key(name, rel)
@@ -6459,15 +7012,16 @@ def set_kind(name, given):
         set_mate(mate, {"kinds": dict(kinds, **({key: kind} if kind else {}))})
 
 
-def print_of(d, f, b):
-    """The mark of what is in a game: its page, and the code that lies beside it or in folders below."""
-    h, work, top = hashlib.sha256(b), (d / "work").resolve(), f.parent
+def print_of(d, f, b, code=CODE):
+    """The mark of what is in a game: its page, and the code that lies beside it or in folders below. Of a small program its file, and what lies there
+    (PROGRAM_CODE); never what it keeps, which changes with each move."""
+    h, work, top, data = hashlib.sha256(b), (d / "work").resolve(), f.parent, {f"{x}/data" for x in program_folders(d)}
     found = [f.parent / n for n in sorted(x.name for x in top.iterdir() if x.is_file())]
     if top != work:
-        for low in sorted((x for x in top.iterdir() if x.is_dir() and not x.name.startswith(".") and x.name != "node_modules"), key=str):
+        for low in sorted((x for x in top.iterdir() if x.is_dir() and not x.name.startswith(".") and x.name != "node_modules" and x.relative_to(work).as_posix() not in data), key=str):
             found += sorted((x for x in low.iterdir() if x.is_file()), key=str)
     for x in found[:200]:
-        if x.suffix.lower() in CODE and x != f:
+        if x.suffix.lower() in code and x != f:
             try:
                 h.update(x.name.encode() + b"\0" + x.read_bytes())
             except OSError:
@@ -6547,20 +7101,38 @@ def page_at(path):
     return name, d, f, f.relative_to((d / "work").resolve()).as_posix(), f.read_bytes()
 
 
+def opened_at(path):
+    """What an address below /m/ or /s/ names: (its Mate, its name in the list of that Mate, its title, what it counts as, a way to get its mark, whether it can
+    be opened now)."""
+    way = [x for x in urlparse(path if isinstance(path, str) else "").path.split("/") if x]
+    if way[:1] != ["s"]:
+        name, d, f, rel, b = page_at(path)
+        return name, rel, page_title(f) or f.parent.name, kind_of(name, rel, b), lambda: print_of(d, f, b), True
+    name, n = named(way)
+    short = unquote(way[n]) if len(way) > n else ""
+    key = f"{name}/{short}"
+    x, s = small_programs(name).get(key) if agent_dir(name) else None, SERVED.get(key)
+    if not x:
+        raise No("not found", 404)
+    return name, f"/{short}", x.get("title") or short, kind_program(key, x), lambda: s.mark if s else "", serve_state(key, x) == "runs"
+
+
 def play_open(who, device, path):
     """Somebody opens a game: what the page needs to show it and to count. `src` is missing when there is no time left."""
-    name, d, f, rel, b = page_at(path)
+    name, rel, title, kind, mark, open_ = opened_at(path)
     if not may(who, "pages", name):
         raise No("not found", 404)
-    p, kind, mark = persons()[who], kind_of(name, rel, b), print_of(d, f, b)
-    said = {"mate": name, "file": rel, "title": page_title(f) or f.parent.name, "kind": kind, "mine": may(who, "write", name), "each": p["play_each"], "day": p["play"], **(play_left(who, mark) if kind == "game" else {"left": None, "by": None})}
+    p, mark = persons()[who], mark()
+    said = {"mate": name, "file": rel, "title": title, "kind": kind, "mine": may(who, "write", name), "each": p["play_each"], "day": p["play"], **(play_left(who, mark) if kind == "game" else {"left": None, "by": None})}
     if not watched(p, kind):
         return dict(said, left=None, by=None)
+    if not open_:
+        raise No("stopped", 409)       # a small program that does not run now
     if said["left"] != 0:
         for old in [k for k, v in list(SITTING.items()) if time.monotonic() - v[0] > 86400]:
             SITTING.pop(old, None)
         SITTING[device, name, rel] = time.monotonic(), mark, kind
-        said["src"] = f"/m/~{page_key(device, name)}/{quote(name)}/{quote(rel)}"
+        said["src"] = f"/s/~{program_key(device, name + rel)}/{quote(name + rel)}/" if rel[0] == "/" else f"/m/~{page_key(device, name)}/{quote(name)}/{quote(rel)}"
     return said
 
 
@@ -6569,11 +7141,11 @@ def play_on(who, device, path, secs):
     of the box, when nothing is known of it, half a minute at most."""
     if isinstance(secs, bool) or not isinstance(secs, (int, float)) or not 0 <= secs <= 86400:
         raise No("what")
-    name, d, f, rel, b = page_at(path)
+    name, rel, title, kind_, mark, _ = opened_at(path)
     if not may(who, "pages", name):
         raise No("not found", 404)
     at = time.monotonic()
-    last, mark, kind = SITTING.get((device, name, rel)) or (at - 28, print_of(d, f, b), kind_of(name, rel, b))
+    last, mark, kind = SITTING.get((device, name, rel)) or (at - 28, mark(), kind_)
     if not watched(persons()[who], kind):
         return {"left": None, "by": None}
     with playing(who) as mine:
@@ -6584,7 +7156,7 @@ def play_on(who, device, path, secs):
         else:
             mine["learn"] = round(mine["learn"] + add, 1)
         page = mine["pages"].setdefault(f"{name}/work/{rel}", ["", kind, 0])
-        page[:] = page_title(f) or f.parent.name, kind, round(page[2] + add, 1)
+        page[:] = title, kind, round(page[2] + add, 1)
     left_ = play_left(who, mark) if kind == "game" else {"left": None, "by": None}
     if left_["left"] == 0:
         SITTING.pop((device, name, rel), None)
@@ -6616,6 +7188,49 @@ def pages_for(who, d):
     return list_
 
 
+def programs_for(who, d):
+    """The small programs of a Mate as the page shows them; in a family also what each counts as, as with its pages."""
+    out, name = [], address(d)
+    for key, x in small_programs(name).items():
+        s, short = SERVED.get(key), key.rpartition("/")[2]
+        out.append({"name": short, "what": x["what"], "title": x.get("title") or short, "url": serve_url(key), "file": f"/{short}", "path": f"work/{x['folder']}/{x['file']}", "state": serve_state(key, x)})
+        if who:
+            out[-1]["as"] = kind_program(key, x)
+            if persons()[who]["admin"]:
+                out[-1]["marked"] = x.get("kind") or "other"
+            if out[-1]["as"] == "game" and limited(persons()[who]) and s:
+                out[-1].update(play_left(who, s.mark))
+    return out
+
+
+def program_view(name, d, given):
+    """One small program for the person whose Mate it is: with its last output."""
+    key = f"{name}/{given}"
+    if key not in small_programs(name):
+        raise No("not found", 404)
+    return dict(next(x for x in programs_for("", d) if x["name"] == given), out=serve_said(key))
+
+
+def program_change(name, given):
+    """The person starts a small program, or stops it: (answer, http code)."""
+    d, key = None if moving(name) else agent_dir(name), f"{name}/{given.get('name')}"
+    if not d:
+        return not_here(name)
+    if key not in small_programs(name):
+        return {"error": "not found"}, 404
+    if given.get("do") not in ("start", "stop"):
+        return {"error": "what"}, 400
+    if not serve_set(key, given["do"] == "start", told=False):
+        return {"error": "running"}, 503
+    return {"ok": True, "program": program_view(name, d, given["name"])}, 200
+
+
+def made(who):
+    """All there is to open here, for this person: of each Mate whose pages it may open its small programs and its pages, the Mates that have none left out."""
+    all_of = mate_folders() + [agent_dir(n) for n in (rooms() if who else ()) if n.endswith(GUEST + who)]
+    return [x for d in all_of if d and (not who or may(who, "pages", address(d))) and (x := {"mate": address(d), "programs": programs_for(who, d), "pages": pages_for(who, d)}) and (x["programs"] or x["pages"])]
+
+
 # A page that a Mate made runs scripts, and a Mate can be a child's: on the box's own address such a script could drive the box
 # as whoever opens the page. So in a family it is shown in a sandbox, without an address of its own. The browser then keeps
 # nothing for it (localStorage: STAND_IN holds it in the page's own address, behind "#~", so that it outlives a reload but not
@@ -6639,9 +7254,42 @@ def page_key(device, name):
     return key
 
 
+# A small program is shown in that sandbox everywhere, also in a box with one person, and may send a form. It asks its own address and no other: its rules
+# name it. The key stands for this device, this Mate and this one program, and for one person who lives alone also for the page's password: who has
+# opened it with that need not give it with every line the program's page sends, which the browser does not do for a page without an address of its own.
+# A key ends with the box's process. A page that is still open then is told so (401), and SERVE_AGAIN loads it anew.
+
+PROGRAM_KEYS = {}       # key -> (the device, the Mate and the program, how the page was locked then)
+SERVE_AGAIN = (b'<script>(function(f){if(f)window.fetch=function(){return f.apply(this,arguments).then(function(r){if(r.status===401&&r.headers.get("X-Den-Again")){'
+               b'if(parent!==window)parent.postMessage({den:"again"},"*");else location.reload()}return r})}})(window.fetch)</script>')
+SERVE_ON = ("accept", "accept-language", "content-type", "range", "if-match", "if-none-match", "if-modified-since", "if-unmodified-since", "if-range", "last-event-id", "user-agent")     # what of a request goes to the program
+SERVE_BACK = ("content-type", "cache-control", "etag", "last-modified", "content-disposition", "accept-ranges", "content-range", "retry-after")     # and of its answer to the browser
+SERVE_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
+
+
+def lock_now():
+    """A mark that changes with the page's password."""
+    return hashlib.sha256(f"{PASSWORD} {settings().get('password_hash') or ''}".encode()).hexdigest()[:16]
+
+
+def program_key(device, at):
+    lock = lock_now()
+    key = hmac.new(PAGE_SECRET, f"program {device} {at} {lock}".encode(), "sha256").hexdigest()[:32]
+    PROGRAM_KEYS[key] = device, at, lock
+    return key
+
+
+def program_rules(hosts, at, ctype):
+    """What the browser lets this answer do: load, ask and send at the program's own address, and nowhere else."""
+    if ctype.startswith("application/pdf"):       # the browser's own viewer shows none in a sandbox
+        return "frame-ancestors 'self'"
+    own = " ".join(h + at for h in hosts)
+    return f"default-src {own} 'unsafe-inline' data: blob:; connect-src {own}; form-action {own}; base-uri {own}; frame-ancestors 'self'" + SANDBOX + " allow-forms"
+
+
 def named(parts):
-    """The Mate a request's address names, and what stands behind it: /api/agents/<Mate>/<what>, /m/<Mate>/<path>."""
-    if parts[:1] == ["m"]:
+    """The Mate a request's address names, and what stands behind it: /api/agents/<Mate>/<what>, /m/<Mate>/<path>, /s/<Mate>/<program>/<path>."""
+    if parts[:1] in (["m"], ["s"]):
         first = unquote(parts[1]) if len(parts) > 1 else ""
         two = first.startswith(MARK) and "/" not in first and len(parts) > 2   # /m/@Tom/schule/...
         return (f"{first}/{unquote(parts[2])}" if two else first), 3 if two else 2
@@ -6751,11 +7399,11 @@ class H(BaseHTTPRequestHandler):
         if may(self.who, right, named(parts)[0] if right in ("mate", "read", "write", "anew", "pages") else ""):
             return True
         if not self.who:
-            if parts[0] == "m":   # somebody opens a link: the page asks who it is, and then goes there
+            if parts[0] in ("m", "s"):   # somebody opens a link: the page asks who it is, and then goes there
                 self.close_connection = True
                 return self._redirect("/?then=" + quote(self.path)) or False
             return self._refuse(401, "signin")
-        return self._refuse(403, "admin") if right == "admin" else self._refuse(404, "not found" if parts[0] == "m" else "no such agent")
+        return self._refuse(403, "admin") if right == "admin" else self._refuse(404, "not found" if parts[0] in ("m", "s") else "no such agent")
 
     def _whose(self):
         """The folder of the person who asks, where it sees no more than its own; None for the admin and in a box with one person."""
@@ -6822,7 +7470,128 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             return {}
 
+    # What is asked at /s/ goes to a small program, whatever the method; every other address takes GET and POST only.
+
+    def _other(self):
+        if self.path.startswith("/s/"):
+            return self._small()
+        self.close_connection = True
+        self.send_error(501, f"Unsupported method ({self.command!r})")
+
+    do_HEAD = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _other
+
+    def _small_no(self, code, why, **more):
+        """An answer of the box in the place of a program: that one's page, which has no address of its own, may read it."""
+        self.close_connection = True      # what the request still carries is not read
+        self._json({"error": why}, code, {"Access-Control-Allow-Origin": "null", "Access-Control-Expose-Headers": "X-Den-Again, Retry-After", **{k.replace("_", "-"): v for k, v in more.items()}})
+
+    def _small(self):
+        """A request for a small program that a Mate made: /s/<Mate>/<name>/... leads to its address with a key, /s/~<key>/<Mate>/<name>/..., and there
+        what is asked goes to the program and what it says comes back, each with the lines that are named above and no others."""
+        if not host_ok(self.headers.get("Host")):
+            return self._refuse(403, "This is not an address the box answers to.")
+        raw, _, query = self.path.partition("?")
+        way, key = raw.split("/")[2:], ""
+        if way[0].startswith("~"):
+            key = way.pop(0)[1:]
+        dest = self.headers.get("Sec-Fetch-Dest")
+        opens = dest in ("document", "iframe", "frame") if dest else "text/html" in (self.headers.get("Accept") or "")     # somebody opens it, and no script of its page asks
+        if self.command == "OPTIONS":     # a browser asks first whether a page without an address may ask
+            self.send_response(204)
+            for k, v in (("Origin", "null"), ("Methods", ", ".join(SERVE_METHODS)), ("Headers", ", ".join(SERVE_ON)), ("Expose-Headers", "X-Den-Again, Retry-After")):
+                self.send_header(f"Access-Control-Allow-{k}" if "-" not in k else f"Access-Control-{k}", v)
+            self.send_header("Access-Control-Max-Age", "600")
+            return self.end_headers()
+        try:
+            mate, n = named(["s", *way]) if way and way[0] else ("", 1)
+            at, rest = f"{mate}/{unquote(way[n - 1]) if len(way) >= n else ''}", way[n:]
+            device, own, lock = PROGRAM_KEYS.get(key) or ("", "", "")
+            all_of = persons()
+            who = "" if own != at or not own else signed_in_as(device) if all_of else "" if device or lock != lock_now() else ONE
+            if key and not who and not (opens and self.command == "GET"):
+                if not SETTLED.is_set():      # the box has just begun: loaded anew now, the page would find that its program does not run yet. It says nothing of any one program
+                    return self._small_no(503, "stopped", Retry_After="1")
+                return self._small_no(401, "key", X_Den_Again="1")
+            if not who:           # without a key: whoever may come in gets one
+                if self.command != "GET":
+                    return self._small_no(401, "key")
+                self.path = "/s/" + "/".join(way) + ("?" + query if query else "")
+                if not self._door():
+                    return
+                who = self.who or ONE
+            elif all_of and not may(who, "pages", mate):
+                return self._small_no(404, "not found")
+            x, s, p = small_programs(mate).get(at), SERVED.get(at), all_of.get(who) or ALONE_RECORD
+            if not x or not agent_dir(mate):
+                return self._small_no(404, "not found")
+            if opens and all_of and watched(p, kind_program(at, x)) and not (own and plays(device, mate, "/" + at.rpartition("/")[2]) and (dest or "iframe") == "iframe"):
+                return self._redirect("/?play=" + quote(serve_url(at), safe=""))    # it is opened inside the box's page, which counts (play_open)
+            if not s or not s.ready or not s.runs():
+                return self._redirect("/?view=gemacht") if opens and dest in (None, "document") else self._small_no(503, "stopped", Retry_After="5")
+            if not own or own != at or len(way) == n:      # the last: so that the page's own links start in its folder
+                return self._redirect(f"/s/~{key if own == at else program_key(self.device, at)}/{quote(at)}/" + quote("/".join(rest), safe=string.punctuation) + ("?" + quote(query, safe=string.punctuation) if query else ""))
+            size = self.headers.get("Content-Length") or "0"
+            if self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,18}", size):
+                return self._small_no(411, "length")
+            if int(size) > SERVE_IN:
+                return self._small_no(413, "large")
+            if not s.places.acquire(blocking=False):
+                return self._small_no(503, "busy", Retry_After="1")
+            try:
+                self.connection.settimeout(SERVE_SILENT)
+                body = self.rfile.read(int(size))
+                if len(body) < int(size):
+                    self.close_connection = True
+                    return
+                self._hand_on(s, x["port"], at, key, "/" + quote("/".join(rest), safe=string.punctuation) + ("?" + quote(query, safe=string.punctuation) if query else ""), body, serve_who(who, p))
+            finally:
+                s.places.release()
+        except Unreadable:
+            self._unreadable()
+        except (OSError, http.client.HTTPException):     # whoever asked has gone
+            self.close_connection = True
+
+    def _hand_on(self, s, port, at, key, path, body, who):
+        """Ask the program, and hand its answer on while it comes."""
+        self.close_connection = True
+        try:
+            c, r = serve_ask(s, port, self.command, path, {**{k: v for k in SERVE_ON if (v := self.headers.get(k))}, **who, **({"Content-Length": str(len(body))} if body or self.command in ("POST", "PUT", "PATCH") else {})}, body)
+        except (OSError, http.client.HTTPException, UnicodeError):
+            return self._small_no(503, "silent", Retry_After="5")
+        with contextlib.closing(c):
+            ctype, size, own = r.headers.get("Content-Type") or "", r.headers.get("Content-Length") or "", f"/s/~{key}/{quote(at)}/"
+            if not 200 <= r.status < 600:
+                return self._small_no(502, "answer")
+            bare = self.command == "HEAD" or r.status in (204, 304)
+            lay = STAND_IN + SERVE_AGAIN if ctype.lower().startswith("text/html") and r.status != 206 else b""
+            first = b"" if bare else r.read1(65536)
+            while lay and not bare and len(first) < 1024 and (more := r.read1(65536)):      # the line that says what kind of page it is stands in there
+                first += more
+            if lay and not bare:
+                end = (DOCTYPE.match(first) or re.match(b"", first)).end()
+                first = first[:end] + lay + first[end:]
+            self.send_response(r.status)
+            for k in SERVE_BACK:
+                if v := r.headers.get(k):
+                    self.send_header(k, re.sub(r"[\r\n]+", " ", v))
+            if size.isdigit() and not (bare and lay):
+                self.send_header("Content-Length", str(int(size) + (len(lay) if not bare else 0)))
+            if (to := r.headers.get("Location")) and (to := serve_inside(to, path, port, serve_url(at))) is not None:
+                self.send_header("Location", own + to)
+            hosts = {h for h in ((self.headers.get(k) or "").strip().lower() for k in ("Host", "X-Forwarded-Host")) if re.fullmatch(r"[a-z0-9.-]+(:\d+)?", h) and host_ok(h)}
+            for k, v in {"Content-Security-Policy": program_rules(sorted(hosts), own, ctype.lower()), "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Access-Control-Allow-Origin": "null",
+                         "Access-Control-Expose-Headers": "X-Den-Again, Retry-After, ETag, Content-Range, Content-Disposition", **({} if r.headers.get("Cache-Control") else {"Cache-Control": "no-cache"})}.items():
+                self.send_header(k, v)
+            self.end_headers()
+            out = 0
+            while first and out < SERVE_OUT:
+                self.wfile.write(first)
+                out += len(first)
+                first = r.read1(65536)
+
     def do_GET(self):
+        if self.path.startswith("/s/"):
+            return self._small()
         if not self._door():
             return
         u = urlparse(self.path)
@@ -6941,6 +7710,8 @@ class H(BaseHTTPRequestHandler):
                                          "fixed": bool(os.environ.get("DEN_OPENCODE_MODEL"))},
                             **({"me": me(self.who), "reads": [], "persons": signs(self.who), "others": [], "wishes": wishes(self.who), "asked": asked_of(self.who),
                                 "know": know_now(self.who)} if self.who else {})})
+            elif u.path == "/api/made":        # every page and small program there is to open
+                self._json({"made": made(self.who)})
             elif u.path == "/api/report":
                 self._json({"text": report()})
             elif u.path == "/api/know":
@@ -6961,7 +7732,7 @@ class H(BaseHTTPRequestHandler):
                 name, what = unquote("/".join(parts[2:-1])), parts[-1]
                 d = agent_dir(name)
                 if not d and GUEST in name and what in ("talk", "pages") and agent_dir(the_mate(name)):     # nothing was written there yet
-                    return self._json({"pages": []} if what == "pages" else {"talk": [], "sent": [], "open": [], "mate": {k: v for k, v in guest_view(*name.split(GUEST)).items() if k in ("state", "hold", "busy", "open", "now", "question", "until", "eyes")}, "anew": False})
+                    return self._json({"pages": [], "programs": []} if what == "pages" else {"talk": [], "sent": [], "open": [], "mate": {k: v for k, v in guest_view(*name.split(GUEST)).items() if k in ("state", "hold", "busy", "open", "now", "question", "routines", "until", "eyes")}, "anew": False})
                 if not d:
                     return self._json(*not_here(name))   # also says when the person retired or deleted that Mate
                 if what == "talk":
@@ -6984,9 +7755,13 @@ class H(BaseHTTPRequestHandler):
                 elif what == "files":
                     self._json(files(d, q.get("path", [""])[0]))
                 elif what == "pages":
-                    self._json({"pages": pages_for(self.who, d)})
+                    self._json({"pages": pages_for(self.who, d), "programs": programs_for(self.who, d)})
+                elif what == "program":   # one of its small programs, with its last output
+                    self._json(program_view(name, d, q.get("name", [""])[0]))
                 elif what == "skills":
-                    self._json(skills_view(d))   # what it can do and knows: read from its files at this look
+                    self._json(dict(skills_view(d), routines=ROUTINE.view(d)))   # what it can do and knows: read from its files at this look
+                elif what == "routines":
+                    self._json({"routines": ROUTINE.view(d)})
                 else:
                     self._json({"error": "?"}, 404)
             else:
@@ -7000,6 +7775,8 @@ class H(BaseHTTPRequestHandler):
             self._json({"error": str(e)}, 500)
 
     def do_POST(self):
+        if self.path.startswith("/s/"):
+            return self._small()
         if not self._door(post=True):
             return
         parts = [p for p in urlparse(self.path).path.split("/") if p]
@@ -7107,8 +7884,11 @@ class H(BaseHTTPRequestHandler):
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "anew":
                 self._json(*anew(unquote("/".join(parts[2:-1])), body, self.who))   # the window is emptied, and the Mate begins anew
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "kind" and self.who:
-                set_kind(unquote("/".join(parts[2:-1])), given)   # what a page counts as: a game, learning or something else
-                self._json({"ok": True, "pages": pages_for(self.who, agent_dir(unquote("/".join(parts[2:-1]))))})
+                set_kind(unquote("/".join(parts[2:-1])), given)   # what a page or a small program counts as: a game, learning or something else
+                d = agent_dir(unquote("/".join(parts[2:-1])))
+                self._json({"ok": True, "pages": pages_for(self.who, d), "programs": programs_for(self.who, d)})
+            elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "program":
+                self._json(*program_change(unquote("/".join(parts[2:-1])), given))   # the person starts or stops a small program
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "give" and self.who:
                 self._json(*give(unquote("/".join(parts[2:-1])), self.who))   # one of the admin's own becomes the whole family's
             elif len(parts) >= 4 and parts[:2] == ["api", "agents"] and parts[-1] == "halt":
@@ -7213,6 +7993,7 @@ def main():
         pass
     threading.Thread(target=ts_boot, daemon=True).start()
     threading.Thread(target=loop_thread, daemon=True).start()
+    threading.Thread(target=serve_thread, daemon=True).start()
     threading.Thread(target=update_thread, daemon=True).start()
     log(f"den: http://{BIND}:{PORT}/  beasts={BEASTS}")
     Page((BIND, PORT), H).serve_forever()

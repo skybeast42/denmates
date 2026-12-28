@@ -21,9 +21,10 @@ description: Answer the oldest open message in talk/inbox. Use when told "tick" 
 4. Before you work, run `ls guidance`. If a file or folder there fits the message, read it and follow it. The
    same for a skill of your own, and for a skill or field all Mates share (`den-skills` lists them).
 5. Do what the message asks, within your role and the rules in `AGENTS.md`.
+   - If your task names a step of a routine and the message belongs to it, do that step and report it so.
    - Something to keep (a text, a list, a plan): it goes into a folder in `work/`, named as `AGENTS.md` says
      under "Where things go".
-   - A page, a PDF, a picture to change or draw, knowledge of a field, research, a new skill, or something another Mate has learned: read
+   - A page, a PDF, a picture to change or draw, knowledge of a field, research, a new skill, a job of several steps, or something another Mate has learned: read
      the skill that `AGENTS.md` names for it, and follow it.
    - Numbers: a script works them out (rule 5).
    - If you cannot go on without something from the person, do not guess: stop there and ask for it in the last

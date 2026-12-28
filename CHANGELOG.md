@@ -4,6 +4,28 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.9.0 (2026-12-28)
+
+A Mate goes through a routine with you: a job of several steps, over hours or days.
+
+- Some steps are the Mate's, some are yours: it asks you something, waits for your yes, or waits until you have done your part. Above the conversation you see which step it is at and whose turn it is, and you say yes with a button.
+- The box keeps the place, not the Mate. So no step is skipped, also with a small model, after a new conversation, or when days go by. A Mate that stops halfway is sent on.
+- Nutrition's week is the first: your wishes, a draft, your yes, recipes and shopping list, cooking, and a look back.
+- You get your own from any Mate: tell it the steps, or write "Make a routine of this". It shows you the steps and waits for your yes. From then on the routine stands in its view with a button to start it.
+
+A Mate can make you a small program.
+
+- A small program remembers what you enter, and it is the same on every phone and tablet: a shopping list you all tick, a quiz that keeps your points, a game for two. While it runs it needs no AI and costs nothing.
+- The week's shopping list from Nutrition is one, and an example of what is possible: whoever opens it sees what the others have ticked, also the ticks from before a restart. In a shop without reception the ticks wait on the phone and go out later. Nutrition can see what was ticked off.
+- Ask any Mate for one. It writes the program, the box runs it, and you open it at the box's own address, on the phone through Tailscale too.
+- When the box or the computer starts again, so do the small programs. One that crashes is started anew; one that keeps crashing stays off, and its Mate is told.
+- In a Mate's view you see whether it runs, start and stop it, and read its last lines.
+- "What the Mates have made" on Home lists every page, PDF and small program there is to open, by Mate.
+- A small program may use the internet. It reaches neither your home network nor your sign-ins and keys. In a family the admin can switch its internet off for each person.
+- A small program can be a game or something to learn with, as a page can: the time for playing holds for it too.
+- In a family a Mate's view shows who can open what it made: at first you alone. One click further you open it to the whole family.
+- A Mate no longer reaches the computer your box runs on over the network. Before, it could get to the box's own page that way when you live there alone and without a password.
+
 ## 0.8.0 (2026-12-27)
 
 A Mate of your own, opened to others in the family.

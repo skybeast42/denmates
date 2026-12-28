@@ -48,6 +48,7 @@ You set it up on the box's page, under Settings. A box for one person alone stay
 - **They remember you, and you can look.** What a Mate learns about you it notes for the others, too. You read these notes on the page, and change or remove what is wrong.
 - **Show them a picture.** Paste a photo into the chat. A Mate looks at it, cuts it, turns it, brightens it or writes on it. It draws plans and charts, too. On Grok it can also paint pictures.
 - **Pages, lists and PDFs.** A plan to open on the phone, a list to tick, a letter to print.
+- **Small programs that remember.** A shopping list that is the same on every phone, a quiz that keeps your points, a game for two. A Mate writes it, the box keeps it running, also after a restart. While it runs it needs no AI. It may use the internet, and reaches neither your home network nor your sign-ins.
 - **Long jobs.** A Mate writes down where the work stands. When the conversation has grown long, it starts a fresh one from its notes and goes on. The page shows what it is doing, and you can pause it.
 - **Your mail and your calendar.** If you sign in with Claude, your Mates can use what you connected to Claude there. They cannot send mail or invitations, nor share a file: they write a draft or propose it, and the last step is yours.
 - **New versions with one click.** Under Settings the box says whether there is one, and fetches it. Your Mates and everything they know stay.

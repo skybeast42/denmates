@@ -55,6 +55,12 @@ Check: google-chrome --headless=new --disable-gpu --no-sandbox --hide-scrollbars
   Ticket 30: what Tailscale is good for on the network page (the gain and two pictures before the steps, side by side
   or on a phone one below the other, each look its own; one folded line behind the address where Tailscale is on;
   not shown where the box has none).
+  Ticket 20: routines (a Mate's card with those it has, one begun, the steps above the conversation, the yes under the question or beside its step, a
+  change, the button that sends a Mate on, one ended after a question; long and hostile titles). Against the real server: tests/check_routine_page.py.
+  Ticket 18: what the Mates made (the card and the line on the start page, asked for when the page opens and when a Mate has
+  ended a run, not with each look at the state; the view with everything by Mate; a small program that runs is a link, one
+  that does not is none; start, stop and its last lines there and in the Mate's view; the box's word about a fall in the
+  person's language; the address as a link in an answer; the help's part). The programs themselves: tests/check_serve_page.py.
   Ticket 25: what a Mate can do and knows (one card in a Mate's view under its files: its skills and its fields,
   each marked as from the box, its own or for all; the skills of the box folded away, in the box's order and in
   the person's words; a line read from a skill's file shown as text only; the fold kept as the person left it; a
@@ -436,7 +442,12 @@ BOX_JS = r"""
   window.__err = []; window.__calls = [];
   window.onerror = function (m, s, l, c) { __err.push("script error: " + m + " @" + l + ":" + c); };
   window.addEventListener("unhandledrejection", function (e) { __err.push("rejection: " + String(e.reason && e.reason.stack || e.reason)); });
-  var B = window.__box = __BOX__, term = {}; B.t0 = Date.now(); B.haltSays = "Gestoppt. Schreib mir wieder, wenn es weitergehen soll.";
+  var B = window.__box = __BOX__, term = {}; B.t0 = Date.now();
+  // Ticket 20: the planner's own routine, with the titles of its file; one with long and hostile titles; one that is not ready
+  B.rt = {nutrition: [{name: "week", title: "The week's plan", what: "x", ready: true, last: null, steps: [["Your wishes", "ask"], ["A draft of the week", ""], ["Your yes to the draft", "yes"], ["Recipes and shopping list", ""], ["Cook and eat", "person"], ["Looking back: what was good?", "ask"]].map(function (x) { return {title: x[0], kind: x[1]}; })},
+                      {name: "lang", title: "Steuerunterlagenzusammenstellungsvorbereitung <b>2026</b>", what: "x", ready: true, last: 1, steps: ["yes", "", "person", "", "yes", "", "ask", "", "", "", "", ""].map(function (k, i) { return {title: "Schritt <img src=x onerror=\"window.__pwn=1\"> mit einem langen Titel Nummer " + (i + 1), kind: k}; })},
+                      {name: "halb", title: "Noch nicht fertig", what: "", ready: false, last: null, steps: []}]};
+  B.haltSays ="Gestoppt. Schreib mir wieder, wenn es weitergehen soll.";
   // a browser that was offered the look before, except at the first start
   try { if (B.first) localStorage.removeItem("den-look-asked"); else localStorage.setItem("den-look-asked", "1"); } catch (e) {}
   var agent = function (n) { return B.state.agents.find(function (a) { return a.name === n; }); };
@@ -485,7 +496,7 @@ BOX_JS = r"""
     s.agents.forEach(function (a) {
       var failed = !!(a.last && a.last.ok === false), st, hold = null, own = a.mine && !a.mine.lost ? a.mine.model : "";
       a.paid = paid(a.harness, own);
-      a.question = question(a);
+      a.question = question(a) || a.waits20 || null;   // waits20: a step of a routine that needs the person, without a question of the Mate
       if (!a.busy && a.loop && cap && a.paid) st = "limit";
       else if (!a.busy && a.loop && a.harness === "opencode" && !own && wait) st = "wait";
       else if (a.busy || (a.loop && a.open && !s.update.running)) st = "work";
@@ -506,8 +517,11 @@ BOX_JS = r"""
                        {name: "fotos-2026.zip", dir: false, size: 48234567}],
               "work/2026-12-28_woche": [{name: "index.html", dir: false, size: 5210}, {name: "brief an müller.pdf", dir: false, size: 20480}, {name: "week.json", dir: false, size: 900}],
               ".agents": [], "talk": []};
+  // Ticket 18: the small programs that Mates made, as programs_for in server/den.py gives them, and what each said last.
+  var prog = function (mate, name, state, title, what) { return {name: name, what: what, title: title, url: "/s/" + mate + "/" + name + "/", file: "/" + name, path: "work/" + name + "/app.py", state: state}; };
+  B.progs = {concierge: [prog("concierge", "einkauf", "runs", "Einkaufsliste", "Für alle in der Familie"), prog("concierge", "quiz", "failed", "Einmaleins-Quiz", "Punkte für zwei")]}; B.progOut = {einkauf: "", quiz: 'Traceback: <b>KeyError</b> "points"'};
   var PAGES = [{file: "2026-12-28_woche/index.html", folder: "2026-12-28_woche", first: true, kind: "page", url: "/m/concierge/2026-12-28_woche/", title: "Woche ab 28. Dezember 2026"},
-               {file: "2026-12-28_woche/brief an müller.pdf", folder: "2026-12-28_woche", first: false, kind: "pdf", url: "/m/concierge/2026-12-28_woche/brief%20an%20m%C3%BCller.pdf", title: "brief an müller.pdf"}];
+               {file: "2026-12-28_woche/brief an müller.pdf", folder: "2026-12-28_woche", first: false, kind: "pdf", url: "/m/concierge/2026-12-28_woche/brief%20an%20m%C3%BCller.pdf", title: "brief an müller.pdf"}]; window.PAGES18 = PAGES;
   var TEXT = {"work/plan.md": "# Plan\n\n- Montag: Nudeln mit Gemüse\n- Dienstag: Hähnchen mit Reis\n", "work/fotos-2026.zip": "(file too large to show)",
               "AGENTS.md": "# Rules\n", "ROLE.md": "# Role\n\n## Job\n\nFirst helper.\n", "STATE.md": "# State\n"};
   function route(method, path, query, body) {
@@ -580,11 +594,26 @@ BOX_JS = r"""
       else { if (rt < 0) return {error: "no such agent"}; s.retired.splice(rt, 1); }
       return B.awayLeft ? {ok: true, left: ["_archive", ".deleting-" + nm + "-1a2b3c"]} : {ok: true};
     }
+    if (path === "/api/made") return {made: s.agents.map(function (x) { return {mate: x.name, programs: B.progs[x.name] || [], pages: x.name === "concierge" ? PAGES : []}; }).filter(function (x) { return x.programs.length || x.pages.length; })};
     if ((m = path.match(/^\/api\/agents\/([a-z0-9]+)\/(\w+)$/))) {
       a = agent(m[1]); if (!a) return {error: "no such agent"};
       if (method === "GET" && m[2] === "talk") { rule();   // as the box: the conversation, and the helper as it is this second
         return {talk: B.talk[a.name] || [], sent: (B.sent || {})[a.name] || [], open: [], anew: !!(B.begun || {})[a.name], mate: {state: a.state, hold: a.hold, until: a.until, busy: !!a.busy, open: a.open, now: a.now, question: a.question}}; }
-      if (method === "GET" && m[2] === "pages") return {pages: a.name === "concierge" ? PAGES : []};
+      if (method === "GET" && m[2] === "pages") return {pages: a.name === "concierge" ? PAGES : [], programs: (B.progs[a.name] || [])};
+      if (m[2] === "program") {   // one of them, with what it said last; the person starts it, or stops it. B.progFail: it does not end in time, once
+        var pr = (B.progs[a.name] || []).find(function (x) { return x.name === (method === "GET" ? query.get("name") : body.name); }); if (!pr) return {error: "not found"};
+        if (method === "POST") { if (Object.keys(body).sort().join() !== "do,name" || ["start", "stop"].indexOf(body.do) < 0) __err.push("the page sent something else than which program and what to do: " + JSON.stringify(body));
+          if (B.progFail) { B.progFail = false; return {error: "running"}; } pr.state = body.do === "stop" ? "stopped" : "starts"; if (body.do === "start") setTimeout(function () { if (pr.state === "starts") pr.state = "runs"; }, 900);
+          return {ok: true, program: Object.assign({out: B.progOut[pr.name]}, pr)}; }
+        return Object.assign({out: B.progOut[pr.name]}, pr); }
+      // Ticket 20: a routine is begun, a step gets its yes, the Mate is sent on, one is ended: as routine_change in server/den.py. B.rt: what each Mate has.
+      if (method === "POST" && m[2] === "routine") { var rl = a.routines = a.routines || [], ri = rl.findIndex(function (x) { return x.name === body.name; }), rg = rl[ri];
+        if (Object.keys(body).sort().join() !== {start: "do,name,text", yes: "at,do,name,text", go: "do,name", stop: "do,name"}[body.do]) __err.push("the page sent something else for a routine: " + JSON.stringify(body));
+        if (body.do === "yes" && (!rg || rg.at !== body.at || !rg.kind)) return {error: "step"};
+        if (body.do === "stop") { rl.splice(ri, 1); return {ok: true}; }
+        if (body.do === "start") { var rs = B.rt[a.name].find(function (x) { return x.name === body.name; }); rl.push({name: rs.name, title: rs.title, steps: rs.steps, at: 1, kind: rs.steps[0].kind, since: Date.now() / 1000, stands: false}); }
+        if (body.do === "yes") { rg.at++; rg.kind = rg.steps[rg.at - 1].kind; rg.since = Date.now() / 1000; }
+        if (body.text) { (B.talk[a.name] = B.talk[a.name] || []).push({id: "r" + __calls.length, q: body.text, a: "ok", ask: null, from: null, re: null, at: Date.now() / 1000, done: Date.now() / 1000}); a.question = null; } return {ok: true}; }
       if (method === "GET" && m[2] === "skills") {   // as SKILLS.view in bin/den-skills: the box's, its own, and what all Mates share
         if (B.skillsFail) return {error: "the box cannot say"};
         var mine = B.own[a.name] || {skills: [], fields: []}, has = function (list, nme) { return list.some(function (x) { return x[0] === nme; }); };
@@ -594,7 +623,7 @@ BOX_JS = r"""
         return {skills: s.skills.box.map(function (nme) { return {name: nme, from: "box"}; })
                   .concat(mine.skills.map(function (x) { return {name: x[0], from: "own", what: x[1], all: gave("skill", x[0])}; }), rest("skill", mine.skills),
                           a.name === "concierge" ? [{name: "hat-keinen-ort", from: "elsewhere", what: "x"}] : []),
-                fields: mine.fields.map(function (x) { return {name: x[0], from: "own", what: x[1], all: gave("field", x[0])}; }).concat(rest("field", mine.fields))}; }
+                fields: mine.fields.map(function (x) { return {name: x[0], from: "own", what: x[1], all: gave("field", x[0])}; }).concat(rest("field", mine.fields)), routines: B.rt[a.name] || []}; }
       if (method === "GET" && m[2] === "files") { var p = query.get("path") || "";
         return p in TREE ? {path: p || ".", entries: TREE[p]} : p in TEXT ? {path: p, text: TEXT[p]} : {error: "not found"}; }
       if (method === "POST" && m[2] === "message") { if (!body.text) return {error: "empty"};
@@ -1038,9 +1067,9 @@ RUN_JS = r"""
 
     // what all Mates know about the person (ticket 14): the card on the start page, the view, a note changed and removed
     go("start", null, true); await refresh();
-    var K = B.know, kn = K.entries.length, kcard = $("#hlist a.kcard"), krows = function () { return $$("#know .kitem"); };
+    var K = B.know, kn = K.entries.length, kcard = $('#hlist a.kcard[data-go="wissen"]'), krows = function () { return $$("#know .kitem"); };
     var kpost = function () { return __calls.filter(function (c) { return c.indexOf("POST /api/know ") === 0; }); };
-    ok(SIDE.join() === "wissen,flurfunk" && VIEWS.length === 5 && $$("#nav-top a").length === 5 && $$("#nav-bottom a").length === 5, "the navigation keeps its five entries; the notes and what the Mates write to each other are views beside them");
+    ok(SIDE.join() === "wissen,flurfunk,gemacht" && VIEWS.length === 5 && $$("#nav-top a").length === 5 && $$("#nav-bottom a").length === 5, "the navigation keeps its five entries; the notes, what the Mates write to each other and what they made are views beside them");
     ok(!!kcard && kcard.dataset.go === "wissen" && kcard.querySelector("b").textContent === t("know_h") && kcard.textContent.indexOf(t("know_card_n", {n: kn})) >= 0 && !!kcard.querySelector("svg"),
        "the start page has the card to the notes, with their number: " + (kcard ? kcard.textContent : ""));
     click(kcard, "the card to the notes"); await wait();
@@ -1151,11 +1180,66 @@ RUN_JS = r"""
     K.entries = []; K.stamp++; await refresh(); await wait();
     ok(!$("#know .klist") && !$("#know h2") && $("#know .say").textContent === t("know_empty"), "without notes the view says that nothing is noted yet"); fits("view wissen without notes");
     click($("#know-back"), "back to the start page"); await refresh();
-    ok(view === "start" && $("#hlist a.kcard").textContent.indexOf(t("know_card_0")) >= 0, "the way back leads to the start page, and the card says that nothing is noted");
-    K.entries = all14.slice(0, 1); K.stamp++; await refresh(); ok($("#hlist a.kcard").textContent.indexOf(t("know_card_1")) >= 0, "the card counts one note as one");
+    ok(view === "start" && $('#hlist a.kcard[data-go="wissen"]').textContent.indexOf(t("know_card_0")) >= 0, "the way back leads to the start page, and the card says that nothing is noted");
+    K.entries = all14.slice(0, 1); K.stamp++; await refresh(); ok($('#hlist a.kcard[data-go="wissen"]').textContent.indexOf(t("know_card_1")) >= 0, "the card counts one note as one");
     K.entries = all14; K.stamp++; await refresh();
     var kchange = kpost().filter(function (c) { return c.indexOf('{"id"') > 0; });
     ok(kchange.every(function (c) { return c.length < 200; }) && kchange.length === 5 && kpost().length === 5 + kadds().length, "every change went to the box as one note's mark and words, five in all: " + kchange.length);
+
+    // what the Mates made (ticket 18): the card and the line on the start page, the view, and a small program that is started and stopped
+    if (N) {
+      var made18 = function () { return $('#hlist a.newcard[data-go="gemacht"]'); }, row18 = function (at, nm) { return $$(at + " li.prog").find(function (e) { return e.querySelector('[data-name="' + nm + '"]'); }); }, do18 = function (at, nm, what) { return row18(at, nm).querySelector('[data-prog="' + what + '"]'); };
+      var posts18 = function () { return __calls.filter(function (c) { return /^POST \/api\/agents\/\w+\/program /.test(c); }); }, all18 = B.progs.concierge.length + PAGES18.length;
+      ok(!!made18() && made18().textContent.indexOf(t("made_h")) >= 0 && made18().textContent.indexOf(t("made_n", {n: all18})) >= 0, "the start page has the card to what the Mates made, with how much there is: " + (made18() ? made18().textContent : ""));
+      ok($$("#hlist .hmade").length === 1 && !!$('#hlist a[data-h="concierge"] .hmade'), "and the card of the Mate that made it says so, no other one");
+      var asked18 = function () { return __calls.filter(function (c) { return c === "GET /api/made"; }).length; }, a18 = asked18(); await refresh(); await refresh(); ok(asked18() === a18, "the box is not asked for it with each look at the state");
+      B.state.agents[0].last = Object.assign({}, B.state.agents[0].last, {at: "2026-12-27T21:00:00+00:00"}); await refresh(); await wait(40); ok(asked18() === a18 + 1, "but when a Mate has ended a run");
+      click(made18(), "the card to what the Mates made"); await wait(60);
+      ok(view === "gemacht" && shown() === "v-gemacht" && document.title === t("made_h") + " · Denmates" && $$("#made section").length === 1 && $$("#made li").length === all18 && $("#made h2 a").dataset.h === "concierge", "the view has it all, by Mate"); fits("what the Mates made");
+      var run18 = row18("#made", "einkauf"), off18 = row18("#made", "quiz");
+      ok(run18.querySelector("a").getAttribute("href") === "/s/concierge/einkauf/" && run18.querySelector("a").target === "_blank" && run18.textContent.indexOf(t("sv_runs")) >= 0 && run18.textContent.indexOf("Für alle in der Familie") >= 0, "one that runs is opened by its name, and says what it is for");
+      ok(!off18.querySelector("a") && off18.textContent.indexOf(t("sv_failed")) >= 0 && !!do18("#made", "quiz", "start") && !do18("#made", "quiz", "stop") && !!do18("#made", "einkauf", "stop"), "one that does not run is no link, says so and can be started");
+      click(do18("#made", "quiz", "out"), "its last lines"); await wait(40); ok(row18("#made", "quiz").querySelector("pre").textContent === B.progOut.quiz && do18("#made", "quiz", "out").getAttribute("aria-expanded") === "true", "its last lines stand there as text"); fits("the last lines of a small program");
+      click(do18("#made", "einkauf", "out"), "the lines of the other one"); await wait(40); ok($$("#made pre").length === 1 && $("#made pre").textContent === t("sv_out_0"), "one at a time, and one that printed nothing says so"); click(do18("#made", "einkauf", "out"), "folded away"); await wait(20); ok(!$("#made pre"), "and folded away again");
+      do18("#made", "quiz", "start").focus(); click(do18("#made", "quiz", "start"), "start"); await wait(60); ok(row18("#made", "quiz").textContent.indexOf(t("sv_starts")) >= 0 && document.activeElement === do18("#made", "quiz", "stop"), "it is on its way, and the button beside it, now the one to stop it, has the keys");
+      await wait(1500); ok(!!row18("#made", "quiz").querySelector('a[href="/s/concierge/quiz/"]') && row18("#made", "quiz").textContent.indexOf(t("sv_runs")) >= 0, "as soon as it runs it can be opened, without a look at the state");
+      B.progFail = true; click(do18("#made", "quiz", "stop"), "stop"); await wait(60); ok(row18("#made", "quiz").querySelector(".err").textContent === t("halt_bad") && !row18("#made", "einkauf").querySelector(".err"), "what did not go is said at that one"); click(do18("#made", "quiz", "stop"), "stop again"); await wait(60);
+      ok(row18("#made", "quiz").textContent.indexOf(t("sv_stopped")) >= 0 && !row18("#made", "quiz").querySelector("a, .err"), "stopped"); ok(posts18().length === 3 && posts18().pop() === 'POST /api/agents/concierge/program {"name":"quiz","do":"stop"}', "each press was one request: " + posts18().pop());
+      click($("#made h2 a"), "the Mate"); await wait(80); ok(view === "helfer" && cur === "concierge" && !$("#pages").hidden && $$("#pages h2").map(function (e) { return e.textContent; }).join() === t("sv_h") + "," + t("pages_h") && $$("#pages li.prog").length === 2, "in the Mate's own view the small programs stand above its pages"); fits("a Mate with small programs");
+      click(do18("#pages", "quiz", "start"), "start in the Mate's view"); await wait(1600); ok(!!row18("#pages", "quiz").querySelector("a"), "it is started there too");
+      B.talk.concierge = (B.talk.concierge || []).concat([{id: "fell18", q: "From: box", a: "Ich sehe nach: /s/concierge/quiz/", ask: null, from: "box", program: "quiz", re: null, at: B.t0 / 1000, done: B.t0 / 1000}]); await loadTalk(true); await wait(40);
+      ok($$("#msgs .msg.peer .txt").pop().textContent === t("sv_fell", {name: "quiz"}) && !!$('#msgs a[href="/s/concierge/quiz/"]'), "what the box told the Mate about a fall is said in the person's language, and the address in the answer is a link"); B.talk.concierge.pop();
+      var was18 = B.progs; B.progs = {}; go("gemacht", null, true); await wait(60); ok(!$("#made li.prog") && $$("#made li").length === PAGES18.length, "pages alone"); B.progs = was18;
+      go("hilfe", null, true); ok($$("#help-made .hs").length === 6 && $("#help-made").textContent.indexOf(t("sh_b_ex")) >= 0 && $("#help-made").textContent.indexOf(t("made_h")) >= 0 && ($("#help-made").textContent.indexOf(t("sh_none")) >= 0) === (B.state.apart === "closed"), "the help has its part on them, and says where there can be none"); fits("the help on small programs");
+    }
+
+    // Ticket 20: routines
+    if (names.indexOf("nutrition") >= 0) {
+      var sent20 = function () { return __calls.filter(function (c) { return /^POST \/api\/agents\/nutrition\/routine /.test(c); }); }, box20 = B.state.agents.find(function (x) { return x.name === "nutrition"; }), kept20 = Object.assign({}, box20), talk20 = B.talk.nutrition;
+      Object.assign(box20, {state: "rest", busy: false, open: 0, now: null, question: null, loop: true, routines: []});
+      B.talk.nutrition = [{id: "first20", q: "Hallo", a: "Hallo.", ask: null, from: null, re: null, at: Date.now() / 1000 - 60, done: Date.now() / 1000 - 50}];
+      await refresh(); await showAgent("nutrition", "talk"); await wait(120);
+      var card20 = function () { return $("#skills .rtlist"); }, own20 = raw("rt_own_nutrition_week");
+      ok(!!card20() && card20().children.length === 3 && card20().textContent.indexOf(own20) >= 0 && card20().textContent.indexOf(t("rt_unready")) >= 0 && $$('#skills [data-act="rtstart"]').length === 2 && !card20().querySelector("img, b"), "a Mate's routines stand in its card, those that can begin with a button, and titles are text: " + (card20() ? card20().textContent : ""));
+      ok($("#hv-runs").hidden, "none goes, so nothing stands above the conversation"); fits("a Mate's routines");
+      click($('#skills [data-act="rtstart"][data-r="lang"]'), "begin the long one"); await wait(150); click($('#skills [data-act="rtstart"][data-r="week"]'), "begin the planner's"); await wait(150);
+      ok(sent20().length === 2 && $$("#hv-runs .rtrun").length === 2 && $$("#hv-runs .rtrun-b i").length === 18 && !$("#hv-runs img") && !window.__pwn, "two go, each with its steps");
+      ok(!!$('#hv-runs [data-act="rtyes"][data-r="lang"]') && !!$('#hv-runs [data-act="rtchange"]') && !$('#hv-runs [data-r="week"]') && $$("#skills .rtsteps li").length === 18, "a yes has its buttons beside its step where the conversation holds no question of it; an answer in words has none"); fits("two routines that go");
+      click($('#hv-runs [data-act="rtchange"]'), "change something"); ok(document.activeElement === $("#say") && $("#say").placeholder === raw("rt_change_ph"), "a change is written");
+      box20.routines[0].since = Date.now() / 1000; B.talk.nutrition.push({id: "ask20", q: "x", a: "Hier.", ask: "Passt es so?", from: null, re: null, at: Date.now() / 1000 - 5, done: Date.now() / 1000 + 5});
+      box20.question = {id: "ask20", text: "Passt es so?", short: "Passt es so?"}; box20.state = "need"; await refresh(); await loadTalk(true); await wait(80);
+      ok(!!$('#ask-open [data-act="rtyes"][data-r="lang"]') && !$("#hv-runs button"), "asked in the conversation by this step, the buttons stand under the question"); fits("a question with buttons");
+      click($('#ask-open [data-act="rtyes"]'), "yes"); await wait(150); ok(sent20().length === 3 && sent20()[2].indexOf('"do":"yes"') >= 0 && box20.routines[0].at === 2 && $("#msgs").textContent.indexOf(raw("rt_said_yes")) >= 0, "the yes goes to the box with the step's number: " + sent20()[2]);
+      box20.state = "rest"; box20.routines[0].stands = true; await refresh(); await wait(60); click($('#hv-runs [data-act="rtgo"]'), "go on"); await wait(120); ok(sent20().length === 4, "a Mate that stands still is sent on");
+      B.talk.nutrition.push({id: "goes20", q: "Your routine \"The week's plan\" stands at step 2 of 6. Go on with it now.", a: "ok", ask: null, from: "box", re: null, at: Date.now() / 1000, done: Date.now() / 1000, routine: {title: "The week's plan", at: 2, of: 6}}); await loadTalk(true); await wait(60);
+      ok($("#msgs").textContent.indexOf(raw("rt_goes").replace("{name}", own20).replace("{n}", 2).replace("{of}", 6)) >= 0 && $("#msgs").textContent.indexOf("stands at step") < 0, "what the box tells the Mate is said in the person's words");
+      box20.waits20 = {id: "goes20", text: "x", short: "x", routine: "week"}; box20.state = "need"; await refresh(); await wait(60);
+      ok($("#hv-info .hask-q").textContent === own20 + ": " + raw("rt_own_nutrition_week_1"), "a step that waits without a question is named on the card: " + $("#hv-info .hask-q").textContent); click($("#hv-info .hask"), "to the question"); await wait(40);
+      go("start", null, true); await wait(60); ok($("#hlist").textContent.indexOf(own20 + ": " + t("rt_step", {n: 1, of: 6})) >= 0, "the start page says where they stand"); fits("the start page with routines"); await showAgent("nutrition", "talk"); await wait(100);
+      click($('#skills [data-act="rtend"][data-r="lang"]'), "end"); ok(!!$("#skills .ksure") && sent20().length === 4, "it is ended after a question"); fits("the question before a routine is ended"); click($('#skills [data-act="rtcancel"]'), "not yet");
+      click($('#skills [data-act="rtend"][data-r="lang"]'), "end"); click($('#skills [data-act="rtstop"]'), "really"); await wait(150); ok(sent20().length === 5 && $$("#hv-runs .rtrun").length === 1, "one is ended, the other goes on");
+      Object.assign(box20, kept20, {routines: [], waits20: null}); B.talk.nutrition = talk20; await refresh();
+    }
 
     if (N) {
       // open a helper through the picture, then the chat
@@ -1194,7 +1278,7 @@ RUN_JS = r"""
       ok($("#files").textContent.indexOf("fotos-2026.zip") >= 0, "back leads to the folder");
       // what it made to open: the card of pages, and an address in an answer
       await loadPages();
-      ok(!$("#pages").hidden && $$("#pages li a").length === 2 && $("#pages li a").getAttribute("href") === "/m/concierge/2026-12-28_woche/", "the pages of the helper are listed, each with its address");
+      ok(!$("#pages").hidden && $$("#pages li:not(.prog) a").length === 2 && $("#pages li:not(.prog) a").getAttribute("href") === "/m/concierge/2026-12-28_woche/", "the pages of the helper are listed, each with its address");
       var lk = md('Die Woche:\n/m/kueche/2026-12-28_week/\nund (https://example.org/a?b=1&c=2). <b>"x"</b> 3/m/s');
       ok(lk.indexOf('<a href="/m/kueche/2026-12-28_week/" target="_blank" rel="noopener noreferrer">') >= 0 && lk.indexOf('<a href="https://example.org/a?b=1&amp;c=2" ') >= 0 &&
          lk.indexOf("c=2</a>).") >= 0 && lk.indexOf("<b>") < 0 && lk.indexOf("3/m/s") >= 0 && (lk.match(/<a /g) || []).length === 2, "an address in an answer becomes a link, and nothing else does");
@@ -1556,7 +1640,7 @@ RUN_JS = r"""
            "the field to write in is in sight without scrolling the page: it ends at " + Math.round(fr.bottom) + " px, the screen leaves room down to " + Math.round(floor()));
         ok(M.clientHeight >= 220 && $("#v-helfer .chat").getBoundingClientRect().top >= 0, "above it the chat shows " + M.clientHeight + " px of the conversation");
         // (the card of what a Mate can do and knows, ticket 25, made a Mate's view some 450 px higher; forty messages would make it thousands)
-        ok(root.scrollHeight <= (wide ? 2850 : 3450), "the page itself stays short however long the chat is: " + root.scrollHeight + " px");
+        ok(root.scrollHeight <= (wide ? 2850 : 3800), "the page itself stays short however long the chat is: " + root.scrollHeight + " px");
         fits("a chat of forty messages");
         many.push({id: "m41", q: "Und morgen?", a: "Antwort 41.", from: null, re: null}); await loadTalk(false);
         ok($$("#msgs .msg").length === 82 && atEnd(M), "when a new message arrives the chat stays at the newest");
@@ -2330,7 +2414,7 @@ RUN_JS = r"""
     // ticket 25: what a Mate can do and knows, what all Mates share, the help's part, web search for Mates on OpenCode
     if (N >= 4) {
       var keep25 = JSON.parse(JSON.stringify(B.shared)), box25 = S.skills.box.slice(), pwn25 = window.__pwn;
-      var skRows = function (sel) { return $$("#skills " + (sel || "") + " li"); };
+      var skRows = function (sel) { return $$("#skills " + (sel || "") + " li").filter(function (li) { return li.querySelector(".skname"); }); };
       var skOf = function (nm) { return skRows().filter(function (li) { return li.querySelector(".skname").textContent === nm; }); };
       var marksOf = function (li) { return [].slice.call(li.querySelectorAll(".skmark")).map(function (m) { return m.textContent; }).join("+"); };
       var whatOf = function (li) { var w = li.querySelector(".skwhat"); return w ? w.textContent : ""; };
@@ -2341,8 +2425,8 @@ RUN_JS = r"""
       ok(!!card25 && !card25.hidden && asked25("concierge") >= 1 && card25.querySelector("h2").textContent === t("sk_h", {name: "Concierge"})
          && card25.parentNode === $("#v-helfer .hside") && card25.previousElementSibling.id === "files" && !card25.nextElementSibling,
          "a Mate's view has one card for what it can do and knows, under its files, and the page asks the box for it: " + (card25 ? card25.querySelector("h2").textContent : ""));
-      ok([].slice.call(card25.querySelectorAll("h3")).map(function (h) { return h.textContent; }).join("|") === t("sk_skills") + "|" + t("sk_fields"),
-         "skills and knowledge stand together under the one heading, each under its word");
+      ok([].slice.call(card25.querySelectorAll("h3")).map(function (h) { return h.textContent; }).join("|") === t("rt_h") + "|" + t("sk_skills") + "|" + t("sk_fields"),
+         "routines, skills and knowledge stand together under the one heading, each under its word");
       ok(!!fold25 && !fold25.open && fold25.querySelector("summary").textContent === t("sk_sum_n", {n: box25.length}) && box25.length >= 9,
          "the skills of the box are folded away, and the fold says how many they are and that every Mate has them: " + (fold25 ? fold25.querySelector("summary").textContent : ""));
       var inFold = skRows("#skbox");
@@ -2395,10 +2479,10 @@ RUN_JS = r"""
       ok(view === "hilfe" && !!part25 && part25.querySelector("h2").textContent === t("hs_h") && document.activeElement === part25.querySelector("h2"),
          "it opens the help at its part on skills and what a Mate learns: " + (part25 ? part25.querySelector("h2").textContent : ""));
       var hs25 = $$("#help-skills .hs"), ex25 = $$("#help-skills .ex").map(function (e) { return e.textContent; });
-      ok(hs25.length === 6 && hs25.map(function (d) { return d.querySelector("h3").textContent; }).join("|") === [t("hs_a_h"), t("hs_b_h"), t("hs_c_h"), t("hs_d_h"), t("hs_e_h"), t("hs_f_h")].join("|"),
-         "the part has its six pieces: knowledge, a skill, learning from another Mate, for all Mates, the web, what every Mate starts with");
-      ok(ex25.join("|") === [t("hs_a_ex"), t("hs_b_ex"), t("hs_b_ex2"), t("hs_c_ex"), t("hs_d_ex"), t("hs_d_ex2"), t("hs_e_ex")].join("|") && ex25.every(function (x) { return x.length > 12 && !/\{|\}|\.\.\./.test(x); }),
-         "seven things to write to a Mate stand there as a message would, each to be typed as it stands: " + ex25[0]);
+      ok(hs25.length === 7 && hs25.map(function (d) { return d.querySelector("h3").textContent; }).join("|") === [t("hs_a_h"), t("hs_b_h"), t("hs_g_h"), t("hs_c_h"), t("hs_d_h"), t("hs_e_h"), t("hs_f_h")].join("|"),
+         "the part has its seven pieces: knowledge, a skill, a routine, learning from another Mate, for all Mates, the web, what every Mate starts with");
+      ok(ex25.join("|") === [t("hs_a_ex"), t("hs_b_ex"), t("hs_b_ex2"), t("hs_g_ex"), t("hs_g_ex2"), t("hs_c_ex"), t("hs_d_ex"), t("hs_d_ex2"), t("hs_e_ex")].join("|") && ex25.every(function (x) { return x.length > 12 && !/\{|\}|\.\.\./.test(x); }),
+         "nine things to write to a Mate stand there as a message would, each to be typed as it stands: " + ex25[0]);
       ok(part25.textContent.indexOf(t("hs_b_trust")) >= 0 && part25.textContent.indexOf(t("hs_e_3")) >= 0 && part25.textContent.indexOf(t("hs_e_4")) >= 0 && ["Exa", "Firecrawl", "Parallel", "Tavily", "TinyFish"].every(function (x) { return t("hs_e_3").indexOf(x) >= 0; })
          && part25.textContent.indexOf(t("hs_d_2", {where: t("know_h")})) >= 0 && /DENMATES › _shared/.test(part25.querySelector(".path").textContent),
          "it says the sentence on trust, which services a search on OpenCode goes through and where to switch it off, and where the shared things lie and are taken back");

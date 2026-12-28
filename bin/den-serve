@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 SkyBeast GmbH. SPDX-License-Identifier: AGPL-3.0-or-later
+# den-serve: a small program of a Mate that the box keeps running, for what a page cannot do: keep something, be the same on two phones.
+#   den-serve add <name> "<what it is for>" work/<folder>/<file.py>    den-serve list | start | stop | log | remove <name>
+# The box begins it, shut in, and begins it again when it falls and when the box starts. The Mate starts none itself (server/den.py, at_serve).
+[ -z "${DEN_WORD:-}" ] || exec "${DEN_APP:-/den/app}/bin/den-ask" serve "$@"
+echo "not done: on this computer the box has no way to keep a program in, so it runs none. Make a page in work/ that needs none, or tell the person so." >&2
+exit 3

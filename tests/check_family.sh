@@ -1040,7 +1040,8 @@ for box in "${boxes[@]}"; do
         for how in wait close rst half; do as 1234 python3 /tmp/knock.py $how 127.0.0.1 concierge "knock-$how" >/dev/null; as den python3 /tmp/knock.py $how 127.0.0.1 concierge "own-$how" >/dev/null; done; sleep 2
         check "one person: another user of the box does not reach the page in any way, the box's own does when it waits for its answer" \
           [ "$(for how in wait close rst half; do for w in knock own; do ! grep -q "^$w-$how" "$tmp/one"/concierge/talk/inbox/* || printf "$w-$how "; done; done)" = "own-wait " ]
-        check "one person: one user, no rule, and DENMATES lets through whom it does not let list it" [ "$(root getent passwd p0 p1 | wc -l) $(root iptables -S OUTPUT | grep -c uid-owner) $(stat -c %a "$tmp/one")" = "1 0 701" ]
+        check "one person: one user, no rule but the one that keeps it from the computer the box runs on, and DENMATES lets through whom it does not let list it" \
+          [ "$(root getent passwd p0 p1 | wc -l) $(root iptables -S OUTPUT | grep uid-owner | grep -vcE -- "-d [0-9.]+/32 .*--uid-owner 52001 .*(-j REJECT|--dport 53 -j ACCEPT)") $(stat -c %a "$tmp/one")" = "1 0 701" ]
         check "one person: who owns DENMATES on the computer reads, changes and deletes what the Mates made" eval 'cat "$tmp/one/nutrition/note" >/dev/null && echo mine >> "$tmp/one/nutrition/note" && rm -rf "$tmp/one/rechnen" && [ ! -e "$tmp/one/rechnen" ]'
         check "one person: nothing of a pass is in the box's own log" eval '! docker logs "$c" 2>&1 | grep -q -e PASS -e RENEWS'
         up "$box"; root rm -f /home/den/.config/den/apart.json; root sed -i 's#python3 -I "$DEN_APP/server/keeper.py" /den/beasts#true#' /den/app/image/entrypoint.sh
