@@ -1,4 +1,16 @@
 {
+ "0.9.1": {
+  "de": ["Nimmst du einer Person unter „Familie“ ein Modell weg, nehmen ihre Mates von selbst ein erlaubtes. Bei jedem Mate steht jetzt das Modell, auf dem er wirklich läuft.",
+         "Unter „Familie“ schaltest du das Mikrofon im Chat für jede Person aus oder ein."],
+  "en": ["When you take a model away from a person under “Family”, their Mates use an allowed one by themselves. Each Mate now shows the model it really runs on.",
+         "Under “Family” you switch the microphone in the chat off or on for each person."],
+  "fr": ["Si vous retirez un modèle à une personne sous « Famille », ses Mates en prennent d'eux-mêmes un qui est autorisé. Chaque Mate montre maintenant le modèle sur lequel il tourne vraiment.",
+         "Sous « Famille », vous désactivez ou activez le micro de la conversation pour chaque personne."],
+  "it": ["Se in «Famiglia» togli un modello a una persona, i suoi Mates ne prendono da soli uno permesso. Ogni Mate mostra ora il modello su cui gira davvero.",
+         "In «Famiglia» disattivi o attivi il microfono della chat per ogni persona."],
+  "es": ["Si en «Familia» le quitas un modelo a una persona, sus Mates usan por sí solos uno permitido. Cada Mate muestra ahora el modelo con el que funciona de verdad.",
+         "En «Familia» desactivas o activas el micrófono del chat para cada persona."]
+ },
  "0.9.0": {
   "de": ["Mates gehen jetzt Abläufe mit dir durch: mehrere Schritte der Reihe nach, und an manchen wartet der Mate auf dich. Über dem Gespräch siehst du, wo er steht. Der Wochenplan von Nutrition ist einer. Eigene bekommst du mit „Mach daraus einen Ablauf.“",
          "Ein Mate kann dir jetzt ein kleines Programm machen, zum Beispiel eine gemeinsame Einkaufsliste oder ein Quiz, das sich Punkte merkt. Es ist auf jedem Gerät gleich und läuft auch nach einem Neustart weiter. Bitte einfach einen Mate darum.",

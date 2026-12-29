@@ -430,7 +430,8 @@ def harness_cmd(harness, rundir, cwd, session=None, model=None, pictures=()):
 def runs_on(d, conf=None):
     """What a run of this Mate asks: (the program, mate_model's word on the model). In a family inside its person's frame, for
     beast.toml is the Mate's own to write: what the frame does not name is not asked, but the first the frame names that is
-    offered here, on the Mate's own program if it can be. (program, None) where there is none of it: no run starts then."""
+    offered here (in_order). Looked at anew for each run, so a model that the admin takes away is asked no more, and one that
+    comes back is the Mate's again. (program, None) where there is none of it: no run starts then."""
     conf = beast_conf(d) if conf is None else conf
     harness, mine = conf["harness"], mate_model(d, conf["harness"], conf)
     frame = person_of(d)[1] if housed(d) else {"models": [], "signin": "box"}
@@ -439,11 +440,23 @@ def runs_on(d, conf=None):
         return harness, None
     if not most or f"{harness}:{'' if mine['lost'] else mine['own']}" in most:
         return harness, mine
-    for h, _, model in (m.partition(":") for m in sorted(most, key=lambda m: not m.startswith(harness + ":"))):
+    for h, _, model in (m.partition(":") for m in in_order(most, harness)):
         other = mate_model(d, h, {"model": model})
-        if installed(h) and not other["lost"]:
+        if installed(h) and not other["lost"] and not barred(h, frame):
             return h, other
     return harness, None
+
+
+def in_order(models, harness):
+    """The models a frame names ("claude:sonnet"), the first to take in front: those of this program; of each program the model that
+    is set for the service, then as the service lists them, which is how the page shows them."""
+    services = list(HARNESSES)
+
+    def rank(m):
+        h, _, model = m.partition(":")
+        known = ["", settings().get(h + "_model") or "", *listed(h)]
+        return h != harness, services.index(h), known.index(model) if model in known else len(known)
+    return sorted(models, key=rank)
 
 
 # Free models of OpenCode's own service, best first (tests/bench_models.py, tracks/learn/free_models.md).
@@ -834,6 +847,7 @@ FRAME = {   # what the admin sets for a person: what it is for a grown-up and fo
     "words": ("", "", lambda v: isinstance(v, str) and len(v) <= 4000),      # what is allowed and what is not, in the admin's words
     "short": (False, True, lambda v: isinstance(v, bool)),      # its Mates answer in a few short, simple sentences (short_words)
     "aloud": (False, True, lambda v: isinstance(v, bool)),      # the page reads new answers of its Mates out, with the browser's voice
+    "speak": (True, True, lambda v: isinstance(v, bool)),       # the microphone beside Send: speaking in place of typing, with the browser's own recognition
     "play": (0, 30, lambda v: type(v) is int and 0 <= v <= 1440),       # minutes a day for games that Mates made (play_left); 0: no limit
     "play_each": (0, 3, lambda v: type(v) is int and 0 <= v <= 1440),   # minutes for each game, and anew for each version of it; 0: no limit
 }
@@ -1090,7 +1104,7 @@ def make_mate(who, name, harness, job):
         log("made:", name)
         return Inside(BEASTS, name)
     if p["models"] and not any(m.startswith(harness + ":") for m in p["models"]):
-        harness = p["models"][0].partition(":")[0]
+        harness = in_order(p["models"], harness)[0].partition(":")[0]
     top = Inside(BEASTS, p["place"])
     with MAKING:
         if os.path.lexists(BEASTS / name) or AWAY.is_mate(top / name) or AWAY.is_mate(AWAY.archive(top) / name):
@@ -2750,6 +2764,7 @@ def agents(whose=None):
     for d in mate_folders(whose):
         name, c = address(d), beast_conf(d)
         mine, (harness, on) = mate_model(d, c["harness"], c), runs_on(d, c)
+        asked = lambda m: "" if m["lost"] else m["own"]
         model = (on or mine)["model"]
         paid = costs_money(harness, model or None)   # with the Mate's own model where it has one
         wait = free_wait if harness == "opencode" and not model else None   # only a Mate on the free models waits for them
@@ -2775,7 +2790,7 @@ def agents(whose=None):
                     # model it runs on instead, when its frame does not name what it is set to; whom it writes to now, of those it may know;
                     # guests: who else wrote to it, each in a room of its own
                     **(dict(set_[name], guests=[w for a, _, w in wrote if a == name], common=common(name), talks=[a for a in doors if both(a, name)],
-                            instead={"harness": harness, "model": on["own"]} if on and not mine["lost"] and (harness, on["own"]) != (c["harness"], mine["own"]) else None) if set_ else {})})
+                            instead={"harness": harness, "model": on["own"]} if on and (harness, asked(on)) != (c["harness"], asked(mine)) else None) if set_ else {})})
     return out
 
 
@@ -4475,6 +4490,7 @@ NARROWER = {
     "words": lambda o, g: "\n\n".join(dict.fromkeys(w.strip() for w in (o, g) if w.strip())),      # both hold
     "short": lambda o, g: g,
     "aloud": lambda o, g: g,
+    "speak": lambda o, g: g,
     "play": lambda o, g: g,             # the time is that of whoever plays
     "play_each": lambda o, g: g,
 }
@@ -5567,10 +5583,12 @@ def mate_change(name, what, body, who=""):
             frame = person_of(d)[1]
             if what == "settings":
                 return mate_settings(name, body, frame)
-            harness = body.get("harness") if what == "harness" else beast_conf(d)["harness"]
+            harness = body.get("harness") if what == "harness" else runs_on(d)[0]      # the page offers the models of the program it runs on now
             model = "" if what == "harness" else f"{str(body.get('model') or '').strip()}"
             if frame["models"] and not any(m == f"{harness}:{model}" or what == "harness" and m.startswith(f"{harness}:") for m in frame["models"]):
                 return {"error": "frame", "which": "models"}, 403   # the admin says on which models a person's Mates run
+            if what == "model" and harness != beast_conf(d)["harness"]:      # its own program is not in the frame: with the model it moves to this one
+                set_harness(d, harness)
         if what == "harness" and body.get("harness") in HARNESSES:
             set_harness(d, body["harness"])
             return {"ok": True}, 200
@@ -6875,7 +6893,7 @@ def me(who):
     """The person at this device, for the page: who it is and its own frame, how many of its messages of today are used up, and for
     how many days a child's window that it emptied is kept. Without the admin's words: those are the admin's."""
     p = persons()[who]
-    return {"who": who, **{k: p[k] for k in ("name", "kind", "admin", "place", "models", "internet", "sees", "doors", "new", "messages", "aloud", "play", "play_each")}, "used": used(who), "played": minutes_played(who), "keeps": EARLIER_DAYS}
+    return {"who": who, **{k: p[k] for k in ("name", "kind", "admin", "place", "models", "internet", "sees", "doors", "new", "messages", "aloud", "speak", "play", "play_each")}, "used": used(who), "played": minutes_played(who), "keeps": EARLIER_DAYS}
 
 
 def wishes(who):

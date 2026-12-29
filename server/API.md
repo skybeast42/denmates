@@ -49,7 +49,7 @@ Everybody in a family gets, beside what is named below:
 | `lets`, `whole`, `guests`; `how`, `of`, `asked` | who else may write to it, and what of that it is to this person: "A Mate opened to others", below |
 | `common` | true: one of the family's own Mates (the planner). Everybody writes to it and reads what is said there: the page says so. Everybody has it in `agents`; only its talk, and its pages where `pages` is `family`, are open to others than the admin |
 | `talks` | the addresses of the Mates it writes to now and that write to it, of those this person may know. One that is seen and not in it has a door that is closed, or this one has. `[]` for others than the admin in a `common` one |
-| `instead` | null, or `{harness, model}`: what it runs on, since what it is set to (`harness`, `mine`) is not in its person's frame. `model: ""`: the service's own choice |
+| `instead` | null, or `{harness, model}`: what it runs on, since what it is set to (`harness`, `mine`) is not in its person's frame: on its own program if it can be, the model set for the service first, then the first of the service's list. Worked out anew for each run; what the Mate is set to stays, and holds again when the frame names it. `model: ""`: the service's own choice |
 | `state` | two more: `frame`: nothing that its frame names is offered here, so it does not run; `day`: a message waits, since the person's messages of today are used up. Tomorrow, by the box's clock, it goes on by itself, or at once when the admin gives more |
 
 The admin gets the whole state as before; in `retired` also `earlier`, how many conversations are kept of that Mate. **Another person gets only** `me`, `reads`, `persons`, `others`, `wishes`, `asked`, `settings` (these two), `version`,
@@ -155,7 +155,7 @@ Without a room, in the conversation itself: what the admin's Mates ask, since th
 | `sees`, `doors`, `new` | `own`, `none`, `no` | from a room the Mate sees no other, writes to none, learns from none, makes none, and notes nothing for the others |
 | `messages` | the writer's | its messages, and the runs for them, count for its day alone |
 | `words` | both | the Mate is told the admin's words on the one and on the other |
-| `short`, `aloud` | the writer's | for that is who reads and hears it |
+| `short`, `aloud`, `speak` | the writer's | for that is who reads and hears it |
 | `play`, `play_each` | the writer's | they hold for whoever plays, whoever's Mate made the game. A page with a script that is made in a child's room counts as a game |
 | the connections of an account (mail, calendar, files) | never | they are in no frame: only the admin's Mates have them, in the admin's own conversation |
 
@@ -201,6 +201,7 @@ else's Mates; "" for the person's own word (and at `all` for what the box does n
 | `words` | the admin's words, at most 4000 letters: handed to each of its Mates at a fresh start and when they change | | |
 | `short` | true, false: its Mates answer in at most three short, simple sentences. Told like `words`. A Mate of the whole family answers those so for whom it is set | false | true |
 | `aloud` | true, false: the page reads the new answers of its Mates out, with the browser's voice. Also in the person's own `me` of `/api/state`. Nothing of it reaches a Mate | false | true |
+| `speak` | true, false: the page shows the microphone for speaking in place of typing. Also in the person's own `me`. Nothing of it reaches a Mate | true | true |
 | `play` | minutes a day for all games that Mates made, 0 to 1440; 0: no limit. Also in the person's own `me`, with `played` (minutes of today) | 0 | 30 |
 | `play_each` | minutes for each game, and anew for each version of it; 0: no limit. Also in `me` | 0 | 3 |
 

@@ -4,6 +4,15 @@ What changed in each version of Denmates, the newest first. One entry per versio
 `pack.sh` and `build-image.sh` refuse a number in `VERSION` that has no entry here. An entry begins with a
 line `## <number>`.
 
+## 0.9.1 (2026-12-29)
+
+In a family: a model you take away from a person is gone at once, and the microphone can be switched off.
+
+- When you take a model away from a person, their Mates go on by themselves with one that is allowed: the model set for the service, or else the first in its list. Nothing has to be changed at each Mate. When you allow the model again, a Mate that was set to it uses it again.
+- The page names the model a Mate really runs on. Before, it went on showing the one that was no longer allowed, and what really ran stood in a small line below.
+- Under Family, a service's own choice now says which model that is at the moment.
+- Under Family you switch the microphone in the chat off or on for each person. The microphone on the keyboard of a phone or tablet belongs to the device; you switch it off there.
+
 ## 0.9.0 (2026-12-28)
 
 A Mate goes through a routine with you: a job of several steps, over hours or days.

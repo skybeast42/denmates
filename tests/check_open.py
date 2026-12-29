@@ -319,7 +319,7 @@ frame("p1", signin="box"), frame("p3", signin="box")
 look()
 run_for(ben, FB)
 b, who = den.person_of(den.agent_dir(FB))[1], den.persons()
-ok((b["sees"], b["doors"], b["new"], b["admin"], b["signin"]) == ("own", "none", "no", False, "box") and all(b[k] == who["p4"][k] for k in ("messages", "short", "aloud", "play", "play_each")), "it sees no other Mate, writes to none, makes none; its answers and the time for playing are the writer's", b)
+ok((b["sees"], b["doors"], b["new"], b["admin"], b["signin"]) == ("own", "none", "no", False, "box") and all(b[k] == who["p4"][k] for k in ("messages", "short", "aloud", "speak", "play", "play_each")), "it sees no other Mate, writes to none, makes none; its answers and the time for playing are the writer's", b)
 ok("has a time for playing" in RUNS[-1]["task"] and "Ben has a time" in RUNS[-1]["task"], "which it is told", RUNS[-1]["task"][-1500:])
 frame("p3", messages=2)
 with den.small("day.json") as day:

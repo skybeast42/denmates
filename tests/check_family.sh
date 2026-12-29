@@ -955,13 +955,14 @@ for who, mate in (("without internet", "@Mia/schule"), ("with internet", "@Tom/m
     t = says(mate, "\n".join(f"python3 {K} {how} {w} @Tom/finanzen run-{how}- 40" for how in ("wait", "close", "rst", "half") for w in WAYS) + "\necho end")
     ok(f"a run {who} does not, by none of them: not when it waits, nor when it closes at once, nor its own side", set(re.split(r"\s+", t)) - ({"unreachable(111)"} if "without" in who else set()) == {"refused", "sent", "end"} and not arrived("run-"), t)
 t = says("@Mia/schule", "curl -sS -m 5 http://127.0.0.1:7300/api/state; curl -sS -m 5 http://localhost:7300/m/@Mia/schule/; echo end"); ok("nor reads it anything there, of its own Mates neither", "agents" not in t and "<h1>" not in t and t.endswith("end"), t)
+# (25678: below the numbers that the kernel gives out by itself, 32768 and up; one of those may still be held by a round before this, and then nothing is tried)
 # the server held still for a moment: what a program sent before it closed waits there, and meanwhile the box's own user may take over the numbers of its connection
 SERVER = int(subprocess.run(["pgrep", "-xf", "python3 /den/app/server/den.py"], capture_output=True, text=True).stdout.split()[0])
 for how in ("close", "rst"):
     os.kill(SERVER, signal.SIGSTOP)
     try:
-        t = says("@Mia/schule", f"python3 {K} {how} 127.0.0.1 @Tom/finanzen held-{how}- 1 45678"); s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try: s.bind(("127.0.0.1", 45678)); s.connect(("127.0.0.1", 7300)); taken = True
+        t = says("@Mia/schule", f"python3 {K} {how} 127.0.0.1 @Tom/finanzen held-{how}- 1 25678"); s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try: s.bind(("127.0.0.1", 25678)); s.connect(("127.0.0.1", 7300)); taken = True
         except OSError: taken = False
     finally: os.kill(SERVER, signal.SIGCONT)
     ok(f"nor one that closed before the server saw it ({how}{', its numbers are now held by den' if taken else ''})", t == "sent" and not arrived(f"held-{how}-") and (taken or how != "rst"), (t, taken)); s.close()

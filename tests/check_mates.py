@@ -66,7 +66,7 @@ def keeper(req, fds=()):
 
 den.keeper, den.installed, den.signed_in = keeper, lambda h: h != "vibe", lambda h: True
 den.opencode_models = lambda refresh=True: ["opencode/deepseek-v4.1-flash-free", "openai/gpt-5.5"]
-den._CL_MODELS.update(at=time.time(), list=[{"value": "sonnet", "name": "Sonnet 5.6"}, {"value": "opus", "name": "Opus 5.6"}])
+den._CL_MODELS.update(at=time.time(), list=[{"value": "sonnet", "name": "Sonnet 5.6"}, {"value": "opus", "name": "Opus 5.6"}, {"value": "haiku", "name": "Haiku 5.5"}])
 den.model_window = lambda m, fetch=True: None
 den.log = lambda *a: den.LOG.append(" ".join(str(x) for x in a))
 begun, given = den.now() - datetime.timedelta(hours=5), [0]
@@ -387,6 +387,28 @@ for text in want:
     got[text] = (tick("@Mia/rechnen")[1][:2], entry("@Mia/rechnen")["instead"])
 del want['harness = "vibe"'], got['harness = "vibe"']      # Vibe is not installed here: in the frame, and not offered
 ok(got == want, "whatever a Mate writes into its beast.toml, the run asks what the frame names, and the page is told what runs instead", got)
+# which one it takes (ticket 48): whatever order the admin named them in, of its own program the model that is set for the service, then
+# the first of the service's list. Looked at for each run: what is taken away is asked no more, what comes back is the Mate's again
+shown = den.listed("claude")
+ok(shown[:1] != ["haiku"] and {"opus", "sonnet", "haiku"} <= set(shown), "the pretend service lists what the next checks need", shown)
+toml("@Mia/rechnen", 'harness = "claude"\nmodel = "opus"\n')
+ran = lambda: (tick("@Mia/rechnen")[1][:2], entry("@Mia/rechnen")["instead"])
+frame("p2", models=["opencode:", "claude:haiku", "claude:sonnet", "claude:opus"])
+got = [ran()]
+frame("p2", models=["opencode:", "claude:haiku", "claude:sonnet"]); got.append(ran())
+frame("p2", models=["opencode:", "claude:haiku"]); got.append(ran())
+frame("p2", models=["opencode:", "claude:haiku", "claude:opus"]); got.append(ran())
+of = lambda m: (("claude", m), {"harness": "claude", "model": m})
+ok(got == [(("claude", "opus"), None), of("sonnet"), of("haiku"), (("claude", "opus"), None)], "a model taken away: the next run asks the first that is left, and its own again when it is back", got)
+frame("p2", models=["claude:sonnet", "claude:haiku"]); set_ = den.settings()["claude_model"]
+den.save_settings({"claude_model": "haiku"}); got = [ran()]
+toml("@Mia/rechnen", 'harness = "claude"\n'); got.append(ran())
+den.save_settings({"claude_model": set_})
+ok(got == [of("haiku"), of("haiku")], "the model that is set for the service comes first where it is named", got)
+frame("p2", models=["claude:haiku"]); toml("@Mia/rechnen", 'harness = "opencode"\n')
+r = den.mate_change("@Mia/rechnen", "model", {"model": "haiku"}, "p2")
+ok(r[1] == 200 and {k: den.beast_conf(den.agent_dir("@Mia/rechnen")).get(k) for k in ("harness", "model")} == {"harness": "claude", "model": "haiku"} and entry("@Mia/rechnen")["instead"] is None, "a Mate whose program is not in the frame is put on the other one with the model that is chosen there", r)
+ok(den.mate_change("@Mia/rechnen", "model", {"model": "opus"}, "p2")[1] == 403, "and still on none that the frame does not name")
 frame("p2", models=["vibe:", "claude:gone"])
 n = len(sent)
 den.set_loop(den.agent_dir("@Mia/rechnen"), True)
